@@ -1,0 +1,12 @@
+/target/
+/node_modules/
+/dist/
+/release/
+/gen/
+/qa/results/
+/.codegraph/
+*.log
+*.db*
+*.sqlite*
+.env*
+*.local.*

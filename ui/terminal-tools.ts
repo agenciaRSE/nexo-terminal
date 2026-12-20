@@ -1,0 +1,222 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Bug,
+  Check,
+  ChevronRight,
+  Clipboard,
+  Clock3,
+  CornerDownLeft,
+  Folder,
+  History,
+  Search,
+  SquareTerminal,
+  X,
+} from 'lucide'
+import { $, button, copy, el, empty, ib, icon, modal, note, select } from './dom.ts'
+import { formatTime, queryMatch, safeCommand } from './logic.ts'
+import type { State } from './state.ts'
+import type { Block, Pane } from './pane.ts'
+
+export function openDialog(state: State, open: (shell: string, folder: string) => void) {
+  const { dialog, body } = modal('Nueva sesión', 'session-dialog')
+  const shell = select(
+    'Intérprete',
+    state.data.shells.map((s) => [s.id, s.name]),
+    state.prefs.shell,
+    () => {},
+  )
+  const path = el('input')
+  path.placeholder = state.data.home
+  path.value = state.prefs.startupFolder
+  path.spellcheck = false
+  path.autocomplete = 'off'
+  const form = el(
+    'form',
+    'fields',
+    el('label', 'field', 'Intérprete', shell),
+    el('label', 'field', 'Carpeta inicial', path),
+  )
+  const submit = el('button', 'primary', icon(ArrowUpRight), 'Abrir terminal')
+  form.append(
+    el(
+      'div',
+      'dialog-actions',
+      button('Cancelar', () => dialog.close(), 'secondary'),
+      submit,
+    ),
+  )
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    dialog.close()
+    open(shell.value, path.value.trim())
+  }
+  body.append(form)
+  dialog.showModal()
+  shell.focus()
+}
+export class Finder {
+  box = $('#searchbar')
+  field = el('input')
+  count = el('span', 'find-count')
+  pane?: Pane
+  private subscription?: { dispose: () => void }
+  constructor() {
+    this.field.placeholder = 'Buscar en la sesión'
+    this.field.setAttribute('aria-label', 'Buscar en la sesión')
+    this.field.oninput = () => this.go(1, true)
+    this.field.onkeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        this.go(e.shiftKey ? -1 : 1)
+      }
+    }
+    this.box.append(
+      icon(Search),
+      this.field,
+      this.count,
+      ib(ArrowUp, 'Coincidencia anterior', () => this.go(-1)),
+      ib(ArrowDown, 'Coincidencia siguiente', () => this.go(1)),
+      ib(X, 'Cerrar búsqueda', () => this.close()),
+    )
+  }
+  open(pane: Pane) {
+    this.close(false)
+    this.pane = pane
+    this.box.hidden = false
+    this.field.value = pane.term.getSelection().split('\n')[0].slice(0, 200) || this.field.value
+    this.subscription = pane.search.onDidChangeResults((e) => {
+      this.count.textContent = e.resultCount
+        ? `${Math.max(e.resultIndex + 1, 0)}/${e.resultCount}`
+        : '0/0'
+    })
+    this.field.focus()
+    this.field.select()
+    this.go(1, true)
+  }
+  close(focus = true) {
+    this.box.hidden = true
+    this.subscription?.dispose()
+    this.pane?.search.clearDecorations()
+    if (focus) this.pane?.term.focus()
+    this.count.textContent = ''
+    this.pane = undefined
+  }
+  go(direction: number, incremental = false) {
+    if (!this.pane) return
+    if (!this.field.value) {
+      this.pane.search.clearDecorations()
+      this.count.textContent = ''
+      return
+    }
+    const opts = {
+      incremental,
+      decorations: {
+        matchBackground: '#554827',
+        matchOverviewRuler: '#ebbe6c',
+        activeMatchBackground: '#23735a',
+        activeMatchColorOverviewRuler: '#93e8c1',
+      },
+    }
+    this.pane.search[direction < 0 ? 'findPrevious' : 'findNext'](this.field.value, opts)
+  }
+}
+
+export function history(pane: Pane, attach: (text: string, diagnose?: boolean) => void) {
+  const { dialog, body } = modal('Bloques de comandos', 'history-dialog')
+  const search = el('input')
+  search.placeholder = 'Filtrar comandos'
+  search.setAttribute('aria-label', 'Filtrar comandos')
+  const list = el('div', 'block-list')
+  const draw = (b: Block) => {
+    const info = el(
+      'div',
+      'block-info',
+      icon(b.error ? X : Check, 14),
+      el('span', b.error ? 'bad' : 'good', b.error ? 'Error' : 'Completado'),
+      icon(Clock3, 13),
+      formatTime(b.duration),
+      el('span', 'spacer'),
+      icon(Folder, 13),
+      el('span', 'ellipsis', b.cwd),
+    )
+    const actions = el(
+      'div',
+      'row-actions',
+      ib(Clipboard, 'Copiar comando', () => copy(b.command)),
+      ib(ArrowUpRight, 'Adjuntar al asistente', () => {
+        dialog.close()
+        attach([b.command, b.output].filter(Boolean).join('\n'))
+      }),
+    )
+    if (safeCommand(b.command))
+      actions.append(
+        ib(CornerDownLeft, 'Insertar sin ejecutar', () => {
+          dialog.close()
+          pane.insert(b.command)
+        }),
+      )
+    const command = el(
+      'div',
+      'block-command',
+      icon(ChevronRight, 16),
+      el('code', '', b.command),
+      actions,
+    )
+    const details = el(
+      'details',
+      '',
+      el('summary', '', b.partial ? 'Ver salida parcial' : 'Ver salida'),
+      el('pre', '', b.output),
+    )
+    const diagnose =
+      b.error &&
+      button(
+        'Diagnosticar',
+        () => {
+          dialog.close()
+          attach([b.command, b.output].filter(Boolean).join('\n'), true)
+        },
+        'mini block-debug',
+        Bug,
+      )
+    return el('article', 'block', info, command, b.output && details, diagnose)
+  }
+  function filter() {
+    list.replaceChildren(...pane.blocks.filter((b) => queryMatch(b.command, search.value)).map(draw))
+    if (!list.childElementCount)
+      list.append(empty('Sin coincidencias', 'Prueba con otra parte del comando.', Search))
+  }
+  if (pane.blocks.length) {
+    search.oninput = filter
+    body.append(search, list)
+    filter()
+  } else {
+    const supported = ['powershell', 'pwsh'].includes(pane.shell.id)
+    body.append(
+      empty(
+        supported ? 'Todavía no hay comandos' : 'Historial por bloques en PowerShell',
+        supported
+          ? 'Después de ejecutar un comando aparecerán aquí la salida, el estado y la duración.'
+          : 'Puedes seleccionar texto de esta consola para adjuntarlo al asistente.',
+        supported ? History : SquareTerminal,
+      ),
+    )
+  }
+  body.append(el('p', 'footnote', 'Estos bloques se descartan al cerrar la sesión.'))
+  dialog.showModal()
+  if (pane.blocks.length) search.focus()
+}
+
+export async function clipboardIn(pane: Pane) {
+  try {
+    await pane.paste(await navigator.clipboard.readText())
+  } catch {
+    note('No se pudo leer el portapapeles. Usa Ctrl + V en la terminal.')
+  }
+}

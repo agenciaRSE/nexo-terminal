@@ -1,0 +1,102 @@
+export type Agent = 'shell' | 'code' | 'debug' | 'review' | 'plan'
+export type Provider = 'codex' | 'claude' | 'ollama'
+export type Tier = 'quick' | 'standard' | 'deep'
+export type Strategy = 'fast' | 'balanced' | 'quality'
+export type Status = 'ok' | 'error' | 'cancelled'
+export type Shell = { id: string; name: string }
+export type Model = { provider: Provider; id: string; tier: Tier; key: string }
+export type Boot = {
+  shells: Shell[]
+  home: string
+  models: Model[]
+  persistent: boolean
+  version: string
+  arch: string
+}
+export type Step = { agent: Agent; model: Model; reason: string }
+export type Plan = { reason: string; steps: Step[] }
+export type Exchange = { question: string; answer: string }
+export type Usage = {
+  input: number | null
+  output: number | null
+  cached: number | null
+  usd: number | null
+}
+export type Request = {
+  prompt: string
+  context: string
+  conversation: Exchange[]
+  shell: string
+  agent: Agent | null
+  provider: Provider | null
+  model: string | null
+  strategy: Strategy
+  review: boolean
+}
+export type AgentEvent =
+  | { kind: 'start'; index: number; step: Step }
+  | { kind: 'text'; delta: string }
+  | {
+      kind: 'finish'
+      task: number | null
+      status: Status
+      duration: number
+      usage: Usage
+      model: string
+      error: string | null
+    }
+  | { kind: 'notice'; message: string }
+  | { kind: 'end' }
+export type Recent = {
+  started: number
+  agent: Agent
+  provider: Provider
+  model: string
+  duration: number
+  status: Status
+  usage: Usage
+}
+export type Stats = {
+  rated: number
+  helpful: number
+  calls: number
+  ok: number
+  errors: number
+  cancelled: number
+  measured: number
+  tokens: number
+  input: number
+  output: number
+  cached: number
+  cacheMeasured: number
+  usd: number
+  billed: number
+  meanMs: number
+  p95Ms: number
+}
+export type Group = { name: string; provider: Provider | ''; stats: Stats }
+export type Report = {
+  tasks: number
+  summary: Stats
+  models: Group[]
+  providers: Group[]
+  agents: Group[]
+  days: Group[]
+  recent: Recent[]
+}
+export type Settings = {
+  fontSize: number
+  screenReader: boolean
+  panel: boolean
+  strategy: Strategy
+  provider: Provider | null
+  shell: string
+  startupFolder: string
+  renderer: 'auto' | 'dom'
+  scrollback: number
+  welcome: boolean
+  cursor: 'block' | 'bar' | 'underline'
+  confirmClose: boolean
+}
+export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
+export type Page = 'terminal' | 'agents' | 'analytics' | 'settings'

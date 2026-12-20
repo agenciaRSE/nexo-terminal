@@ -1,0 +1,130 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  readRows,
+  parsePrompt,
+  safeCommand,
+  hasBreaks,
+  parseAnswer,
+  limitUtf8,
+  formatTime,
+  formatTokens,
+  historyFor,
+  readSettings,
+  shortcut,
+  queryMatch,
+} from '../ui/logic.ts'
+
+test('parses only valid Nexo shell markers with Unicode paths and commands', () => {
+  const base = (s) => Buffer.from(s).toString('base64')
+  const s = `NEXO;${base('C:\\pruébá')};1;154;${base("dir '日本'")}`
+  assert.deepEqual(parsePrompt(s), {
+    cwd: 'C:\\pruébá',
+    error: true,
+    duration: 154,
+    command: "dir '日本'",
+  })
+  for (const bad of [
+    'Title',
+    'NEXO;*;0;0;',
+    'NEXO;YQ==;2;43;',
+    'NEXO;YQ==;1;bad;',
+    'NEXO;YQ==;0;0;'.repeat(13),
+  ]) {
+    assert.equal(parsePrompt(bad), null)
+  }
+})
+test('untrusted command suggestions cannot append Enter or input control sequences', () => {
+  assert.equal(safeCommand('  Get-ChildItem  '), 'Get-ChildItem')
+  for (const s of [
+    'echo a\rshutdown',
+    'echo \x1b[A',
+    'a\nb',
+    '\x03cat',
+    'ab\tcd',
+    '  ',
+    'x'.repeat(9000),
+    'a\u202eb',
+  ]) {
+    assert.equal(safeCommand(s), null)
+  }
+  assert.equal(hasBreaks('a\r'), true)
+  assert.equal(hasBreaks('echo hi'), false)
+})
+test('answer segments keep markup as plain text and separate runnable code', () => {
+  const fence = String.fromCharCode(96).repeat(3)
+  const input =
+    'Usa <img onerror=alert()>\n' + fence + 'powershell\nGet-Date\n' + fence + '\nLuego comprueba.'
+  const blocks = parseAnswer(input)
+  assert.equal(blocks[0].text, 'Usa <img onerror=alert()>')
+  assert.deepEqual(blocks[1], { kind: 'code', lang: 'powershell', text: 'Get-Date' })
+  assert.equal(blocks[2].text, 'Luego comprueba.')
+  assert.equal(parseAnswer(fence + 'ps\nincompleto')[0].kind, 'text')
+})
+test('limits context without splitting emoji and prefers recent complete turns', () => {
+  assert.equal(limitUtf8('👍abc', 4), '👍')
+  assert.equal(limitUtf8('👍abc', 3), '')
+  assert.equal(limitUtf8('áéí', 5), 'áé')
+  const long = { question: 'test', answer: 'p'.repeat(32000) }
+  const last = { question: 'segunda', answer: 'a'.repeat(2000) }
+  assert.deepEqual(historyFor([long, last]), [last])
+  assert.equal(historyFor(Array(8).fill(last)).length, 6)
+})
+test('long command blocks retain the tail and mark partial output without cutting Unicode', () => {
+  let reads = 0
+  const get = (i) => {
+    reads++
+    return { isWrapped: false, translateToString: () => (i === 11999 ? 'última línea 👋' : 'fila ' + i) }
+  }
+  const out = readRows(get, 0, 11999)
+  assert.equal(out.partial, true)
+  assert.equal(reads, 300)
+  assert.ok(out.text.endsWith('última línea 👋'))
+  assert.ok(!out.text.includes('fila 1\n'))
+  assert.deepEqual(readRows(get, 2, 2), { text: 'fila 2', partial: false })
+  const huge = readRows(
+    () => ({ isWrapped: true, translateToString: () => '👋'.repeat(400) }),
+    0,
+    100,
+    203,
+  )
+  assert.equal(huge.partial, true)
+  assert.equal(huge.text, '👋'.repeat(50))
+  const wrapped = readRows((i) => ({ isWrapped: i === 1, translateToString: () => String(i) }), 0, 2)
+  assert.equal(wrapped.text, '01\n2')
+})
+test('restores typed preferences and rejects outdated settings', () => {
+  const prefs = readSettings(
+    JSON.stringify({
+      fontSize: 99999,
+      strategy: 'fast',
+      renderer: 'bad',
+      panel: true,
+      shell: 'cmd',
+      startupFolder: 'C:\\dev',
+    }),
+  )
+  assert.equal(prefs.strategy, 'fast')
+  assert.equal(prefs.fontSize, 14)
+  assert.equal(prefs.renderer, 'auto')
+  assert.equal(prefs.screenReader, false)
+  assert.equal(readSettings('{"screenReader":true}').screenReader, true)
+  assert.equal(prefs.shell, 'cmd')
+  assert.equal(prefs.startupFolder, 'C:\\dev')
+  assert.equal(readSettings('bad-json').panel, true)
+  assert.equal(readSettings('{"provider":"ollama"}').provider, 'ollama')
+})
+test('labels missing values honestly', () => {
+  assert.equal(formatTime(420), '420 ms')
+  assert.equal(formatTime(7200), '7,2 s')
+  assert.equal(formatTime(0), '0 ms')
+  assert.equal(formatTokens(null), '—')
+  assert.match(formatTokens(100000), /100/)
+})
+test('Ctrl+C stays with the terminal, shortcuts match only explicit combinations', () => {
+  assert.equal(shortcut({ ctrlKey: true, key: 'c' }), null)
+  assert.equal(shortcut({ ctrlKey: true, shiftKey: true, key: 'T' }), 'new')
+  assert.equal(shortcut({ ctrlKey: true, shiftKey: true, key: 'F' }), 'find')
+  assert.equal(shortcut({ altKey: true, ctrlKey: true, key: 'k' }), null)
+  assert.equal(queryMatch('Analíticas de modelos', 'analiticas'), true)
+})

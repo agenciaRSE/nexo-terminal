@@ -1,0 +1,179 @@
+import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import {
+  ChartNoAxesColumn,
+  Command,
+  Minus,
+  Settings2,
+  Square,
+  SquareTerminal,
+  Workflow,
+  X,
+  TriangleAlert,
+} from 'lucide'
+import { $, button, confirmDialog, el, empty, ib, icon, keycap, note } from './dom.ts'
+import type { Boot, Page } from './types.ts'
+import { State } from './state.ts'
+import { Workspace } from './workspace.ts'
+import { Assistant } from './assistant.ts'
+import { Analytics } from './analytics.ts'
+import { team } from './team.ts'
+import { settings } from './settings.ts'
+import { palette } from './palette.ts'
+import { shortcut } from './logic.ts'
+
+async function start() {
+  const win = getCurrentWindow()
+  const boot = await invoke<Boot>('bootstrap')
+  const state = new State(boot)
+  const nav = $('nav')
+  const pages: [Page, string, typeof Square][] = [
+    ['terminal', 'Terminal', SquareTerminal],
+    ['agents', 'Agentes', Workflow],
+    ['analytics', 'Analíticas', ChartNoAxesColumn],
+  ]
+  for (const [id, title, glyph] of pages) {
+    const b = button(title, () => state.show(id), 'nav-link', glyph)
+    b.dataset.page = id
+    b.setAttribute('aria-label', title)
+    b.title = title
+    nav.append(b)
+  }
+  const tool = ib(Command, 'Paleta de acciones · Ctrl + K', () => run('palette'), 'tool-command')
+  tool.append(keycap('Ctrl K'))
+  const gear = ib(Settings2, 'Ajustes · Ctrl + ,', () => state.show('settings'))
+  gear.dataset.page = 'settings'
+  $('#tools').append(tool, gear)
+  $('#window').append(
+    ib(Minus, 'Minimizar', () => win.minimize()),
+    ib(Square, 'Maximizar o restaurar', () => win.toggleMaximize()),
+    ib(X, 'Cerrar Nexo', () => closeApp(), 'close-app'),
+  )
+  const workspace = new Workspace(state, {
+    run,
+    attach: (text, diagnose) => assistant.editAttachment(text, diagnose),
+    changed: () => assistant.changed(),
+  })
+  const assistant = new Assistant(state, workspace)
+  const analytics = new Analytics(state, () => {
+    state.show('terminal')
+    assistant.show()
+  })
+  let confirming = false
+  async function closeApp() {
+    if (confirming) return
+    confirming = true
+    try {
+      const needsConfirm = (workspace.liveCount > 0 && state.prefs.confirmClose) || assistant.busy
+      if (
+        needsConfirm &&
+        !(await confirmDialog(
+          'Cerrar Nexo',
+          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. La conversación y los bloques no se conservarán.',
+          'Cerrar Nexo',
+          undefined,
+          true,
+        ))
+      )
+        return
+      await win.destroy()
+    } finally {
+      confirming = false
+    }
+  }
+  await win.onCloseRequested((e) => {
+    e.preventDefault()
+    void closeApp()
+  })
+  function run(cmd: string) {
+    if (cmd === 'palette') {
+      palette(run)
+      return
+    }
+    if (['terminal', 'agents', 'analytics', 'settings'].includes(cmd)) {
+      state.show(cmd as Page)
+      return
+    }
+    if (cmd === 'assistant') {
+      const wasOpen = state.page === 'terminal' && assistant.open
+      state.show('terminal')
+      assistant.show(!wasOpen)
+      return
+    }
+    if (state.page !== 'terminal') state.show('terminal')
+    workspace.execute(cmd)
+  }
+  function status() {
+    const n = new Set(state.data.models.map((m) => m.provider)).size
+    const models = button(
+      `${state.data.models.length} ${state.data.models.length === 1 ? 'modelo' : 'modelos'} · ${n} ${n === 1 ? 'proveedor' : 'proveedores'}`,
+      () => state.show('settings'),
+      'model-count',
+      Workflow,
+    )
+    models.title = 'Modelos detectados. La disponibilidad depende de cada cuenta.'
+    const status = $('#app-info')
+    status.replaceChildren()
+    if (!state.data.persistent)
+      status.append(el('span', 'warn', icon(TriangleAlert, 14), 'Métricas temporales'))
+    status.append(models)
+  }
+  state.addEventListener('models', () => {
+    status()
+    if (state.page === 'settings') settings(state)
+    if (state.page === 'agents' && !$('#agents').contains(document.activeElement))
+      team(state, (a, t) => assistant.fill(t, a))
+  })
+  state.addEventListener('page', () => {
+    document.querySelectorAll<HTMLElement>('[data-page]').forEach((b) => {
+      if (b.dataset.page === state.page) b.setAttribute('aria-current', 'page')
+      else b.removeAttribute('aria-current')
+    })
+    for (const node of document.querySelectorAll<HTMLElement>('main>section'))
+      node.hidden = node.id !== state.page
+    const section = $('#' + state.page)
+    if (state.page !== 'terminal') section.scrollTop = 0
+    if (state.page === 'agents') team(state, (a, t) => assistant.fill(t, a))
+    else if (state.page === 'analytics') void analytics.show()
+    else if (state.page === 'settings') settings(state)
+    else workspace.focus()
+  })
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.defaultPrevented || document.querySelector('dialog[open]')) return
+      const cmd = shortcut(e)
+      const inForm =
+        e.target instanceof HTMLElement &&
+        e.target.matches('input,textarea,select') &&
+        !e.target.closest('.xterm')
+      if (!cmd || (inForm && !['palette', 'settings', 'assistant'].includes(cmd))) return
+      if (state.page !== 'terminal' && !['palette', 'settings', 'assistant', 'new'].includes(cmd)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!e.repeat || cmd === 'bigger' || cmd === 'smaller') run(cmd)
+    },
+    true,
+  )
+  document.addEventListener('contextmenu', (e) => {
+    if (!(e.target instanceof Element && e.target.closest('input,textarea,.answer,.prose,pre')))
+      e.preventDefault()
+  })
+  status()
+  state.show('terminal')
+  void state.refresh()
+  await Promise.all([document.fonts.load('14px "JetBrains Mono"'), document.fonts.ready])
+  workspace.add()
+}
+
+start().catch((e) => {
+  $('main').replaceChildren(
+    empty(
+      'No se pudo iniciar Nexo',
+      String(e),
+      TriangleAlert,
+      button('Reintentar', () => location.reload(), 'primary'),
+    ),
+  )
+  note('Abre Nexo desde la aplicación de escritorio.')
+})

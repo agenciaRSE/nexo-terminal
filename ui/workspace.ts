@@ -1,0 +1,320 @@
+import {
+  Bug,
+  Check,
+  ChevronDown,
+  Columns2,
+  Folder,
+  History,
+  PanelRightOpen,
+  Plus,
+  Search,
+  SquareTerminal,
+  Terminal,
+  X,
+} from 'lucide'
+import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
+import { formatTime } from './logic.ts'
+import { Pane } from './pane.ts'
+import type { State } from './state.ts'
+import type { Settings, Shell } from './types.ts'
+import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
+
+type Tab = { root: HTMLElement; panes: Pane[]; active: Pane }
+type Callbacks = {
+  run: (cmd: string) => void
+  attach: (text: string, diagnose?: boolean) => void
+  changed: () => void
+}
+
+export class Workspace {
+  private state: State
+  private events: Callbacks
+  private tabs: Tab[] = []
+  private tab?: Tab
+  private finder = new Finder()
+  private host = $('#panes')
+  private last = el('div', 'last-action')
+  private status = $('#term-info')
+  constructor(state: State, events: Callbacks) {
+    this.state = state
+    this.events = events
+    const tabs = $('#tabs')
+    new ResizeObserver(() => {
+      tabs
+        .querySelector('.selected')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    }).observe(tabs)
+    const add = ib(Plus, 'Nueva pestaña · Ctrl + Mayús + T', () => this.add())
+    add.id = 'new-tab'
+    $('#add-tab').append(
+      add,
+      ib(ChevronDown, 'Elegir intérprete y carpeta', () => this.execute('shell')),
+    )
+    const split = ib(Columns2, 'Dividir panel · Ctrl + Mayús + D', () => this.execute('split'))
+    split.id = 'split'
+    const panel = ib(
+      PanelRightOpen,
+      'Abrir asistente · Ctrl + Mayús + A',
+      () => events.run('assistant'),
+      'show-assistant',
+    )
+    $('#session-actions').append(
+      this.last,
+      ib(History, 'Bloques de comandos · Ctrl + Mayús + H', () => this.execute('history')),
+      ib(Search, 'Buscar · Ctrl + Mayús + F', () => this.execute('find')),
+      split,
+      panel,
+    )
+    state.addEventListener('prefs', (event) => {
+      const changes = (event as CustomEvent<Partial<Settings>>).detail
+      if (
+        ['renderer', 'fontSize', 'scrollback', 'cursor', 'welcome', 'screenReader'].some(
+          (k) => k in changes,
+        )
+      ) {
+        for (const t of this.tabs) for (const p of t.panes) p.settings()
+        this.refresh()
+      }
+    })
+  }
+  get active() {
+    return this.tab?.active
+  }
+  get liveCount() {
+    return this.tabs.flatMap((t) => t.panes).filter((p) => !p.ended).length
+  }
+  private create(tab: Tab, shell: Shell, folder: string, show: boolean) {
+    const p: Pane = new Pane(
+      this.state,
+      shell,
+      folder,
+      {
+        activate: () => {
+          if (this.active !== p) {
+            this.finder.close(false)
+            tab.active = p
+            this.focusTab(tab, false)
+          }
+        },
+        again: () => {
+          this.remove(tab, p)
+          this.add(shell.id, folder)
+        },
+        close: () => void this.close(tab, p),
+        update: () => {
+          if (this.active === p) this.refresh()
+        },
+        run: (cmd) => this.events.run(cmd),
+      },
+      show,
+    )
+    tab.panes.push(p)
+    tab.active = p
+    tab.root.append(p.root)
+    this.focusTab(tab, false)
+    p.mount()
+    p.term.focus()
+  }
+  add(id = this.state.prefs.shell, folder = this.state.prefs.startupFolder, split = false) {
+    const shell = this.state.data.shells.find((s) => s.id === id)
+    if (!shell) {
+      note('No se encontró el intérprete. Revisa los ajustes.')
+      return
+    }
+    if (this.liveCount >= 16) {
+      note('Se permiten hasta 16 sesiones abiertas.')
+      return
+    }
+    if (split && this.tab) {
+      if (this.tab.panes.length === 2) {
+        note('Esta pestaña ya tiene dos paneles.')
+        return
+      }
+      this.tab.root.classList.add('split')
+      this.create(this.tab, shell, folder, false)
+      return
+    }
+    this.host.querySelector('.empty')?.remove()
+    const root = el('div', 'tab-panes')
+    this.host.append(root)
+    const tab = { root, panes: [] } as unknown as Tab
+    this.tabs.push(tab)
+    this.create(tab, shell, folder, true)
+  }
+  private focusTab(tab: Tab, focus = true) {
+    this.finder.close(false)
+    this.tab = tab
+    for (const t of this.tabs) t.root.hidden = t !== tab
+    for (const p of tab.panes) {
+      p.root.classList.toggle('active', p === tab.active)
+      p.scheduleFit()
+    }
+    this.drawTabs()
+    if (focus) tab.active.term.focus()
+    this.refresh()
+    this.events.changed()
+  }
+  focus() {
+    this.active?.term.focus()
+    for (const p of this.tab?.panes ?? []) p.scheduleFit()
+  }
+  private drawTabs() {
+    const tabs = $('#tabs')
+    tabs.replaceChildren(
+      ...this.tabs.map((t, i) => {
+        const label = t.active.shell.name
+        const select = button(label, () => this.focusTab(t), 'tab-name', Terminal, `${i + 1} · ${label}`)
+        select.setAttribute('aria-pressed', String(t === this.tab))
+        select.setAttribute('aria-label', 'Pestaña ' + (i + 1) + ' · ' + label)
+        select.dataset.index = String(i + 1)
+        if (t.panes.length === 2) select.append(icon(Columns2, 14))
+        const close = ib(X, 'Cerrar pestaña ' + (i + 1), () => this.close(t))
+        const row = el('div', 'tab' + (this.tab === t ? ' selected' : ''), select, close)
+        row.onauxclick = (e) => {
+          if (e.button === 1) void this.close(t)
+        }
+        return row
+      }),
+    )
+    tabs.querySelector('.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  private refresh() {
+    const p = this.active
+    this.last.replaceChildren()
+    if (!p) {
+      this.status.replaceChildren(el('span', '', 'Sin sesiones'))
+      return
+    }
+    const recent = p.blocks[0]
+    if (recent) {
+      const action = recent.error
+        ? button(
+            'Diagnosticar',
+            () => this.events.attach([recent.command, recent.output].filter(Boolean).join('\n'), true),
+            'last-failed',
+            Bug,
+            'Preparar diagnóstico del último error',
+          )
+        : button(
+            formatTime(recent.duration),
+            () => this.execute('history'),
+            'last-success',
+            Check,
+            'Último comando completado. Ver bloques.',
+          )
+      this.last.append(action)
+    }
+    const info = el('span', 'location ellipsis', p.cwd)
+    info.title =
+      (['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual · ' : 'Carpeta inicial · ') + p.cwd
+    const dims = el('span', 'dimensions', `${p.term.cols} × ${p.term.rows}`)
+    this.status.replaceChildren(
+      icon(Folder, 14),
+      info,
+      el('span', 'status-sep'),
+      el('span', 'status-shell', p.shell.name),
+      dims,
+      el('span', 'renderer', p.ended ? 'Finalizada' : p.ready ? p.renderer : 'Iniciando…'),
+    )
+  }
+  private async close(t: Tab, pane?: Pane) {
+    const living = pane ? !pane.ended : t.panes.some((p) => !p.ended)
+    if (
+      living &&
+      this.state.prefs.confirmClose &&
+      !(await confirmDialog(
+        pane ? 'Cerrar panel' : 'Cerrar pestaña',
+        'Se terminarán los procesos de esta sesión y se descartarán sus bloques de comandos.',
+        'Cerrar sesión',
+        undefined,
+        true,
+      ))
+    )
+      return
+    this.remove(t, pane)
+  }
+  private remove(t: Tab, pane?: Pane) {
+    const index = this.tabs.indexOf(t)
+    if (index < 0) return
+    this.finder.close(false)
+    const targets = pane ? [pane] : t.panes
+    targets.forEach((p) => p.dispose())
+    t.panes = t.panes.filter((p) => !targets.includes(p))
+    if (!t.panes.length) {
+      t.root.remove()
+      this.tabs.splice(index, 1)
+      if (this.tab === t) this.tab = this.tabs[Math.min(index, this.tabs.length - 1)]
+    } else {
+      t.active = t.panes[0]
+      t.root.classList.remove('split')
+    }
+    if (this.tab) {
+      this.focusTab(this.tab)
+      return
+    }
+    this.drawTabs()
+    this.refresh()
+    this.host.append(
+      empty(
+        'Abre una terminal',
+        'Elige el intérprete y la carpeta de trabajo para empezar.',
+        SquareTerminal,
+        button('Nueva sesión', () => this.execute('shell'), 'primary', Plus),
+      ),
+    )
+    this.events.changed()
+  }
+  execute(cmd: string) {
+    const p = this.active
+    switch (cmd) {
+      case 'new':
+        this.add()
+        break
+      case 'shell':
+        openDialog(this.state, (s, folder) => this.add(s, folder))
+        break
+      case 'split':
+        this.add(p?.shell.id ?? this.state.prefs.shell, this.state.prefs.startupFolder, true)
+        break
+      case 'close':
+        if (this.tab) void this.close(this.tab, p)
+        break
+      case 'history':
+        if (p) history(p, this.events.attach)
+        break
+      case 'find':
+        if (p) this.finder.open(p)
+        break
+      case 'paste':
+        if (p) void clipboardIn(p)
+        break
+      case 'copy':
+        if (p?.term.hasSelection()) void copy(p.term.getSelection()).catch(note)
+        else note('Selecciona el texto que quieras copiar.')
+        break
+      case 'clear':
+        p?.clear()
+        break
+      case 'next':
+      case 'previous':
+        if (this.tab)
+          this.focusTab(
+            this.tabs[
+              (this.tabs.indexOf(this.tab) + (cmd === 'next' ? 1 : -1) + this.tabs.length) %
+                this.tabs.length
+            ],
+          )
+        break
+      case 'normal':
+      case 'bigger':
+      case 'smaller':
+        this.state.save({
+          fontSize:
+            cmd === 'normal'
+              ? 14
+              : Math.min(24, Math.max(11, this.state.prefs.fontSize + (cmd === 'bigger' ? 1 : -1))),
+        })
+        break
+    }
+  }
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nexo Terminal</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script src="app.js" type="module"></script>
+  </head>
+  <body>
+    <header id="top">
+      <div id="brand" data-tauri-drag-region>
+        <img alt="" src="mark.svg" draggable="false" /><span>Nexo</span>
+      </div>
+      <nav aria-label="Secciones"></nav>
+      <div id="drag" data-tauri-drag-region></div>
+      <div id="tools"></div>
+      <div id="window"></div>
+    </header>
+    <main>
+      <section id="terminal" aria-label="Terminal">
+        <h1 class="sr-only">Terminal de Nexo</h1>
+        <div id="workspace">
+          <div class="session-bar">
+            <div id="tabs" role="group" aria-label="Sesiones"></div>
+            <div id="add-tab"></div>
+            <div id="session-actions"></div>
+          </div>
+          <div id="panes"></div>
+          <div id="searchbar" hidden></div>
+        </div>
+        <button id="veil" aria-label="Cerrar asistente" tabindex="-1"></button>
+        <aside id="assistant" aria-label="Asistente"></aside>
+      </section>
+      <section class="page" id="agents" aria-label="Agentes" hidden></section>
+      <section class="page" id="analytics" aria-label="Analíticas" hidden></section>
+      <section class="page" id="settings" aria-label="Ajustes" hidden></section>
+    </main>
+    <footer>
+      <div id="term-info"></div>
+      <div id="app-info"></div>
+    </footer>
+    <div id="toast" role="status" hidden></div>
+    <noscript>Activa WebView2 para iniciar la interfaz de Nexo.</noscript>
+  </body>
+</html>

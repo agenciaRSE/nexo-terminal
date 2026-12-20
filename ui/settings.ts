@@ -1,0 +1,205 @@
+import { invoke } from '@tauri-apps/api/core'
+import { Database, RefreshCw, ShieldCheck, Trash2 } from 'lucide'
+import { $, button, confirmDialog, el, heading, icon, note, select, toggle } from './dom.ts'
+import { modelName, providers, tiers } from './meta.ts'
+import type { State } from './state.ts'
+import type { Provider, Settings } from './types.ts'
+
+function row(title: string, description: string, control: HTMLElement) {
+  return el(
+    'div',
+    'setting-row',
+    el('div', '', el('strong', '', title), el('p', '', description)),
+    control,
+  )
+}
+export function settings(state: State) {
+  const prefs = state.prefs
+  const root = el('div', 'page-body')
+  const refresh = button(
+    'Detectar de nuevo',
+    async () => {
+      refresh.disabled = true
+      await state.refresh()
+      note('Se ha actualizado el catálogo de modelos.')
+    },
+    'secondary',
+    RefreshCw,
+  )
+  const kind = select(
+    'Proveedor permitido',
+    [
+      ['', 'Automático'],
+      ['codex', 'Solo Codex'],
+      ['claude', 'Solo Claude Code'],
+      ['ollama', 'Solo Ollama'],
+    ],
+    prefs.provider ?? '',
+    (v) => state.save({ provider: v ? (v as Provider) : null }),
+  )
+  const providerList = el(
+    'div',
+    'group',
+    row(
+      'Proveedor permitido',
+      'Esta selección se aplica al agente principal y a la segunda opinión.',
+      kind,
+    ),
+  )
+  const help: Record<Provider, string> = {
+    codex:
+      'Usa la sesión de la aplicación de Codex o de su CLI. Se leen los modelos visibles del catálogo local.',
+    claude: 'Usa la sesión de Claude Code. La disponibilidad de cada familia depende de tu cuenta.',
+    ollama: 'Detecta modelos instalados en el servidor local de Ollama, en el puerto 11434.',
+  }
+  for (const key of Object.keys(providers) as Provider[]) {
+    const models = state.data.models.filter((m) => m.provider === key)
+    const details = el('details', 'provider')
+    const availability = el(
+      'span',
+      models.length ? 'available' : 'offline',
+      el('i', 'live-dot'),
+      models.length ? `${models.length} ${models.length === 1 ? 'modelo' : 'modelos'}` : 'Sin detectar',
+    )
+    details.append(
+      el('summary', '', el('strong', '', providers[key]), availability),
+      el('p', '', help[key]),
+    )
+    if (models.length) {
+      const list = el('div', 'catalog')
+      for (const m of models)
+        list.append(el('div', '', el('span', 'mono', modelName(m.id)), el('small', '', tiers[m.tier])))
+      details.append(list)
+    }
+    providerList.append(details)
+  }
+  const startup = el('input')
+  startup.placeholder = state.data.home
+  startup.value = prefs.startupFolder
+  startup.autocomplete = 'off'
+  startup.spellcheck = false
+  startup.setAttribute('aria-label', 'Carpeta inicial')
+  startup.onchange = () => state.save({ startupFolder: startup.value.trim() })
+  const shell = select(
+    'Intérprete predeterminado',
+    state.data.shells.map((s) => [s.id, s.name]),
+    prefs.shell,
+    (s) => state.save({ shell: s }),
+  )
+  const font = select(
+    'Tamaño de letra',
+    Array.from({ length: 14 }, (_, i) => [String(i + 11), i + 11 + ' px']),
+    String(prefs.fontSize),
+    (s) => state.save({ fontSize: Number(s) }),
+  )
+  const renderer = select<Settings['renderer']>(
+    'Renderizado',
+    [
+      ['auto', 'WebGL automático'],
+      ['dom', 'DOM'],
+    ],
+    prefs.renderer,
+    (v) => state.save({ renderer: v }),
+  )
+  const lines = select(
+    'Líneas de historial',
+    [
+      ['1000', '1.000'],
+      ['5000', '5.000'],
+      ['10000', '10.000'],
+      ['20000', '20.000'],
+      ['50000', '50.000'],
+    ],
+    String(prefs.scrollback),
+    (v) => state.save({ scrollback: Number(v) }),
+  )
+  const cursor = select<Settings['cursor']>(
+    'Cursor',
+    [
+      ['block', 'Bloque'],
+      ['bar', 'Barra'],
+      ['underline', 'Subrayado'],
+    ],
+    prefs.cursor,
+    (v) => state.save({ cursor: v }),
+  )
+  const terminal = el(
+    'div',
+    'group',
+    row('Intérprete', 'Para nuevas pestañas. PowerShell incluye bloques de comandos.', shell),
+    row('Carpeta inicial', 'Deja el campo en blanco para abrir tu carpeta personal.', startup),
+    row('Tamaño de letra', 'JetBrains Mono · Ctrl + y Ctrl −', font),
+    row('Cursor', 'Forma del cursor en el panel activo.', cursor),
+    row('Renderizado', 'Si WebGL no está disponible, se utiliza el DOM.', renderer),
+    row('Líneas de historial', 'Límite de desplazamiento de cada sesión.', lines),
+    row(
+      'Lector de pantalla',
+      'Expone las líneas de la consola y anuncia la salida a las tecnologías de asistencia.',
+      toggle('Modo de lector de pantalla', prefs.screenReader, (v) => state.save({ screenReader: v })),
+    ),
+    row(
+      'Bienvenida',
+      'Muestra los atajos al abrir una nueva pestaña.',
+      toggle('Mostrar bienvenida', prefs.welcome, (v) => state.save({ welcome: v })),
+    ),
+    row(
+      'Confirmar el cierre',
+      'Pregunta antes de cerrar una sesión con procesos abiertos.',
+      toggle('Confirmar el cierre', prefs.confirmClose, (v) => state.save({ confirmClose: v })),
+    ),
+  )
+  const clear = button(
+    'Borrar métricas',
+    async () => {
+      if (
+        !(await confirmDialog(
+          'Borrar todas las métricas',
+          'Se descartarán los datos de uso y el historial de rendimiento de los modelos en este equipo. Esta acción es irreversible.',
+          'Borrar datos',
+          undefined,
+          true,
+        ))
+      )
+        return
+      await invoke('clear_metrics')
+      state.dispatchEvent(new Event('cleared'))
+      state.dispatchEvent(new Event('usage'))
+      note('Se han borrado las métricas.')
+    },
+    'secondary destructive',
+    Trash2,
+  )
+  root.append(
+    heading(
+      'Ajustes',
+      'Preferencias locales de Nexo Terminal.',
+      el('div', 'version', 'v' + state.data.version),
+    ),
+    el('div', 'panel-title', el('h2', '', 'Proveedores'), refresh),
+    providerList,
+    el(
+      'p',
+      'footnote usage-note',
+      icon(ShieldCheck, 16),
+      'La detección comprueba los ejecutables y el catálogo, sin validar cuotas. Un envío puede consumir tu plan. Las consultas a Codex y Claude se procesan con sus respectivas cuentas.',
+    ),
+    el('h2', 'group-label', 'Terminal'),
+    terminal,
+    el('h2', 'group-label', icon(Database, 17), 'Datos locales'),
+    el(
+      'div',
+      'group',
+      row(
+        'Analíticas de uso',
+        'Se registran el agente, modelo, estado, duración, consumo y las valoraciones opcionales. Nexo no guarda los mensajes ni el contenido de la terminal en la base de datos.',
+        clear,
+      ),
+    ),
+    el(
+      'p',
+      'footnote',
+      'El intérprete y los proveedores pueden mantener su propio historial según su configuración.',
+    ),
+  )
+  $('#settings').replaceChildren(root)
+}

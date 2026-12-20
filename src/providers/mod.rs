@@ -1,0 +1,189 @@
+mod cli;
+mod ollama;
+mod protocol;
+
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    paths,
+    router::{Model, Provider, Tier},
+};
+use anyhow::{Context, Result};
+use serde_json::Value;
+use std::{path::PathBuf, time::Duration};
+
+pub(crate) use protocol::Answer;
+
+#[derive(Clone, Default)]
+pub struct Catalog {
+    pub models: Vec<Model>,
+    codex: Option<PathBuf>,
+    claude: Option<PathBuf>,
+    port: u16,
+}
+
+fn valid_id(id: &str) -> bool {
+    id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && id.len() <= 160
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.:/".contains(&b))
+}
+
+fn codex_models(raw: &Value) -> Vec<Model> {
+    raw["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            if entry["visibility"] != "list" {
+                return None;
+            }
+            let id = entry["slug"].as_str().filter(|s| valid_id(s))?;
+            let description = entry["description"]
+                .as_str()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if description.contains("legacy") || description.contains("previous generation") {
+                return None;
+            }
+            let has = |words: &[&str]| words.iter().any(|w| description.contains(w));
+            let tier = if has(&[
+                "most capable",
+                "complex coding",
+                "most powerful",
+                "deep reasoning",
+                "frontier",
+            ]) {
+                Tier::Deep
+            } else if id.contains("mini")
+                || id.contains("nano")
+                || has(&[
+                    "efficient",
+                    "low latency",
+                    "fastest",
+                    "lightweight",
+                    "small model",
+                ])
+            {
+                Tier::Quick
+            } else {
+                Tier::Standard
+            };
+            Some(Model::new(Provider::Codex, id, tier))
+        })
+        .take(24)
+        .collect()
+}
+
+fn codex_cache() -> Vec<Model> {
+    let home = std::env::var_os("CODEX_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| paths::home().join(".codex"));
+    let path = home.join("models_cache.json");
+    let list = std::fs::metadata(&path)
+        .ok()
+        .filter(|m| m.len() <= 8 * 1024 * 1024)
+        .and_then(|_| std::fs::read(path).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .map(|value| codex_models(&value))
+        .unwrap_or_default();
+    if list.is_empty() {
+        vec![Model::new(Provider::Codex, "default", Tier::Standard)]
+    } else {
+        list
+    }
+}
+
+impl Catalog {
+    /// Discover only local Ollama models. The port is fixed by the desktop, adjustable in local tests.
+    pub async fn local(port: u16) -> Self {
+        let models = tokio::time::timeout(Duration::from_millis(900), ollama::list(port))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default();
+        Self {
+            models,
+            port,
+            ..Default::default()
+        }
+    }
+    pub fn installed() -> Self {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("NEXO_QA_HOME").is_some() && std::env::var_os("NEXO_QA_PORT").is_some()
+        {
+            return Self::default();
+        }
+        let mut catalog = Self {
+            port: 11434,
+            ..Default::default()
+        };
+        catalog.codex = paths::program("codex.exe").or_else(|| {
+            let exe = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                .join(r"Programs\OpenAI\Codex\bin\codex.exe");
+            exe.is_file().then_some(exe)
+        });
+        if catalog.codex.is_some() {
+            catalog.models.extend(codex_cache())
+        }
+        catalog.claude = paths::program("claude.exe").or_else(|| {
+            let exe = paths::home().join(".local/bin/claude.exe");
+            exe.is_file().then_some(exe)
+        });
+        if catalog.claude.is_some() {
+            for (id, tier) in [
+                ("haiku", Tier::Quick),
+                ("sonnet", Tier::Standard),
+                ("opus", Tier::Deep),
+            ] {
+                catalog.models.push(Model::new(Provider::Claude, id, tier))
+            }
+        }
+        catalog
+    }
+    pub async fn discover() -> Self {
+        let mut catalog = Self::installed();
+        // An isolated UI test can only substitute a loopback fixture in debug builds.
+        #[cfg(debug_assertions)]
+        if std::env::var_os("NEXO_QA_HOME").is_some()
+            && let Some(port) = std::env::var("NEXO_QA_PORT")
+                .ok()
+                .and_then(|p| p.parse::<u16>().ok())
+        {
+            return Self::local(port).await;
+        }
+        let local = Self::local(catalog.port).await;
+        catalog.models.extend(local.models);
+        catalog
+    }
+    pub(crate) async fn invoke(
+        &self,
+        m: &Model,
+        prompt: &str,
+        mut send: impl FnMut(&str),
+    ) -> Result<Answer> {
+        match m.provider {
+            Provider::Codex => {
+                cli::run(
+                    self.codex.as_deref().context("Instala la CLI de Codex.")?,
+                    m,
+                    prompt,
+                    &mut send,
+                )
+                .await
+            }
+            Provider::Claude => {
+                cli::run(
+                    self.claude.as_deref().context("Instala Claude Code.")?,
+                    m,
+                    prompt,
+                    &mut send,
+                )
+                .await
+            }
+            Provider::Ollama => ollama::run(self.port, m, prompt, &mut send).await,
+        }
+    }
+}

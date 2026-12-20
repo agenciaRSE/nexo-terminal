@@ -1,0 +1,6 @@
+@import '@xterm/xterm/css/xterm.css';
+@import './base.css';
+@import './terminal.css';
+@import './assistant.css';
+@import './pages.css';
+@import './responsive.css';

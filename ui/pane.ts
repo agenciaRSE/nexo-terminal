@@ -1,0 +1,377 @@
+import { Channel, invoke } from '@tauri-apps/api/core'
+import { Terminal, type IMarker } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { SearchAddon } from '@xterm/addon-search'
+import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
+import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
+import { formatTime, hasBreaks, readRows, parsePrompt, safeCommand } from './logic.ts'
+import type { State } from './state.ts'
+import type { CommandBlock, Shell } from './types.ts'
+import { welcome } from './welcome.ts'
+
+export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
+type Actions = {
+  activate: () => void
+  update: () => void
+  close: () => void
+  again: () => void
+  run: (id: string) => void
+}
+let nextId = 0
+
+const theme = {
+  background: '#151616',
+  foreground: '#e2e4e0',
+  cursor: '#a3f1cd',
+  cursorAccent: '#151616',
+  selectionBackground: '#3d504a',
+  black: '#262827',
+  red: '#ff8a80',
+  green: '#98e6b9',
+  yellow: '#f4d18c',
+  blue: '#98baff',
+  magenta: '#ceacf7',
+  cyan: '#8edddd',
+  white: '#e6e8e4',
+  brightBlack: '#8f9792',
+  brightRed: '#ffaaa5',
+  brightGreen: '#acf4ce',
+  brightYellow: '#ffe4a8',
+  brightBlue: '#b1ccff',
+  brightMagenta: '#e4caff',
+  brightCyan: '#adf6f7',
+  brightWhite: '#ffffff',
+}
+export class Pane {
+  id = ++nextId
+  root = el('div', 'pane')
+  host = el('div', 'term-host')
+  term: Terminal
+  shell: Shell
+  state: State
+  actions: Actions
+  fit = new FitAddon()
+  search = new SearchAddon()
+  blocks: Block[] = []
+  cwd: string
+  ready = false
+  ended = false
+  disposed = false
+  renderer = 'DOM'
+  private initialFolder: string
+  private heading = el('div', 'pane-head')
+  private observer: ResizeObserver
+  private intro?: HTMLElement
+  private marker?: IMarker
+  private pendingBytes = 0
+  private ackTimer = 0
+  private resizeFrame = 0
+  private lastSize = ''
+  private writing = Promise.resolve()
+  private gl?: { dispose: () => void }
+  private initialCommands: string[] = []
+
+  constructor(state: State, shell: Shell, folder: string, actions: Actions, withIntro: boolean) {
+    this.shell = shell
+    this.state = state
+    this.actions = actions
+    this.cwd = folder || state.data.home
+    this.initialFolder = folder
+    const prefs = state.prefs
+    this.term = new Terminal({
+      allowProposedApi: true,
+      allowTransparency: false,
+      scrollback: prefs.scrollback,
+      screenReaderMode: prefs.screenReader,
+      fontFamily: '"JetBrains Mono", Consolas, monospace',
+      fontSize: prefs.fontSize,
+      lineHeight: 1.28,
+      theme,
+      cursorStyle: prefs.cursor,
+      cursorBlink: false,
+      cursorInactiveStyle: 'outline',
+      tabStopWidth: 8,
+      linkHandler: { activate: () => note('Los enlaces de la terminal no se abren automáticamente.') },
+      windowsPty: { backend: 'conpty' },
+      logLevel: 'off',
+      rightClickSelectsWord: true,
+    })
+    this.heading.append(
+      icon(SquareTerminal, 15),
+      el('span', '', shell.name),
+      ib(X, 'Cerrar panel', () => actions.close()),
+    )
+    this.root.append(this.heading)
+    if (withIntro && prefs.welcome) {
+      this.intro = welcome(state.data.version, shell.name, state.data.arch, actions.run)
+      this.root.append(this.intro)
+    }
+    this.root.append(this.host)
+    this.root.addEventListener('pointerdown', () => actions.activate())
+    this.root.addEventListener('focusin', () => actions.activate())
+    this.observer = new ResizeObserver(() => this.scheduleFit())
+  }
+
+  mount() {
+    const term = this.term
+    term.loadAddon(this.fit)
+    term.loadAddon(this.search)
+    term.open(this.host)
+    term.element?.querySelector('textarea')?.setAttribute('aria-label', 'Entrada de ' + this.shell.name)
+    term.onData((s) => {
+      if (s.includes('\r') && !['powershell', 'pwsh'].includes(this.shell.id)) this.intro?.remove()
+      if (!this.ready && !this.ended) {
+        this.initialCommands.push(s)
+        return
+      }
+      this.write(s)
+    })
+    term.onBinary((s) => this.write(s))
+    term.parser.registerOscHandler(52, () => true)
+    term.parser.registerOscHandler(633, (raw) => this.onPrompt(raw))
+    // Capture paste before xterm turns newlines into Enter.
+    this.host.addEventListener(
+      'paste',
+      (event) => {
+        event.stopImmediatePropagation()
+        event.preventDefault()
+        const s = event.clipboardData?.getData('text/plain')
+        if (s) void this.paste(s)
+      },
+      true,
+    )
+    this.observer.observe(this.host)
+    this.configureRenderer()
+    void this.start().catch((e) => this.end(String(e)))
+  }
+  private async configureRenderer() {
+    if (this.state.prefs.renderer !== 'auto') return
+    try {
+      const { WebglAddon } = await import('@xterm/addon-webgl')
+      if (this.disposed || this.gl || this.state.prefs.renderer !== 'auto') return
+      const addon = new WebglAddon()
+      addon.onContextLoss(() => {
+        addon.dispose()
+        this.gl = undefined
+        this.renderer = 'DOM'
+        this.actions.update()
+      })
+      this.term.loadAddon(addon)
+      this.gl = addon
+      this.renderer = 'WebGL'
+      this.actions.update()
+    } catch {
+      this.renderer = 'DOM'
+    }
+  }
+  private async start() {
+    this.fit.fit()
+    const { cols, rows } = this.term
+    this.lastSize = cols + 'x' + rows
+    const stream = new Channel<ArrayBuffer | { exit: number }>()
+    stream.onmessage = (message) => {
+      if (this.disposed) return
+      if (message instanceof ArrayBuffer) {
+        const size = message.byteLength
+        this.term.write(new Uint8Array(message), () => this.ack(size))
+      } else {
+        this.end('Sesión finalizada · código ' + message.exit)
+        void invoke('terminal_close', { id: this.id })
+      }
+    }
+    try {
+      await invoke('open_terminal', {
+        id: this.id,
+        shell: this.shell.id,
+        cwd: this.initialFolder || null,
+        cols,
+        rows,
+        stream,
+      })
+      if (this.disposed) {
+        await invoke('terminal_close', { id: this.id })
+        return
+      }
+      if (this.ended) return
+      this.ready = true
+      for (const s of this.initialCommands) this.write(s)
+      this.initialCommands.length = 0
+      this.scheduleFit()
+      this.actions.update()
+    } catch (e) {
+      this.end(String(e))
+    }
+  }
+  private ack(bytes: number) {
+    if (this.disposed || this.ended) return
+    this.pendingBytes += bytes
+    if (this.pendingBytes >= 65536) this.flushAck()
+    else if (!this.ackTimer) this.ackTimer = window.setTimeout(() => this.flushAck(), 18)
+  }
+  private flushAck() {
+    window.clearTimeout(this.ackTimer)
+    this.ackTimer = 0
+    const size = this.pendingBytes
+    this.pendingBytes = 0
+    if (size && !this.disposed) void invoke('terminal_ack', { id: this.id, bytes: size }).catch(note)
+  }
+  private onPrompt(raw: string) {
+    const block = parsePrompt(raw)
+    if (!block) return false
+    const marker = this.term.registerMarker(0)
+    if (block.command) {
+      const previous = this.marker
+      let output = ''
+      let partial = false
+      if (previous && marker) {
+        const buf = this.term.buffer.active
+        const lost = previous.isDisposed || previous.line < 0
+        let first = lost ? 0 : previous.line + 1
+        if (!lost) while (first < marker.line && buf.getLine(first)?.isWrapped) first++
+        const budget = 32768 - new TextEncoder().encode(block.command).length - 64
+        const sample = readRows((i) => buf.getLine(i), first, marker.line - 1, Math.max(0, budget))
+        partial = lost || sample.partial
+        output = partial && sample.text ? '[Salida parcial]\n' + sample.text : sample.text
+      }
+      this.blocks.unshift({ ...block, cwd: this.cwd, output, partial, marker: previous })
+      if (this.blocks.length > 80) this.blocks.pop()?.marker?.dispose()
+      if (previous && !previous.isDisposed) {
+        const deco = this.term.registerDecoration({
+          marker: previous,
+          anchor: 'left',
+          width: 1,
+          layer: 'top',
+        })
+        deco?.onRender((node) => {
+          node.classList.add('command-mark')
+          node.dataset.error = String(block.error)
+          node.title = (block.error ? 'Error' : 'Completado') + ' · ' + formatTime(block.duration)
+        })
+      }
+      this.intro?.remove()
+    } else {
+      this.marker?.dispose()
+    }
+    this.marker = marker
+    this.cwd = block.cwd
+    this.actions.update()
+    return true
+  }
+  visibleText() {
+    const buf = this.term.buffer.active
+    const sample = readRows(
+      (i) => buf.getLine(i),
+      buf.viewportY,
+      buf.viewportY + this.term.rows - 1,
+      32736,
+    )
+    return sample.partial ? '[Salida parcial]\n' + sample.text : sample.text
+  }
+  end(message: string) {
+    if (this.ended || this.disposed) return
+    this.ended = true
+    this.root.append(
+      el(
+        'div',
+        'session-end',
+        icon(CircleAlert, 16),
+        el('span', '', message),
+        button('Reabrir', this.actions.again, 'secondary', RotateCcw),
+      ),
+    )
+    this.actions.update()
+  }
+  scheduleFit() {
+    cancelAnimationFrame(this.resizeFrame)
+    this.resizeFrame = requestAnimationFrame(() => {
+      if (this.disposed || this.host.clientWidth < 40 || this.host.clientHeight < 30) return
+      this.fit.fit()
+      const { cols, rows } = this.term
+      const current = cols + 'x' + rows
+      if (this.ready && !this.ended && current !== this.lastSize) {
+        this.lastSize = current
+        void invoke('terminal_resize', { id: this.id, cols, rows }).catch((e) => {
+          if (!this.disposed && !this.ended) note(e)
+        })
+        this.actions.update()
+      }
+    })
+  }
+  write(text: string) {
+    if (!text || this.disposed || this.ended) return
+    // Serialize writes so a fast paste cannot overtake preceding keystrokes.
+    this.writing = this.writing
+      .then(async () => {
+        if (this.disposed || this.ended) return
+        for (let i = 0; i < text.length; ) {
+          let end = Math.min(text.length, i + 12000)
+          if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--
+          await invoke('terminal_write', { id: this.id, text: text.slice(i, end) })
+          i = end
+        }
+      })
+      .catch((e) => {
+        if (!this.ended && !this.disposed) note(e)
+      })
+  }
+  async paste(text: string) {
+    if (!text || this.ended || this.disposed) return
+    if (text.length > 512000) {
+      note('Divide el texto en partes de menos de 512.000 caracteres.')
+      return
+    }
+    if (hasBreaks(text)) {
+      const ok = await confirmDialog(
+        'Revisar antes de pegar',
+        'Este texto contiene saltos de línea o caracteres de control que podrían ejecutar comandos en la sesión.',
+        'Pegar texto',
+        text,
+        true,
+      )
+      if (!ok) return
+    }
+    this.term.focus()
+    this.term.paste(text)
+  }
+  insert(text: string) {
+    const line = safeCommand(text)
+    if (!line || !this.ready || this.ended)
+      return note('Solo se puede insertar una línea en una sesión abierta.')
+    this.term.focus()
+    this.term.paste(line)
+  }
+  settings() {
+    const opts = this.state.prefs
+    this.term.options.fontSize = opts.fontSize
+    this.term.options.scrollback = opts.scrollback
+    this.term.options.cursorStyle = opts.cursor
+    if (this.term.options.screenReaderMode !== opts.screenReader)
+      this.term.options.screenReaderMode = opts.screenReader
+    if (!opts.welcome) this.intro?.remove()
+    if (this.gl && opts.renderer === 'dom') {
+      this.gl.dispose()
+      this.gl = undefined
+      this.renderer = 'DOM'
+    } else if (!this.gl && opts.renderer === 'auto' && this.renderer !== 'WebGL')
+      void this.configureRenderer()
+    this.scheduleFit()
+  }
+  clear() {
+    this.term.clear()
+    this.blocks.forEach((b) => b.marker?.dispose())
+    this.blocks = []
+    this.intro?.remove()
+    this.actions.update()
+    this.term.focus()
+  }
+  dispose() {
+    this.disposed = true
+    this.observer.disconnect()
+    window.clearTimeout(this.ackTimer)
+    cancelAnimationFrame(this.resizeFrame)
+    if (this.ready) void invoke('terminal_close', { id: this.id }).catch(note)
+    this.term.dispose()
+    this.root.remove()
+    this.blocks.length = 0
+  }
+}

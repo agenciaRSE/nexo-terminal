@@ -1,0 +1,159 @@
+import type { CommandBlock, Exchange, Settings } from './types.ts'
+const encoder = new TextEncoder()
+const decoder = new TextDecoder('utf-8', { fatal: true })
+const danger = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
+const numberFormat = new Intl.NumberFormat('es-ES')
+const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
+
+export function parsePrompt(data: string): CommandBlock | null {
+  if (!data.startsWith('NEXO;') || data.length > 32768) return null
+  const parts = data.split(';')
+  if (parts.length !== 5 || !/^[01]$/.test(parts[2]) || !/^\d{1,12}$/.test(parts[3])) return null
+  const decode = (base: string) => decoder.decode(Uint8Array.from(atob(base), (c) => c.charCodeAt(0)))
+  try {
+    const cwd = decode(parts[1])
+    if (!cwd || danger.test(cwd)) return null
+    return { cwd, error: parts[2] === '1', duration: Number(parts[3]), command: decode(parts[4]) }
+  } catch {
+    return null
+  }
+}
+
+export function safeCommand(raw: string): string | null {
+  return !raw.trim() || raw.length > 8192 || danger.test(raw) ? null : raw.trim()
+}
+export function hasBreaks(raw: string) {
+  return danger.test(raw)
+}
+export function limitUtf8(s: string, max: number): string {
+  const b = encoder.encode(s)
+  if (b.length <= max) return s
+  let end = max
+  while (end > 0 && (b[end] & 192) === 128) end--
+  return decoder.decode(b.subarray(0, end))
+}
+type TermLine = { isWrapped: boolean; translateToString: (trim: boolean) => string }
+export function readRows(
+  get: (i: number) => TermLine | undefined,
+  start: number,
+  end: number,
+  max = 32768,
+) {
+  const first = Math.max(start, end - 299)
+  const rows: string[] = []
+  for (let i = first; i <= end; i++) {
+    const row = get(i)
+    if (!row) continue
+    if (row.isWrapped && rows.length) rows[rows.length - 1] += row.translateToString(true)
+    else rows.push(row.translateToString(true))
+  }
+  const text = rows.join('\n').trim()
+  const b = encoder.encode(text)
+  if (b.length <= max) return { text, partial: first > start }
+  // Keep the last lines (including any diagnostic), starting at a UTF-8 boundary.
+  let offset = b.length - max
+  while (offset < b.length && (b[offset] & 192) === 128) offset++
+  return { text: decoder.decode(b.subarray(offset)), partial: true }
+}
+export function historyFor(turns: Exchange[]): Exchange[] {
+  let budget = 32768
+  const result: Exchange[] = []
+  for (const turn of turns.slice(-6).reverse()) {
+    budget -= encoder.encode(turn.question).length + encoder.encode(turn.answer).length
+    if (budget < 0) break
+    result.unshift(turn)
+  }
+  return result
+}
+export function parseAnswer(source: string) {
+  const blocks: { kind: 'code' | 'text'; text: string; lang?: string }[] = []
+  const fence = /^```([a-zA-Z0-9_#+.-]{0,40})[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm
+  let index = 0
+  function prose(s: string) {
+    if (s.trim()) blocks.push({ kind: 'text', text: s.trim() })
+  }
+  for (const m of source.matchAll(fence)) {
+    prose(source.slice(index, m.index))
+    blocks.push({ kind: 'code', lang: m[1], text: m[2].replace(/\r?\n$/, '') })
+    index = m.index + m[0].length
+  }
+  prose(source.slice(index))
+  return blocks
+}
+export function formatTime(ms: number): string {
+  if (ms < 1000) return `${ms} ms`
+  if (ms < 60000) return `${decimal.format(ms / 1000)} s`
+  return `${Math.floor(ms / 60000)} min ${Math.floor((ms % 60000) / 1000)} s`
+}
+export function formatTokens(n: number | null) {
+  return n === null ? '—' : numberFormat.format(n)
+}
+export function readSettings(raw: string | null): Settings {
+  let val: Record<string, unknown> = {}
+  try {
+    const parsed = JSON.parse(raw ?? '{}')
+    if (parsed && typeof parsed === 'object') val = parsed
+  } catch {
+    /* reset invalid preferences */
+  }
+  const int = (k: string, lo: number, hi: number, fallback: number) => {
+    const x = val[k]
+    return typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : fallback
+  }
+  return {
+    shell: typeof val.shell === 'string' ? val.shell : '',
+    startupFolder: typeof val.startupFolder === 'string' ? val.startupFolder : '',
+    screenReader: val.screenReader === true,
+    panel: val.panel !== false,
+    welcome: val.welcome !== false,
+    confirmClose: val.confirmClose !== false,
+    renderer: val.renderer === 'dom' ? 'dom' : 'auto',
+    fontSize: int('fontSize', 11, 24, 14),
+    scrollback: int('scrollback', 1000, 50000, 10000),
+    cursor: val.cursor === 'bar' || val.cursor === 'underline' ? val.cursor : 'block',
+    strategy: val.strategy === 'fast' || val.strategy === 'quality' ? val.strategy : 'balanced',
+    provider:
+      val.provider === 'codex' || val.provider === 'claude' || val.provider === 'ollama'
+        ? val.provider
+        : null,
+  }
+}
+export function shortcut(
+  e: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKey' | 'key'>,
+): string | null {
+  if (!e.ctrlKey || e.altKey) return null
+  const k = e.key.toLowerCase()
+  const keys: Record<string, string> = e.shiftKey
+    ? {
+        t: 'new',
+        d: 'split',
+        w: 'close',
+        f: 'find',
+        p: 'palette',
+        a: 'assistant',
+        h: 'history',
+        c: 'copy',
+        v: 'paste',
+        l: 'clear',
+        '+': 'bigger',
+      }
+    : {
+        k: 'palette',
+        ',': 'settings',
+        tab: 'next',
+        '=': 'bigger',
+        '+': 'bigger',
+        '-': 'smaller',
+        '0': 'normal',
+      }
+  if (e.shiftKey && k === 'tab') return 'previous'
+  return Object.hasOwn(keys, k) ? keys[k] : null
+}
+export function queryMatch(text: string, q: string) {
+  const fold = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+  return fold(text).includes(fold(q.trim()))
+}
