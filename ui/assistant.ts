@@ -1,4 +1,4 @@
-import { Channel, invoke } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -21,13 +21,13 @@ import { $, button, confirmDialog, el, ib, icon, note } from './dom.ts'
 import { historyFor, limitUtf8 } from './logic.ts'
 import { modelLabel, roleIcon, roles, strategies } from './meta.ts'
 import { attachDialog, optionsDialog, type Choice } from './agent-options.ts'
+import { collectEvents, nextRequestId } from './agent-stream.ts'
 import { Message } from './messages.ts'
 import type { State } from './state.ts'
 import type { Workspace } from './workspace.ts'
 import type { Agent, AgentEvent, Exchange, Plan, Request, Status } from './types.ts'
 
 const small = matchMedia('(max-width: 899px)')
-let requestId = 0
 export class Assistant {
   root = $('#assistant')
   private state: State
@@ -387,7 +387,7 @@ export class Assistant {
     }
   }
   private async execute(request: Request, plan: Plan) {
-    const id = ++requestId
+    const id = nextRequestId()
     this.running = id
     this.thread.querySelector('.ask-empty')?.remove()
     const question = el('div', 'question', limitUtf8(request.prompt, 16384))
@@ -403,17 +403,9 @@ export class Assistant {
     this.resize()
     this.redraw()
     let message: Message | undefined
-    const events = new Channel<AgentEvent>()
-    let drained!: () => void
-    const received = new Promise<void>((resolve) => {
-      drained = resolve
-    })
-    events.onmessage = (event) => {
-      if (id !== this.running) return
-      if (event.kind === 'end') {
-        drained()
-        return
-      }
+    const receive = (event: AgentEvent) => {
+      if (event.kind === 'end') return true
+      if (id !== this.running) return false
       if (event.kind === 'start') {
         message = new Message(
           event.step,
@@ -436,29 +428,18 @@ export class Assistant {
         this.state.dispatchEvent(new Event('usage'))
       }
       this.bottom()
+      return false
     }
     try {
-      const status = await invoke<Status>('ask', {
-        id,
-        request,
-        expected: plan.steps.map((s) => s.model.key),
-        events,
-      })
-      // Large deltas can travel over IPC after the small command response.
-      let timer = 0
-      try {
-        await Promise.race([
-          received,
-          new Promise((_, reject) => {
-            timer = window.setTimeout(
-              () => reject(new Error('Se interrumpió la entrega de la respuesta.')),
-              8000,
-            )
-          }),
-        ])
-      } finally {
-        clearTimeout(timer)
-      }
+      const status = await collectEvents<AgentEvent, Status>(
+        'ask',
+        {
+          id,
+          request,
+          expected: plan.steps.map((s) => s.model.key),
+        },
+        receive,
+      )
       if (status === 'ok' && message) {
         this.transcript = historyFor([
           ...this.transcript,

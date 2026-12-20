@@ -10,7 +10,8 @@ Terminal de escritorio para Windows con un motor en Rust, cinco agentes y estad�
 2. Escribe una orden en PowerShell. Con `Ctrl + Mayús + H` puedes revisar los bloques recientes. Si una orden falla, **Diagnosticar** abre una vista editable de lo que se adjuntará.
 3. En **Agentes → Probar asignación** puedes probar el selector sin enviar la pregunta a un proveedor. Incluso si no hay modelos instalados, Nexo te propone el especialista y el nivel de capacidad. Por ejemplo, prueba con *Revisa este cambio de Rust y busca regresiones*.
 4. Abre **Ajustes** para comprobar los modelos detectados. En **Terminal → Asistente**, revisa la propuesta antes de pulsar Intro. El selector permite elegir otro especialista, fijar un modelo o pedir una segunda opinión.
-5. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. La actividad empieza vacía en una instalación nueva.
+5. En **Comparar**, escribe la tarea una vez y elige de dos a cuatro sesiones para generar versiones independientes del mismo proyecto.
+6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. La actividad empieza vacía en una instalación nueva.
 
 Los paquetes se generan en `release/`. Este repositorio conserva el código, la configuración, las pruebas y el proceso de compilación. Los binarios generados no se incluyen en el historial de Git.
 
@@ -44,6 +45,25 @@ Con cinco llamadas válidas por agente y modelo solicitado en los últimos 30 d�
 
 ![Prueba local de asignación de agente y modelo](docs/capturas/agentes.png)
 
+### Comparar proyectos o respuestas
+
+Abre **Comparar** en la barra superior o búscalo en la paleta con **Ctrl + K**.
+
+1. Elige **Proyecto** para obtener archivos de texto o **Respuesta** para comparar explicaciones, propuestas o revisiones.
+2. Escribe una única tarea y, si hace falta, adjunta el contexto común. Por ejemplo, pide que creen una agenda en HTML, CSS y JavaScript, con filtros por fecha y guardado local.
+3. Selecciona de dos a cuatro parejas de agente y modelo. Para medir solo la diferencia entre modelos, usa el mismo agente en todas las sesiones. Para comparar especialistas puedes repetir modelo y cambiar el agente.
+4. Pulsa **Comparar** o **Ctrl + Intro** y revisa los destinos. Cada sesión hace una llamada que puede consumir cuota. Nexo respeta el proveedor permitido en Ajustes y reserva todas las plazas antes del primer envío. El máximo de cuatro llamadas simultáneas incluye el asistente de Terminal.
+5. Cada sesión recibe la misma tarea, el mismo adjunto y el nombre del intérprete. Solo varían las instrucciones del especialista si eliges agentes distintos. Las sesiones empiezan sin historial, se ejecutan en paralelo y no reciben los borradores de las otras. Los proveedores pueden aplicar sus propias colas. Puedes detener una o todas y reintentar individualmente las fallidas o canceladas.
+6. Compara los resultados, la duración, los tokens y el coste comunicado. En **Proyecto**, selecciona una ruta para ver el mismo archivo en todas las versiones. Se resaltan las líneas distintas respecto a la primera versión que lo incluye. Los archivos grandes se muestran sin resaltar. La estrella señala tu favorita en esta comparación. Los pulgares registran la utilidad de cada respuesta en Analíticas.
+
+**Guardar proyecto** crea una carpeta nueva en Descargas. **Guardar comparación** crea una carpeta con un informe de texto y una subcarpeta por proyecto válido. El informe contiene los resultados, la favorita y las métricas. El texto generado puede citar partes de la tarea o el adjunto. **Abrir en Terminal** abre una pestaña en la carpeta elegida. Revisa el código antes de ejecutarlo.
+
+Los modelos entregan archivos de texto mediante la respuesta. Cada versión admite hasta 64 archivos y 128 KiB en total, con un límite de cuatro minutos por sesión. Nexo no lee automáticamente tu proyecto ni da acceso de escritura a los proveedores. Valida las rutas y mantiene el resultado en memoria hasta que decidas guardarlo. Si una respuesta está incompleta o tiene rutas inválidas, podrás revisar el texto recibido y reintentar. Guarda lo que necesites antes de sustituir la comparación o cerrar la ventana.
+
+![Dos variantes de un proyecto de prueba con diferencias en el mismo archivo](docs/capturas/comparar.png)
+
+*La captura utiliza modelos de prueba locales.*
+
 ### Conversación y privacidad
 
 - El asistente trabaja con texto. No controla la sesión interactiva ni recibe automáticamente el directorio, los archivos o la salida de la consola. **Insertar** deja una sola línea pendiente en la sesión activa. Comprueba el contenido antes de pulsar Intro.
@@ -60,7 +80,7 @@ Con cinco llamadas válidas por agente y modelo solicitado en los últimos 30 d�
 
 Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
 
-Una tarea puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa la CLI, que puede diferir de la factura o de una suscripción. Los tokens en caché se incluyen una sola vez. Las cifras se refieren a solicitudes hechas desde esta aplicación.
+Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa la CLI, que puede diferir de la factura o de una suscripción. Los tokens en caché se incluyen una sola vez. Las cifras se refieren a solicitudes hechas desde esta aplicación.
 
 ![Analíticas de Nexo con datos sintéticos](docs/capturas/analiticas.png)
 
@@ -87,6 +107,7 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Ctrl + coma | Ajustes |
 | Ctrl + signo más, menos o cero | Ampliar, reducir o restaurar el tamaño de letra |
 | Mayús + Intro | Nueva línea en el asistente |
+| Ctrl + Intro | Revisar los envíos desde la tarea común de Comparar |
 
 `Ctrl + C` queda disponible para el intérprete. Al pegar texto multilínea o con caracteres de control se solicita confirmación. En Ajustes puedes configurar el intérprete, la carpeta inicial, el cursor, el número de líneas, el modo de lector de pantalla y el renderizado.
 

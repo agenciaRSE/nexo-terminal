@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ChartNoAxesColumn,
+  GitCompareArrows,
   Command,
   Minus,
   Settings2,
@@ -16,6 +17,7 @@ import type { Boot, Page } from './types.ts'
 import { State } from './state.ts'
 import { Workspace } from './workspace.ts'
 import { Assistant } from './assistant.ts'
+import { Compare } from './compare.ts'
 import { Analytics } from './analytics.ts'
 import { team } from './team.ts'
 import { settings } from './settings.ts'
@@ -30,6 +32,7 @@ async function start() {
   const pages: [Page, string, typeof Square][] = [
     ['terminal', 'Terminal', SquareTerminal],
     ['agents', 'Agentes', Workflow],
+    ['compare', 'Comparar', GitCompareArrows],
     ['analytics', 'Analíticas', ChartNoAxesColumn],
   ]
   for (const [id, title, glyph] of pages) {
@@ -55,6 +58,7 @@ async function start() {
     changed: () => assistant.changed(),
   })
   const assistant = new Assistant(state, workspace)
+  const compare = new Compare(state, workspace)
   const analytics = new Analytics(state, () => {
     state.show('terminal')
     assistant.show()
@@ -64,12 +68,13 @@ async function start() {
     if (confirming) return
     confirming = true
     try {
-      const needsConfirm = (workspace.liveCount > 0 && state.prefs.confirmClose) || assistant.busy
+      const needsConfirm =
+        (workspace.liveCount > 0 && state.prefs.confirmClose) || assistant.busy || compare.needsConfirm
       if (
         needsConfirm &&
         !(await confirmDialog(
           'Cerrar Nexo',
-          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. La conversación y los bloques no se conservarán.',
+          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán las conversaciones, los bloques y los resultados que no hayas guardado.',
           'Cerrar Nexo',
           undefined,
           true,
@@ -90,7 +95,7 @@ async function start() {
       palette(run)
       return
     }
-    if (['terminal', 'agents', 'analytics', 'settings'].includes(cmd)) {
+    if (['terminal', 'agents', 'compare', 'analytics', 'settings'].includes(cmd)) {
       state.show(cmd as Page)
       return
     }
@@ -134,6 +139,7 @@ async function start() {
     const section = $('#' + state.page)
     if (state.page !== 'terminal') section.scrollTop = 0
     if (state.page === 'agents') team(state, (a, t) => assistant.fill(t, a))
+    else if (state.page === 'compare') compare.show()
     else if (state.page === 'analytics') void analytics.show()
     else if (state.page === 'settings') settings(state)
     else workspace.focus()

@@ -42,7 +42,7 @@ export function settings(state: State) {
     'group',
     row(
       'Proveedor permitido',
-      'Esta selección se aplica al agente principal y a la segunda opinión.',
+      'El proveedor elegido se aplica al asistente, a la segunda opinión y a todas las sesiones de Comparar.',
       kind,
     ),
   )

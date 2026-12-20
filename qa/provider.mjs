@@ -8,6 +8,25 @@ const models = [
   { name: 'prueba:32b', size: 19_200_000_000 },
 ]
 
+const retried = new Set()
+
+function projectParts(model) {
+  const compact = model === 'prueba:1b'
+  const css = compact ? 'display: flex; gap: 12px;' : 'display: grid; gap: 16px;'
+  const line = compact
+    ? 'Un panel compacto con las tareas de hoy.'
+    : 'Un listado de tareas adaptable a pantallas estrechas.'
+  return [
+    line + ' Abre index.html para verlo.\n',
+    '<<<NEXO_FILE index.html>>>\n<!doctype html>\n<html lang="es">\n<meta charset="utf-8">\n<title>Mi agenda</title>\n<link rel="stylesheet" href="agenda.css">\n',
+    '<main>\n  <h1>' +
+      (compact ? 'Hoy' : 'Tareas de hoy') +
+      '</h1>\n  <label><input type="checkbox"> Revisar cambios</label>\n</main>\n</html>\n<<<NEXO_END>>>\n',
+    '<<<NEXO_FILE agenda.css>>>\nmain {\n  ' + css + '\n  margin: 2rem auto;\n}\n<<<NEXO_END>>>\n',
+    ...(compact ? [] : ['<<<NEXO_FILE LEEME.txt>>>\nEjemplo de prueba local.\n<<<NEXO_END>>>\n']),
+  ]
+}
+
 async function handle(req, res) {
   if (req.method === 'GET' && req.url === '/api/tags') {
     res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -31,21 +50,25 @@ async function handle(req, res) {
   const query = payload.tarea
   if (!models.some((m) => m.name === model) || !query.startsWith('NEXO_QA '))
     return res.writeHead(403).end()
+  if (query.includes('RETRY') && model === 'prueba:1b' && !retried.has(model)) {
+    retried.add(model)
+    return res.writeHead(503).end()
+  }
   if (query.includes('FAIL')) return res.writeHead(503).end()
   const check = Boolean(payload.respuesta_candidata)
   const answer = check
     ? 'Revisión de prueba. Este comando solo muestra la fecha del equipo.'
     : 'Respuesta de prueba. Para consultar la fecha, usa este comando en PowerShell.'
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
-  for (const content of [
-    answer,
-    '\n\n```powershell\n',
-    'Get-Date\n```',
-    '\n\nComprueba la salida antes de continuar.',
-  ]) {
+  const project = messages[0].content.includes('<<<NEXO_FILE')
+  const parts = project
+    ? projectParts(model)
+    : [answer, '\n\n```powershell\n', 'Get-Date\n```', '\n\nComprueba la salida antes de continuar.']
+  if (project && (check || payload.conversacion.length)) return res.destroy()
+  for (const content of parts) {
     if (res.destroyed) return
     res.write(JSON.stringify({ model, message: { role: 'assistant', content }, done: false }) + '\n')
-    await delay(query.includes('SLOW') ? 4000 : 75)
+    await delay(query.includes('SLOW') ? 4000 : project && model === 'prueba:1b' ? 140 : 75)
   }
   res.end(
     JSON.stringify({

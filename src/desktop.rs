@@ -1,7 +1,8 @@
 use crate::{
-    agents::{Agents, Event},
+    agents::{Agents, Comparison, Event},
     analytics::{Report, Status, Store, now_ms},
     paths,
+    projects::{self, Export},
     providers::Catalog,
     router::{Model, Plan, Recommendation, Request, recommend},
     terminal::{self, Packet, Terminals},
@@ -126,6 +127,46 @@ async fn ask(
     events.send(Event::End).map_err(public)?;
     Ok(result)
 }
+#[derive(Serialize)]
+struct SessionEvent {
+    id: u32,
+    event: Event,
+}
+
+#[tauri::command]
+async fn compare(
+    state: State<'_, Desktop>,
+    comparison: Comparison,
+    events: Channel<SessionEvent>,
+) -> Result<(), String> {
+    state
+        .agents
+        .compare(comparison, |id, event| {
+            if events.send(SessionEvent { id, event }).is_err() {
+                state.agents.cancel(id);
+            }
+        })
+        .await
+        .map_err(public)
+}
+
+#[tauri::command]
+async fn save_results(app: tauri::AppHandle, results: Export) -> Result<String, String> {
+    let parent = app.path().download_dir().map_err(public)?;
+    #[cfg(debug_assertions)]
+    let parent = std::env::var_os("NEXO_QA_HOME")
+        .map(|dir| std::path::PathBuf::from(dir).join("projects"))
+        .unwrap_or(parent);
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&parent).map_err(public)?;
+        projects::export(&parent, &results)
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .map_err(public)
+    })
+    .await
+    .map_err(public)?
+}
+
 #[tauri::command]
 fn cancel(state: State<'_, Desktop>, id: u32) {
     state.agents.cancel(id)
@@ -219,6 +260,8 @@ pub fn run() {
             offline_recommendation,
             preview,
             ask,
+            compare,
+            save_results,
             cancel,
             report,
             rate_response,

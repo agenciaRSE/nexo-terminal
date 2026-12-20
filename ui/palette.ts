@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ChartNoAxesColumn,
   Columns2,
+  GitCompareArrows,
   Command,
   FolderOpen,
   History,
@@ -26,6 +27,7 @@ const actions: [string, string, string, typeof Command][] = [
   ['clear', 'Limpiar la consola', 'Ctrl ⇧ L', Trash2],
   ['terminal', 'Ir a Terminal', '', Terminal],
   ['agents', 'Abrir Agentes', '', Workflow],
+  ['compare', 'Comparar agentes y modelos', '', GitCompareArrows],
   ['analytics', 'Consultar Analíticas', '', ChartNoAxesColumn],
   ['settings', 'Abrir Ajustes', 'Ctrl ,', Settings2],
 ]

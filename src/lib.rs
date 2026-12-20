@@ -4,6 +4,7 @@ pub mod analytics;
 #[cfg(feature = "desktop")]
 mod desktop;
 pub mod paths;
+pub mod projects;
 pub mod providers;
 pub mod router;
 pub mod terminal;

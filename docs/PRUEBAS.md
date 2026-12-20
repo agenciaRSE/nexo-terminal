@@ -1,6 +1,18 @@
 # Pruebas de Nexo
 
-## Alcance del 20 de diciembre de 2026
+## Comparar en la versión 0.3.0 · 20 de diciembre de 2026
+
+En Windows 11 ARM64 pasaron 40 pruebas de Rust, tanto en ARM64 como en x64 bajo emulación, y 12 de la interfaz. Se comprobó el formato, la compilación, el tipado y Clippy. Sigue pendiente la ejecución en un equipo x64 físico.
+
+Una prueba del protocolo espera a que lleguen ambas peticiones antes de responder en orden inverso. Con el mismo agente, las dos entradas son idénticas. Cada destino recibe la tarea y el adjunto sin historial ni borradores ajenos. Se comprueban también los errores de selección antes del envío, el límite compartido de cuatro llamadas, la cancelación, los votos y el guardado completo o sin restos si falla un archivo.
+
+En la ventana de Nexo se probaron grupos de dos y cuatro sesiones, una combinación repetida, respuestas de texto, selección de archivo, líneas distintas, archivos ausentes, favorita, reintento y detención individual y conjunta. Las dos versiones de `index.html` se conservaron en carpetas distintas. Se comprobó el informe, la apertura de una versión en otra pestaña de Terminal y el funcionamiento del asistente y de Segunda opinión. Las respuestas procedían del servidor de prueba local.
+
+Se revisaron las cinco vistas por tramos a 390 × 844 (iPhone 14 emulado en WebView2) y de nuevo a 1320 × 840 con las fuentes cargadas. Se ajustaron la cabecera y el botón **Ver resultados** en ventanas estrechas. En cada tamaño se mantuvieron la posición y el ancho de la navegación y el contenido. No hubo desbordamiento horizontal.
+
+Se comprobaron los SHA-256 de los ZIP y de los archivos extraídos. Se abrieron los ejecutables ARM64 y x64 en perfiles de WebView2 independientes. Ambos detectaron los catálogos de Codex y Claude Code. Se canceló la confirmación antes de consumir cuota. En ARM64 también se comprobó que **Proveedor permitido** filtra los dos selectores y que el envío se desactiva si no hay modelos disponibles.
+
+## Versión 0.2.1 · 20 de diciembre de 2026
 
 Se probó Nexo en Windows 11 sobre un equipo ARM64. Se extrajeron ambos ZIP en carpetas distintas del repositorio y se abrió cada ejecutable. La edición ARM64 se ejecutó de forma nativa y la x64 con la emulación de Windows. Falta la comprobación en un equipo x64 físico.
 
@@ -64,3 +76,13 @@ $env:NEXO_QA_PORT = [string][uint16](Read-Host 'Puerto temporal de la primera co
 7. Cierra la ventana de prueba, detén el servidor con Ctrl + C y cierra las consolas temporales. No copies el directorio de prueba al perfil de uso normal.
 
 Las órdenes del intérprete se ejecutan en el equipo del usuario incluso en esta prueba. El servidor de prueba simula únicamente las respuestas del proveedor.
+
+### Repetir una comparación de prueba
+
+Con el entorno de depuración de los pasos 1 a 3, abre **Comparar** y sigue esta secuencia antes de cerrar las consolas.
+
+1. Elige **Proyecto** y el agente **Código** con `prueba:8b` y `prueba:1b`. Escribe `NEXO_QA Crea una agenda en HTML y CSS`. Pulsa Ctrl + Intro, comprueba los dos destinos y confirma.
+2. Selecciona `index.html` y después `agenda.css`. Deberían resaltarse las diferencias. Solo la versión de `prueba:8b` incluye `LEEME.txt`.
+3. Marca una favorita y pulsa **Guardar comparación**. En depuración, busca `Comparacion.txt` y las carpetas A y B bajo `%NEXO_QA_HOME%\projects`. **Guardar proyecto** crea otra carpeta independiente. En la edición distribuida los archivos se guardan en Descargas.
+4. En **Editar tarea**, usa `NEXO_QA RETRY`. La primera petición de ese tipo a `prueba:1b` falla una vez por arranque del servidor. Reintenta solo esa sesión y comprueba que la otra conserva su resultado.
+5. Con `NEXO_QA SLOW`, detén una sesión y comprueba que la otra sigue recibiendo texto. Cambia a **Respuesta** para comparar texto sin archivos.

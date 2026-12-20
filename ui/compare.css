@@ -1,0 +1,477 @@
+.compare-form,
+.compare-brief,
+.compare-files,
+.compare-rows,
+.compare-card {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.compare-form {
+  gap: 22px;
+}
+.compare-archive {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 14px;
+  border-top: 1px solid var(--edge);
+}
+.compare-archive small {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.compare-brief {
+  gap: 10px;
+}
+.compare-brief textarea {
+  width: 100%;
+  min-height: 100px;
+  max-height: 34vh;
+  line-height: 1.55;
+}
+.compare-attachment,
+.compare-start,
+.compare-identity,
+.compare-identity small,
+.compare-state,
+.compare-controls,
+.compare-info,
+.compare-metrics,
+.compare-paths,
+.compare-paths label,
+.compare-tools,
+.compare-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compare-start,
+.compare-paths,
+.compare-unavailable,
+.compare-info {
+  justify-content: space-between;
+}
+.compare-attachment {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.compare-attachment .mini,
+.compare-add {
+  color: var(--mint);
+  justify-self: start;
+}
+.compare-rows .panel-title .mini {
+  color: var(--sub);
+}
+.compare-rows .group {
+  margin: 10px 0 7px;
+}
+.compare-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 20px;
+}
+.compare-row + .compare-row {
+  border-top: 1px solid var(--edge);
+}
+.compare-letter {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font: 14px var(--mono);
+  color: var(--mint);
+  background: var(--tint);
+  border-radius: var(--round);
+}
+.compare-row label {
+  color: var(--body);
+  grid-template-columns: minmax(0, 1fr);
+}
+.compare-agent {
+  position: relative;
+  min-width: 0;
+}
+.compare-agent .role-icon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.compare-agent select {
+  width: 100%;
+  padding-left: 40px;
+}
+.compare-row .ico,
+.compare-row .compare-letter {
+  margin-top: 24px;
+}
+.compare-row:not(:has(.ico)) label:last-child {
+  grid-column: 3/-1;
+}
+.compare-start {
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+}
+.compare-start .primary {
+  min-width: 170px;
+  min-height: 40px;
+}
+.compare-unavailable {
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.compare-task {
+  padding: 12px 16px;
+  border-radius: var(--round);
+  border: 1px solid var(--line);
+  margin-bottom: 18px;
+  color: var(--body);
+}
+.compare-task summary {
+  cursor: pointer;
+}
+.compare-task summary .ellipsis {
+  display: inline-block;
+  max-width: calc(100% - 44px);
+  vertical-align: middle;
+}
+.compare-task summary svg {
+  display: inline-block;
+  margin-left: 8px;
+}
+.compare-task[open] .ellipsis {
+  font-size: 0;
+}
+.compare-task[open] .ellipsis:before {
+  content: 'Tarea común';
+  font: 13px var(--main);
+  color: var(--mint);
+}
+.compare-task pre {
+  margin-top: 10px;
+  max-height: 26vh;
+  overflow-y: auto;
+  font: 13px/1.6 var(--main);
+}
+.compare-task strong {
+  display: block;
+  margin-top: 12px;
+}
+.compare-paths {
+  margin: 0 0 16px;
+  flex-wrap: wrap;
+}
+.compare-paths label {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--body);
+  font-size: 12px;
+}
+.compare-paths select {
+  width: clamp(170px, 24vw, 310px);
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.compare-card {
+  grid-template-rows: auto auto 1fr auto;
+  background: #1c1e1d;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.compare-card.is-favorite {
+  border-color: var(--mint);
+}
+.is-favorite .compare-identity button {
+  color: var(--mint);
+}
+.is-favorite .compare-identity button svg {
+  fill: currentColor;
+}
+.compare-identity {
+  padding: 17px 17px 10px;
+  gap: 12px;
+}
+.compare-identity strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.compare-identity small {
+  margin-top: 4px;
+  gap: 5px;
+}
+.compare-identity .role-icon {
+  width: 19px;
+  height: 19px;
+}
+.compare-identity .role-icon svg {
+  width: 13px;
+  height: 13px;
+}
+.compare-identity button {
+  margin-left: auto;
+}
+.compare-info {
+  padding: 0 17px 12px;
+  border-bottom: 1px solid var(--edge);
+  min-height: 40px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.compare-state {
+  color: var(--mint);
+  gap: 7px;
+}
+.compare-metrics {
+  color: var(--sub);
+  font-size: 11px;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.compare-body {
+  padding: 16px 17px;
+  min-height: 148px;
+  max-height: clamp(216px, 43vh, 560px);
+  overflow: auto;
+  scrollbar-width: thin;
+  line-height: 1.65;
+}
+.compare-body .inline-error {
+  margin: 0 0 10px;
+}
+.compare-controls {
+  padding: 10px 17px;
+  border-top: 1px solid var(--edge);
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.compare-controls:empty {
+  display: none;
+}
+.compare-controls button {
+  font-size: 12px;
+}
+.compare-saved {
+  padding: 0 17px 12px;
+  overflow-wrap: anywhere;
+  color: var(--mint);
+}
+.compare-tools {
+  gap: 4px;
+  margin: -6px 0 7px;
+}
+.compare-tools strong {
+  color: var(--sub);
+  flex: 1;
+  font: 12px var(--mono);
+}
+.compare-source {
+  font-size: 12px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+.compare-source mark {
+  background: var(--tint);
+  color: var(--mint-strong);
+  text-decoration: underline;
+  text-decoration-color: #589979;
+  text-underline-offset: 3px;
+}
+.compare-card:nth-child(even) mark {
+  color: #b4d2ff;
+  background: #233348;
+  text-decoration-color: #7292c0;
+}
+.compare-detail {
+  width: min(980px, calc(100vw - 32px));
+}
+.compare-detail h2 {
+  overflow-wrap: anywhere;
+}
+.compare-detail .dialog-body {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.compare-file-count {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin: 12px 0 5px;
+}
+.compare-files {
+  gap: 5px;
+}
+.compare-file {
+  background: var(--canvas);
+  font: 12px var(--mono);
+  padding: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.compare-file svg:first-child {
+  color: var(--mint);
+}
+.compare-file svg:last-child {
+  margin-left: auto;
+  color: var(--sub);
+}
+@media (min-width: 1050px) {
+  .compare-grid[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 970px) {
+  #top {
+    gap: 10px;
+  }
+  #top .nav-link {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 825px) {
+  #brand:after,
+  #brand span,
+  .tool-command kbd {
+    display: none;
+  }
+  #top {
+    gap: 5px;
+  }
+}
+@media (max-width: 740px) {
+  .compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compare-row {
+    padding: 14px;
+    gap: 10px;
+  }
+  .compare-start,
+  .compare-unavailable {
+    flex-direction: column;
+    text-align: center;
+    align-items: stretch;
+  }
+  .compare-paths label {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .compare-paths select {
+    width: 100%;
+  }
+}
+@media (max-width: 670px) {
+  #top .nav-link {
+    padding: 0;
+    width: 35px;
+    height: 34px;
+  }
+  #top .nav-link span {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  #compare .page-heading > .secondary {
+    width: 100%;
+  }
+  .compare-archive {
+    flex-wrap: wrap;
+    text-align: center;
+  }
+  .compare-archive .primary,
+  .compare-archive .secondary {
+    width: 100%;
+  }
+  #compare .row-actions:has(> :only-child) {
+    grid-template-columns: 1fr;
+  }
+  .compare-brief .panel-title {
+    gap: 12px;
+  }
+  .compare-format {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compare-format button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .compare-row {
+    grid-template-columns: 30px minmax(0, 1fr) 30px;
+    gap: 10px 12px;
+  }
+  .compare-row label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compare-row label:nth-child(3),
+  .compare-row:not(:has(.ico)) label:last-child {
+    grid-column: 2/-1;
+  }
+  .compare-row:not(:has(.ico)) label:nth-child(2) {
+    grid-column: 2/-1;
+  }
+  .compare-row .ico {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .compare-controls {
+    padding: 10px 12px;
+  }
+  .compare-controls .secondary {
+    flex: 1;
+  }
+  .compare-identity,
+  .compare-info,
+  .compare-body {
+    padding-inline: 13px;
+  }
+  .compare-grid {
+    gap: 14px;
+  }
+  .compare-form {
+    gap: 16px;
+  }
+  .compare-rows .mini,
+  .compare-attachment .mini {
+    min-height: 36px;
+  }
+}
+@media (max-width: 375px) {
+  #top {
+    gap: 2px;
+  }
+  #top .nav-link {
+    width: 32px;
+  }
+}
+@media (max-width: 349px) {
+  #brand {
+    display: none;
+  }
+  #top .nav-link {
+    width: 31px;
+  }
+  #drag {
+    min-width: 2px;
+  }
+  #compare .panel-title {
+    flex-wrap: wrap;
+  }
+}

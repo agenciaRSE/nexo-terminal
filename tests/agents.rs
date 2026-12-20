@@ -224,3 +224,184 @@ async fn blocks_a_changed_destination_before_running_any_provider() {
     assert_eq!(store.report(7, now_ms()).unwrap().summary.calls, 0);
     requests.join().unwrap();
 }
+
+fn comparison() -> nexo_terminal::agents::Comparison {
+    serde_json::from_value(json!({
+        "prompt": "Crea un proyecto de prueba\ncon Unicode ñ",
+        "context": "Mismo contexto",
+        "shell": "PowerShell",
+        "provider": "ollama",
+        "output": "project",
+        "sessions": [
+            {"id": 40, "agent": "code", "model": "ollama:lab:1b"},
+            {"id": 41, "agent": "code", "model": "ollama:lab:32b"}
+        ]
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn comparison_sends_the_same_input_concurrently_and_keeps_both_projects_separate() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let requests = std::thread::spawn(move || {
+        let (mut con, _) = server.accept().unwrap();
+        read_request(&con);
+        respond(
+            &mut con,
+            r#"{"models":[{"name":"lab:1b"},{"name":"lab:32b"}]}"#,
+        );
+        metadata(&server, false);
+        metadata(&server, false);
+        let mut chats = vec![];
+        // Withhold all completions until both providers have received their input.
+        for _ in 0..4 {
+            let (mut s, _) = server.accept().unwrap();
+            let (path, body) = read_request(&s);
+            if path.starts_with("POST /api/show ") {
+                respond(&mut s, r#"{"capabilities":["completion"]}"#);
+            } else {
+                assert!(path.starts_with("POST /api/chat "));
+                let v: Value = serde_json::from_slice(&body).unwrap();
+                chats.push((s, v));
+            }
+        }
+        assert_eq!(chats.len(), 2);
+        assert_eq!(chats[0].1["messages"], chats[1].1["messages"]);
+        let input = chats[0].1["messages"][0]["content"].as_str().unwrap();
+        assert!(input.contains("<<<NEXO_FILE"));
+        let payload: Value =
+            serde_json::from_str(input.split_once("\nEntrada JSON:\n").unwrap().1).unwrap();
+        assert_eq!(payload["tarea"], comparison().prompt);
+        assert_eq!(payload["adjunto"], "Mismo contexto");
+        assert_eq!(payload["conversacion"], json!([]));
+        assert!(payload["respuesta_candidata"].is_null());
+        for (mut s, v) in chats.into_iter().rev() {
+            let model = v["model"].as_str().unwrap();
+            let body = format!("<<<NEXO_FILE index.html>>>\n{model}\n<<<NEXO_END>>>");
+            respond(&mut s,&json!({"message":{"content":body},"done":true,"prompt_eval_count":24,"eval_count":9}).to_string());
+        }
+    });
+    let store = Arc::new(Store::memory().unwrap());
+    let runner = Agents::new(store.clone(), Catalog::local(port).await);
+    let events = std::sync::Mutex::new(Vec::new());
+    tokio::time::timeout(
+        Duration::from_secs(8),
+        runner.compare(comparison(), |id, e| events.lock().unwrap().push((id, e))),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    requests.join().unwrap();
+    let events = events.into_inner().unwrap();
+    for (id, name) in [(40, "lab:1b"), (41, "lab:32b")] {
+        let session = events
+            .iter()
+            .filter(|(i, _)| *i == id)
+            .map(|(_, e)| e)
+            .collect::<Vec<_>>();
+        assert!(matches!(session.last(), Some(Event::End)));
+        assert!(session.iter().any(
+            |e| matches!(e,Event::Project{project} if project.files[0].content==format!("{name}\n"))
+        ));
+        let task = session
+            .iter()
+            .find_map(|e| match e {
+                Event::Finish {
+                    task,
+                    status: Status::Ok,
+                    ..
+                } => *task,
+                _ => None,
+            })
+            .unwrap();
+        runner.rate(task, Agent::Code, Some(id == 40)).unwrap();
+    }
+    let report = store.report(7, now_ms()).unwrap();
+    assert_eq!(
+        (
+            report.tasks,
+            report.summary.ok,
+            report.summary.helpful,
+            report.summary.rated
+        ),
+        (2, 2, 1, 2)
+    );
+    assert_eq!(report.summary.tokens, 66);
+}
+
+#[tokio::test]
+async fn comparison_rejects_bad_batches_before_contacting_even_the_first_provider() {
+    let store = Arc::new(Store::memory().unwrap());
+    let mut catalog = Catalog::default();
+    catalog.models = vec![
+        Model::new(Provider::Ollama, "lab:1b", Tier::Quick),
+        Model::new(Provider::Ollama, "lab:32b", Tier::Deep),
+    ];
+    let runner = Agents::new(store.clone(), catalog);
+    for case in 0..8 {
+        let mut req = comparison();
+        match case {
+            0 => req.sessions[1].model = "ollama:missing".into(),
+            1 => req.sessions[1].id = 40,
+            2 => req.sessions[1].model = "ollama:lab:1b".into(),
+            3 => req.provider = Some(Provider::Claude),
+            4 => req.sessions.truncate(1),
+            5 => req.retry = true,
+            6 => req.prompt = "á".repeat(8193),
+            _ => req.sessions.extend(
+                comparison()
+                    .sessions
+                    .into_iter()
+                    .chain(comparison().sessions),
+            ),
+        }
+        let result = runner
+            .compare(req, |_, _| panic!("rejected before dispatch"))
+            .await;
+        assert!(result.is_err());
+    }
+    assert_eq!(store.report(7, now_ms()).unwrap().summary.calls, 0);
+}
+
+#[tokio::test]
+async fn cancelling_one_session_does_not_stop_its_peers_or_leak_data_into_a_retry() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let job = setup(server, 2);
+    let store = Arc::new(Store::memory().unwrap());
+    let runner = Agents::new(store.clone(), Catalog::local(port).await);
+    let mut group = comparison();
+    group.output = nexo_terminal::agents::Output::Answer;
+    group.sessions[0].agent = Agent::Plan;
+    group.sessions[0].model = "ollama:lab:32b".into();
+    runner
+        .compare(group, |id, e| {
+            if id == 40 && matches!(e, Event::Start { .. }) {
+                runner.cancel(id);
+            }
+            if let Event::Finish { status, .. } = e {
+                assert_eq!(
+                    status,
+                    if id == 40 {
+                        Status::Cancelled
+                    } else {
+                        Status::Ok
+                    }
+                );
+            }
+        })
+        .await
+        .unwrap();
+    let mut retry = comparison();
+    retry.sessions.truncate(1);
+    retry.retry = true;
+    retry.output = nexo_terminal::agents::Output::Answer;
+    runner.compare(retry, |_, _| {}).await.unwrap();
+    let reqs = job.join().unwrap();
+    assert_eq!(reqs[0]["messages"], reqs[1]["messages"]);
+    assert_eq!(reqs[0]["model"], "lab:32b");
+    assert_eq!(reqs[1]["model"], "lab:1b");
+    let stats = store.report(7, now_ms()).unwrap().summary;
+    assert_eq!((stats.calls, stats.ok, stats.cancelled), (3, 2, 1));
+}

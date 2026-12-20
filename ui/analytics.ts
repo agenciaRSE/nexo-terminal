@@ -433,7 +433,7 @@ export class Analytics {
           'p',
           'footnote usage-note',
           icon(ShieldCheck, 16),
-          'Los datos quedan en el equipo. Las segundas opiniones cuentan como dos llamadas por tarea. Los tokens en caché se cuentan una sola vez.',
+          'Los datos quedan en el equipo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas en una tarea. Los tokens en caché se cuentan una sola vez.',
         ),
       )
     } catch (error) {

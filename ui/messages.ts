@@ -35,7 +35,7 @@ function prose(text: string) {
   return area
 }
 
-export function answerBody(text: string, insert: (s: string) => void) {
+export function answerBody(text: string, insert?: (s: string) => void) {
   const box = el('div', 'answer')
   for (const block of parseAnswer(text)) {
     if (block.kind === 'text') {
@@ -50,6 +50,7 @@ export function answerBody(text: string, insert: (s: string) => void) {
       ib(Clipboard, 'Copiar código', () => copy(block.text)),
     )
     if (
+      insert &&
       safeCommand(block.text) &&
       /^(powershell|ps1?|pwsh|cmd|bash|console|shell|bat|sh|zsh)?$/i.test(block.lang ?? '')
     ) {
@@ -62,7 +63,7 @@ export function answerBody(text: string, insert: (s: string) => void) {
   return box
 }
 
-function rating(task: number, agent: Agent, onChange: () => void) {
+export function rating(task: number, agent: Agent, onChange: () => void) {
   let selected: boolean | null = null
   const up = ib(ThumbsUp, 'Respuesta útil', () => change(true))
   const down = ib(ThumbsDown, 'Respuesta poco útil', () => change(false))

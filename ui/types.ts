@@ -33,7 +33,10 @@ export type Request = {
   strategy: Strategy
   review: boolean
 }
+export type ProjectFile = { path: string; content: string }
+export type Project = { files: ProjectFile[]; summary: string }
 export type AgentEvent =
+  | { kind: 'project'; project: Project }
   | { kind: 'start'; index: number; step: Step }
   | { kind: 'text'; delta: string }
   | {
@@ -99,4 +102,4 @@ export type Settings = {
   confirmClose: boolean
 }
 export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
-export type Page = 'terminal' | 'agents' | 'analytics' | 'settings'
+export type Page = 'terminal' | 'agents' | 'compare' | 'analytics' | 'settings'
