@@ -1,9 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ArrowRight, Check, FlaskConical, Route } from 'lucide'
 import { $, button, el, heading, icon } from './dom.ts'
-import { agents, modelLabel, roleIcon, roles, strategies } from './meta.ts'
+import { agents, modelLabel, roleIcon, roles, strategies, tiers } from './meta.ts'
 import type { State } from './state.ts'
-import type { Agent, Plan, Strategy } from './types.ts'
+import type { Agent, Plan, Strategy, Tier } from './types.ts'
 
 export function team(state: State, choose: (agent: Agent, text: string) => void) {
   const page = el('div', 'page-body')
@@ -18,18 +18,19 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
   const deliver = button(
     'Llevar al asistente',
     () => {
-      if (plan) choose(plan.steps[0].agent, field.value)
+      if (match) choose(match, field.value)
     },
     'secondary',
     ArrowRight,
   )
-  let plan: Plan | undefined
+  let match: Agent | undefined
   let seq = 0
   let timer = 0
   function preview() {
     const id = ++seq
     clearTimeout(timer)
     deliver.disabled = true
+    match = undefined
     if (!field.value.trim()) {
       route.replaceChildren(
         el('div', 'simulation-placeholder', icon(Route, 17), 'Escribe una tarea para ver la selección.'),
@@ -43,10 +44,36 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
     }
     timer = window.setTimeout(async () => {
       try {
+        const available = state.data.models.some(
+          (m) => !request.provider || m.provider === request.provider,
+        )
+        if (!available) {
+          const rec = await invoke<{ agent: Agent; tier: Tier; reason: string }>(
+            'offline_recommendation',
+            { request },
+          )
+          if (id !== seq) return
+          const row = el(
+            'div',
+            'route-step',
+            roleIcon(rec.agent),
+            el('strong', '', roles[rec.agent].name),
+            icon(ArrowRight, 14),
+            el('span', '', 'Perfil ' + tiers[rec.tier].toLowerCase()),
+          )
+          route.replaceChildren(
+            row,
+            el('small', '', rec.reason + '. Para obtener una respuesta necesitas un modelo disponible.'),
+            button('Ver proveedores', () => state.show('settings'), 'mini', ArrowRight),
+          )
+          match = rec.agent
+          deliver.disabled = false
+          return
+        }
         const result = await invoke<Plan>('preview', { request })
         if (id !== seq) return
-        plan = result
         const step = result.steps[0]
+        match = step.agent
         const row = el(
           'div',
           'route-step',
@@ -60,7 +87,7 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
       } catch (e) {
         if (id === seq) route.replaceChildren(el('p', 'warn', String(e)))
       }
-    }, 120)
+    }, 125)
   }
   function drawStrategies() {
     controls.replaceChildren(
@@ -96,6 +123,7 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
     list.append(b)
   }
   field.oninput = preview
+  route.setAttribute('role', 'status')
   drawStrategies()
   preview()
   const demo = el(

@@ -3,7 +3,7 @@ use crate::{
     analytics::{Report, Status, Store, now_ms},
     paths,
     providers::Catalog,
-    router::{Model, Plan, Request},
+    router::{Model, Plan, Recommendation, Request, recommend},
     terminal::{self, Packet, Terminals},
 };
 use serde::Serialize;
@@ -98,6 +98,10 @@ fn terminal_close(state: State<'_, Desktop>, id: u32) {
     state.terminals.close(id)
 }
 
+#[tauri::command]
+fn offline_recommendation(request: Request) -> Result<Recommendation, String> {
+    recommend(&request).map_err(public)
+}
 #[tauri::command]
 async fn preview(state: State<'_, Desktop>, request: Request) -> Result<Plan, String> {
     state.agents.preview(&request).map_err(public)
@@ -212,6 +216,7 @@ pub fn run() {
             terminal_resize,
             terminal_ack,
             terminal_close,
+            offline_recommendation,
             preview,
             ask,
             cancel,

@@ -11,6 +11,7 @@ import {
 } from 'lucide'
 import type { Agent, Model, Provider, Strategy } from './types.ts'
 import { el, icon } from './dom.ts'
+import { formatModel } from './logic.ts'
 
 export const roles: Record<Agent, { name: string; glyph: IconNode; detail: string; example: string }> = {
   shell: {
@@ -64,13 +65,9 @@ export const strategies: Record<Strategy, { label: string; glyph: IconNode; deta
 }
 export const tiers = { quick: 'Ligero', standard: 'General', deep: 'Avanzado' }
 export const statusLabel = { ok: 'Completada', error: 'Error', cancelled: 'Cancelada' }
-export function modelName(id: string) {
-  if (id === 'default') return 'Predeterminado'
-  if (['haiku', 'sonnet', 'opus'].includes(id)) return 'Claude ' + id[0].toUpperCase() + id.slice(1)
-  return id.replace(/^gpt-/, 'GPT-')
-}
+export { formatModel as modelName }
 export function modelLabel(m: Model) {
-  return m.provider === 'claude' ? modelName(m.id) : providers[m.provider] + ' · ' + modelName(m.id)
+  return m.provider === 'claude' ? formatModel(m.id) : providers[m.provider] + ' · ' + formatModel(m.id)
 }
 export function roleIcon(agent: Agent, big = false) {
   return el('span', `role-icon ${agent}${big ? ' large' : ''}`, icon(roles[agent].glyph, big ? 21 : 15))

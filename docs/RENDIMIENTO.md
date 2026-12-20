@@ -1,6 +1,6 @@
-# Rendimiento de Nexo 0.2.0
+# Rendimiento de Nexo
 
-Mediciones locales del 20 de diciembre de 2026 en Windows 11 ARM64, compilación `release` con Rust 1.100.1, MSVC 14.44 y 32 GB de RAM. Son pruebas de desarrollo en un equipo compartido con carga variable. Los datos iniciales corresponden a iteraciones anteriores de Nexo. No se midió otro producto.
+Mediciones locales del 20 de diciembre de 2026 en Windows 11 ARM64, compilación `release` con Rust 1.100.1, MSVC 14.44 y 32 GB de RAM. Son pruebas de desarrollo en un equipo compartido con carga variable. Las comparaciones iniciales corresponden a la versión 0.2.0 y sus iteraciones previas. La sección de la 0.2.1 recoge las mediciones de la versión distribuida. No se midió otro producto.
 
 ## Respuesta a la escritura
 
@@ -45,13 +45,40 @@ La prueba de integración verifica las 12.000 filas de una ráfaga. En la ventan
 
 Se hicieron cinco tandas de cada prueba. Las medianas de selección excluyen SQLite, comunicación entre procesos y llamadas a los proveedores. La vista previa espera 125 ms después de la última edición para evitar peticiones en cada tecla.
 
-La clasificación se prueba con 40 ejemplos fijos en español e inglés. Verifican regresiones concretas. No permiten estimar la precisión general del selector ni la calidad de las respuestas de los modelos.
+En la 0.2.1 la clasificación se prueba con 65 ejemplos fijos en español e inglés. Hay pruebas independientes para las repreguntas cortas y los cambios de intención. Verifican regresiones concretas. No permiten estimar la precisión general del selector ni la calidad de las respuestas de los modelos.
 
 ## Memoria y reposo
 
-Una muestra de la edición ARM64 extraída del ZIP, con una pestaña de PowerShell y WebGL, dio 6,4 MiB de memoria privada en Nexo, 200,1 MiB sumados en seis procesos de WebView2, 53,5 MiB en PowerShell y 1,8 MiB en el proceso de consola. En siete segundos sin actividad, el incremento de tiempo de CPU fue de 0 s en Nexo, 0,031 s en WebView2 y 0,016 s en PowerShell. Estas muestras dependen de la versión del sistema, el perfil del navegador y la configuración del intérprete.
+Una muestra de la edición ARM64 0.2.0 extraída del ZIP, con una pestaña de PowerShell y WebGL, dio 6,4 MiB de memoria privada en Nexo, 200,1 MiB sumados en seis procesos de WebView2, 53,5 MiB en PowerShell y 1,8 MiB en el proceso de consola. En siete segundos sin actividad, el incremento de tiempo de CPU fue de 0 s en Nexo, 0,031 s en WebView2 y 0,016 s en PowerShell. Estas muestras dependen de la versión del sistema, el perfil del navegador y la configuración del intérprete.
 
 En una sesión independiente de depuración con el navegador de pruebas conectado se abrieron cuatro pestañas de CMD además de PowerShell. Al cerrarlas, terminaron los cuatro procesos de CMD y Nexo pasó de 7,8 a 6,6 MiB de memoria privada. Las capturas y las herramientas de desarrollo afectan al consumo del navegador. La medición de depuración no permite estimar el coste total por pestaña de la versión distribuida.
+
+## Comprobación de la 0.2.1
+
+Se repitieron los ensayos con el ejecutable de cada ejemplo en ARM64 nativo. El proceso de CMD arrancó en 98,5 ms.
+
+| Modo | Órdenes | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|
+| Interactivo | 80 | 0,84 ms | 3,77 ms | 23,50 ms |
+| Continuo | 80 | 0,42 ms | 0,68 ms | 1,84 ms |
+
+Las cinco pasadas de 40.000 líneas generaron 773, 660, 613, 647 y 630 mensajes. Tardaron 1687,2, 1420,1, 1301,1, 1364,9 y 6383,6 ms respectivamente. Frente a la medición inicial de lecturas individuales, las medianas de 647 mensajes y 1420,1 ms representan un 98,0 % menos de entregas y un 10,8 % más de tiempo del lector. La carga del equipo varió entre pasadas. La reducción de mensajes no implica una aceleración equivalente de la consola.
+
+| Selección en memoria | Iteraciones por tanda | Tiempo por decisión en las cinco tandas, ordenado | Mediana |
+|---|---:|---|---:|
+| Consulta breve | 20.000 | 0,34 / 0,35 / 0,42 / 0,48 / 0,57 µs | 0,42 µs |
+| Texto largo con revisión | 5.000 | 8,13 / 8,42 / 9,12 / 9,16 / 10,14 µs | 9,12 µs |
+
+Estos tiempos miden exclusivamente la elección de agente y modelo en Rust. Las solicitudes a los modelos dependen de la conexión, el proveedor y el tamaño de la conversación.
+
+Con la edición ARM64 0.2.1 extraída del ZIP, una pestaña de PowerShell y WebGL activo se midieron 260,4 MiB de memoria privada en total. En una segunda lectura tras siete segundos sin interacción, el proceso de Nexo y el de PowerShell no acumularon tiempo de CPU medible y los de WebView2 sumaron 0,078 s. Son datos puntuales en un perfil de WebView2 nuevo.
+
+| Proceso | Instancias | Memoria privada |
+|---|---:|---:|
+| Nexo | 1 | 6,5 MiB |
+| WebView2 | 6 | 198,5 MiB |
+| PowerShell | 1 | 53,6 MiB |
+| Consola de Windows | 1 | 1,8 MiB |
 
 ## Repetir las mediciones
 

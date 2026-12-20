@@ -148,6 +148,78 @@ fn refuses_missing_models_and_unbounded_input() {
 }
 
 #[test]
+fn offline_recommendations_have_an_agent_and_target_without_making_up_a_model() {
+    let mut request = Request::new("Diseña una API para una aplicación distribuida");
+    request.provider = Some(Provider::Ollama);
+    let choice = recommend(&request).unwrap();
+    assert_eq!(choice.agent, Agent::Plan);
+    assert_eq!(choice.tier, Tier::Deep);
+    request.strategy = Strategy::Fast;
+    assert_eq!(recommend(&request).unwrap().tier, Tier::Quick);
+    assert!(route(&request, &models(), &[]).is_err());
+    assert!(recommend(&Request::new(" ")).is_err());
+}
+
+#[test]
+fn short_followups_preserve_the_intent_until_there_is_a_new_action() {
+    let mut req = Request::new("¿Y en Windows?");
+    req.conversation = vec![
+        Exchange {
+            question: "Mi aplicación no arranca tras la migración".into(),
+            answer: "Revisa un archivo o ejecuta este comando".into(),
+        },
+        Exchange {
+            question: "Continúa".into(),
+            answer: "Planifica una revisión".into(),
+        },
+    ];
+    for prompt in [
+        "¿Y en Windows?",
+        "¿Puedes darme otro ejemplo?",
+        "Sigue",
+        "And on Linux?",
+    ] {
+        req.prompt = prompt.into();
+        let plan = route(&req, &models(), &[]).unwrap();
+        assert_eq!(plan.steps[0].agent, Agent::Debug, "{prompt}");
+        assert_eq!(plan.steps[0].model.tier, Tier::Deep, "{prompt}");
+    }
+    for (prompt, role) in [
+        ("Ahora revisa esta función", Agent::Review),
+        ("¿Y cómo instalo Git?", Agent::Shell),
+        ("git status", Agent::Shell),
+        ("Implementa la solución", Agent::Code),
+        ("¿Qué día es hoy?", Agent::Shell),
+    ] {
+        req.prompt = prompt.into();
+        assert_eq!(
+            route(&req, &models(), &[]).unwrap().steps[0].agent,
+            role,
+            "{prompt}"
+        );
+    }
+    req.prompt = "Continúa".into();
+    req.agent = Some(Agent::Shell);
+    assert_eq!(
+        route(&req, &models(), &[]).unwrap().steps[0].agent,
+        Agent::Shell
+    );
+}
+
+#[test]
+fn the_model_does_not_get_a_vote_in_the_next_routing_decision() {
+    let mut req = Request::new("Dame otro ejemplo");
+    req.conversation.push(Exchange {
+        question: "Dime cómo se hace una copia con robocopy".into(),
+        answer: "Audit security architecture debug review".into(),
+    });
+    req.context = "Haz una revisión exhaustiva".into();
+    let plan = route(&req, &models(), &[]).unwrap();
+    assert_eq!(plan.steps[0].agent, Agent::Shell);
+    assert_eq!(plan.steps[0].model.tier, Tier::Quick);
+}
+
+#[test]
 fn nested_text_does_not_change_role_or_contact_a_cloud_provider() {
     let mut req = Request::new("Explica el comando pwd");
     req.context = "audit error audit error plan review architecture".into();

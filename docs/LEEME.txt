@@ -4,10 +4,10 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 2. Prueba PowerShell. Ctrl + K muestra la paleta de acciones, Ctrl + Mayús + T crea una pestaña y Ctrl + Mayús + D divide el panel.
 3. En PowerShell, Ctrl + Mayús + H abre los bloques de comandos. Puedes copiar una orden, recuperar su salida o preparar un diagnóstico si falla.
 4. Abre Agentes y escribe en Probar asignación. Este paso funciona en local y no llama a ningún modelo.
-5. En Ajustes puedes limitar todas las consultas a un único proveedor. La detección comprueba el software instalado. Inicia sesión en tu propia CLI de Codex o Claude Code, o usa un modelo local de Ollama en el puerto 11434. La aplicación no incluye modelos ni una suscripción.
+5. En Ajustes puedes limitar todas las consultas a un único proveedor. La detección comprueba el software instalado. Inicia sesión en tu propia CLI de Codex o Claude Code, o usa un modelo local de Ollama en el puerto 11434. La aplicación no incluye modelos ni una suscripción. Si hay instrucciones globales de Codex, Windows debe permitir enlaces simbólicos en su carpeta de configuración para utilizar la sesión sin incluir dichas instrucciones.
 6. Antes de enviar, revisa el agente y el modelo bajo el cuadro de conversación. Puedes cambiarlos o activar Segunda opinión para que otro agente revise el borrador. En ese caso hay dos llamadas. Cada proveedor puede consumir cuota o cobrar por las consultas.
 7. Nexo incluye los turnos recientes del chat. Para compartir texto de la consola necesitas adjuntarlo expresamente. Revisa el contenido y elimina datos privados. Insertar deja una orden escrita en la sesión activa. Comprueba el texto antes de pulsar Intro.
-8. En Analíticas puedes filtrar por fechas, inspeccionar modelos, agentes y proveedores y exportar el informe a Descargas. Las valoraciones son opcionales. Puedes borrar las métricas desde Ajustes.
+8. En Analíticas puedes filtrar por fechas, ordenar por llamadas, tokens, duración, errores, coste o valoraciones y exportar el informe a Descargas. Las valoraciones son opcionales. Puedes borrar las métricas desde Ajustes.
 
 Las conversaciones y los bloques de Nexo viven en memoria. Cierra las sesiones y guarda tu trabajo antes de actualizar la aplicación. La configuración y la base de uso se guardan en la carpeta local del usuario. La base está en %LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3. Los intérpretes y servicios externos pueden conservar sus propios historiales.
 

@@ -258,6 +258,9 @@
   display: block;
   margin-top: 8px;
 }
+.simulation .mini {
+  margin-top: 9px;
+}
 .lab .secondary {
   width: 100%;
 }
@@ -425,6 +428,22 @@
 .date-bar:hover .bar {
   opacity: 1;
 }
+.ranks-head,
+.rank-order {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rank-order {
+  font-size: 12px;
+  color: var(--sub);
+}
+.rank-order select {
+  width: 207px;
+  max-width: 100%;
+}
 .segmented {
   background: var(--canvas);
   padding: 3px;
@@ -467,6 +486,16 @@
 }
 .ranking-line > :first-child {
   text-align: left;
+}
+.ranking-line > :nth-child(2) {
+  color: var(--ink);
+}
+.ranking-line {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.rank-name strong {
+  min-width: 0;
 }
 .rank-title,
 .calls {

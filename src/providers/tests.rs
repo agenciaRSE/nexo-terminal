@@ -72,14 +72,16 @@ fn reads_local_codex_metadata_and_drops_hidden_unsafe_or_obsolete_entries() {
     let raw = json!({"models":[
         {"slug":"gpt-main","visibility":"list","description":"Our most capable model"},
         {"slug":"gpt-mini","visibility":"list","description":"Fast, small model"},
+        {"slug":"sample-small","visibility":"list","description":"Fast and affordable model for easier tasks"},
         {"slug":"model-old","visibility":"list","description":"Legacy model"},
         {"slug":"internal","visibility":"hide"},
         {"slug":"--arg","visibility":"list"}
     ]});
     let models = codex_models(&raw);
-    assert_eq!(models.len(), 2);
+    assert_eq!(models.len(), 3);
     assert_eq!(models[0].tier, Tier::Deep);
     assert_eq!(models[1].tier, Tier::Quick);
+    assert_eq!(models[2].tier, Tier::Quick);
 }
 
 #[cfg(windows)]
@@ -97,11 +99,51 @@ if($s -ne 'hola ñ; exit 97'){exit 19}
         "-Command".into(),
         script.into(),
     ];
-    let out = cli::process(&exe, args, Provider::Codex, "hola ñ; exit 97", &mut |_| {})
-        .await
-        .unwrap();
+    let out = cli::process(
+        tokio::process::Command::new(&exe),
+        args,
+        Provider::Codex,
+        "hola ñ; exit 97",
+        &mut |_| {},
+    )
+    .await
+    .unwrap();
     assert_eq!(out.text, "ok");
     assert_eq!(out.usage.input, Some(8));
+}
+
+#[cfg(windows)]
+#[test]
+fn temporary_profile_leaves_user_files_alone_and_excludes_global_instructions() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(cli::isolated_codex_home(home.path()).unwrap().is_none());
+    std::fs::write(home.path().join("AGENTS.md"), "private").unwrap();
+    let fake = home.path().join("auth.json");
+    std::fs::write(&fake, "synthetic").unwrap();
+    let profile = match cli::isolated_codex_home(home.path()) {
+        Ok(Some(dir)) => dir,
+        Err(e)
+            if e.downcast_ref::<std::io::Error>()
+                .and_then(|e| e.raw_os_error())
+                == Some(1314) =>
+        {
+            // Windows without symlink privileges must fail closed before sending.
+            assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 2);
+            return;
+        }
+        _ => panic!("Expected an isolated profile"),
+    };
+    let path = profile.path().to_owned();
+    assert_eq!(path.parent(), Some(home.path()));
+    assert!(!path.join("AGENTS.md").exists());
+    assert_eq!(std::fs::read_link(path.join("auth.json")).unwrap(), fake);
+    drop(profile);
+    assert!(!path.exists());
+    assert_eq!(std::fs::read_to_string(fake).unwrap(), "synthetic");
+    assert_eq!(
+        std::fs::read_to_string(home.path().join("AGENTS.md")).unwrap(),
+        "private"
+    );
 }
 
 #[test]
@@ -113,11 +155,27 @@ fn cli_arguments_do_not_expose_user_text_or_grant_command_execution() {
         if p == Provider::Claude {
             assert!(options.windows(2).any(|p| p == ["--tools", ""]));
             assert!(flat.contains("--restricted"));
+            let settings = options
+                .windows(2)
+                .find(|p| p[0] == "--settings")
+                .expect("restricted context");
+            let value: Value = serde_json::from_str(&settings[1]).unwrap();
+            assert_eq!(value["autoMemoryEnabled"], false);
+            assert_eq!(
+                value["pluginConfigs"]["cc-plugin-agents-md@builtin"]["options"]["instructionFiles"],
+                "managed-only"
+            );
+            assert!(flat.contains("--strict-mcp-config"));
+            assert!(flat.contains("--no-session-persistence"));
         } else {
             assert!(flat.contains("--sandbox read-only"));
             assert!(flat.contains("--disable shell_tool"));
             assert!(flat.contains("--disable apps"));
             assert!(flat.contains("web_search=\"disabled\""));
+            assert!(flat.contains("project_doc_max_bytes=0"));
+            assert!(flat.contains("skills.include_instructions=false"));
+            assert!(flat.contains("--ephemeral"));
+            assert!(flat.contains("--ignore-user-config"));
         }
     }
 }

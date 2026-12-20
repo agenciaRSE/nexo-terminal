@@ -1,4 +1,4 @@
-import type { CommandBlock, Exchange, Settings } from './types.ts'
+import type { CommandBlock, Exchange, Group, Settings, Stats } from './types.ts'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const danger = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
@@ -87,6 +87,41 @@ export function formatTime(ms: number): string {
 }
 export function formatTokens(n: number | null) {
   return n === null ? '—' : numberFormat.format(n)
+}
+export function formatModel(id: string) {
+  if (id === 'default') return 'Predeterminado'
+  const m = /^(?:claude-)?(haiku|sonnet|opus)(?:-(\d+)(?:-(\d{1,2}))?(?:-(\d{8}))?)?$/.exec(id)
+  if (!m) return id.replace(/^gpt-/, 'GPT-')
+  const family = m[1][0].toUpperCase() + m[1].slice(1)
+  return (
+    'Claude ' + family + (m[2] ? ' ' + m[2] : '') + (m[3] ? '.' + m[3] : '') + (m[4] ? ' · ' + m[4] : '')
+  )
+}
+export type RankBy = 'calls' | 'tokens' | 'meanMs' | 'errors' | 'usd' | 'helpful'
+export function rankValue(s: Stats, by: RankBy): number | null {
+  switch (by) {
+    case 'tokens':
+      return s.measured ? s.tokens : null
+    case 'meanMs':
+      return s.ok ? s.meanMs : null
+    case 'usd':
+      return s.billed ? s.usd : null
+    case 'helpful':
+      return s.rated ? s.helpful / s.rated : null
+    default:
+      return s[by]
+  }
+}
+export function orderGroups(groups: Group[], by: RankBy) {
+  return groups.toSorted((a, b) => {
+    const x = rankValue(a.stats, by),
+      y = rankValue(b.stats, by)
+    if (x === y)
+      return (by === 'helpful' && b.stats.rated - a.stats.rated) || b.stats.calls - a.stats.calls
+    if (x === null) return 1
+    if (y === null) return -1
+    return by === 'meanMs' ? x - y : y - x
+  })
 }
 export function readSettings(raw: string | null): Settings {
   let val: Record<string, unknown> = {}

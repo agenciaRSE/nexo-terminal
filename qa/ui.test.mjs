@@ -13,6 +13,9 @@ import {
   readSettings,
   shortcut,
   queryMatch,
+  orderGroups,
+  rankValue,
+  formatModel,
 } from '../ui/logic.ts'
 
 test('parses only valid Nexo shell markers with Unicode paths and commands', () => {
@@ -120,6 +123,77 @@ test('labels missing values honestly', () => {
   assert.equal(formatTime(0), '0 ms')
   assert.equal(formatTokens(null), '—')
   assert.match(formatTokens(100000), /100/)
+  assert.equal(formatModel('claude-haiku-5-5'), 'Claude Haiku 5.5')
+  assert.equal(formatModel('claude-sonnet-4-7-20260101'), 'Claude Sonnet 4.7 · 20260101')
+  assert.equal(formatModel('lab:0.5b'), 'lab:0.5b')
+  assert.equal(formatModel('gpt-6-luna'), 'GPT-6-luna')
+})
+test('model rankings compare the selected metric and put unreported values last', () => {
+  const rows = [
+    {
+      name: 'a',
+      stats: {
+        calls: 8,
+        errors: 1,
+        ok: 7,
+        meanMs: 2100,
+        measured: 7,
+        tokens: 800,
+        billed: 0,
+        usd: 0,
+        rated: 2,
+        helpful: 1,
+      },
+    },
+    {
+      name: 'b',
+      stats: {
+        calls: 5,
+        errors: 5,
+        ok: 0,
+        meanMs: 0,
+        measured: 0,
+        tokens: 0,
+        billed: 1,
+        usd: 0,
+        rated: 0,
+        helpful: 0,
+      },
+    },
+    {
+      name: 'c',
+      stats: {
+        calls: 3,
+        errors: 0,
+        ok: 3,
+        meanMs: 400,
+        measured: 3,
+        tokens: 1600,
+        billed: 2,
+        usd: 0.12,
+        rated: 3,
+        helpful: 3,
+      },
+    },
+  ]
+  const names = (by) =>
+    orderGroups(rows, by)
+      .map((r) => r.name)
+      .join('')
+  assert.equal(names('calls'), 'abc')
+  assert.equal(names('tokens'), 'cab')
+  assert.equal(names('meanMs'), 'cab')
+  assert.equal(names('errors'), 'bac')
+  assert.equal(names('usd'), 'cba')
+  assert.equal(names('helpful'), 'cab')
+  assert.equal(rankValue(rows[0].stats, 'usd'), null)
+  assert.equal(rankValue(rows[1].stats, 'usd'), 0)
+  assert.equal(rankValue(rows[0].stats, 'helpful'), 0.5)
+  assert.equal(rankValue(rows[1].stats, 'meanMs'), null)
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['a', 'b', 'c'],
+  )
 })
 test('Ctrl+C stays with the terminal, shortcuts match only explicit combinations', () => {
   assert.equal(shortcut({ ctrlKey: true, key: 'c' }), null)

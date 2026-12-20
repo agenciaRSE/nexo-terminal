@@ -406,6 +406,21 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .rank-order {
+    width: 100%;
+    gap: 5px;
+  }
+  .rank-order select {
+    min-width: 0;
+    flex: 1;
+    max-width: 211px;
+  }
+  .ranking-line {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
+  }
+  .ranking-line .calls {
+    flex-wrap: wrap;
+  }
   .segmented button {
     padding-inline: 2px;
     font-size: 11px;

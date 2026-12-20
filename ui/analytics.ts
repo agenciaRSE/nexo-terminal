@@ -13,10 +13,10 @@ import {
   ShieldCheck,
 } from 'lucide'
 import { $, button, el, empty, heading, icon, modal, note, select } from './dom.ts'
-import { formatTime, formatTokens } from './logic.ts'
+import { formatTime, formatTokens, orderGroups, rankValue, type RankBy } from './logic.ts'
 import { modelName, providers, roles, statusLabel } from './meta.ts'
 import type { State } from './state.ts'
-import type { Agent, Group, Provider, Report } from './types.ts'
+import type { Agent, Group, Provider, Report, Stats } from './types.ts'
 
 const priced = new Intl.NumberFormat('es-ES', {
   style: 'currency',
@@ -203,21 +203,47 @@ function detail(g: Group, title: string, days: number) {
   dialog.showModal()
 }
 
-function ranking(groups: Group[], by: By, total: number, days: number) {
+const labels: Record<RankBy, string> = {
+  calls: 'Llamadas',
+  tokens: 'Tokens',
+  meanMs: 'Tiempo medio',
+  errors: 'Errores',
+  usd: 'Coste informado',
+  helpful: 'Útiles',
+}
+function statistic(s: Stats, key: RankBy, total: Stats) {
+  const n = rankValue(s, key)
+  if (n === null) return el('span', '', '—')
+  if (key === 'calls') {
+    const pct = total.calls ? Math.round((s.calls * 100) / total.calls) : 0
+    return el('span', 'calls', formatTokens(s.calls), el('small', '', pct + ' %'))
+  }
+  if (key === 'meanMs') return el('span', '', formatTime(n))
+  if (key === 'usd') return el('span', '', priced.format(n))
+  if (key === 'helpful') return el('span', '', s.helpful + ' de ' + s.rated)
+  return el('span', '', formatTokens(n))
+}
+function ranking(groups: Group[], by: By, total: Stats, days: number, order: RankBy) {
   const table = el('div', 'ranking')
+  const keys: RankBy[] = ['calls', 'tokens', 'meanMs', 'errors']
+  const columns = [order, ...keys.filter((k) => k !== order)].slice(0, 4)
+  const scale =
+    order === 'meanMs'
+      ? Math.max(...groups.map((g) => g.stats.meanMs))
+      : order === 'helpful'
+        ? 1
+        : rankValue(total, order)
   const head = el(
     'div',
     'ranking-line ranking-head',
     el('span', '', groupTitle[by]),
-    el('span', '', 'Llamadas'),
-    el('span', '', 'Tokens'),
-    el('span', '', 'Tiempo medio'),
-    el('span', '', 'Errores'),
+    ...columns.map((k) => el('span', '', labels[k])),
   )
   table.append(head)
-  for (const [i, g] of groups.entries()) {
+  for (const [i, g] of orderGroups(groups, order).entries()) {
     const s = g.stats
-    const pct = total ? (s.calls * 100) / total : 0
+    const value = rankValue(s, order)
+    const pct = scale && value !== null ? (value * 100) / scale : 0
     const name =
       by === 'agents'
         ? roles[g.name as Agent]?.name
@@ -246,10 +272,7 @@ function ranking(groups: Group[], by: By, total: number, days: number) {
         ),
         el('span', 'rank-track', bar),
       ),
-      el('span', 'calls', String(s.calls), el('small', '', Math.round(pct) + ' %')),
-      el('span', '', formatTokens(s.measured ? s.tokens : null)),
-      el('span', '', s.ok ? formatTime(s.meanMs) : '—'),
-      el('span', '', String(s.errors)),
+      ...columns.map((k) => statistic(s, k, total)),
     )
     table.append(row)
   }
@@ -300,6 +323,7 @@ export class Analytics {
   private panel = $('#analytics')
   private days = 7
   private by: By = 'models'
+  private order: RankBy = 'calls'
   private seq = 0
   private launch: () => void
   constructor(state: State, launch: () => void) {
@@ -361,19 +385,45 @@ export class Analytics {
       } else {
         download.disabled = false
         const title = el('div', 'segmented')
-        const ranks = el('section', 'report-section ranks', title)
+        const order = select<RankBy>(
+          'Orden de la clasificación',
+          [
+            ['calls', 'Más llamadas'],
+            ['tokens', 'Más tokens'],
+            ['meanMs', 'Menor tiempo medio'],
+            ['errors', 'Más errores'],
+            ['usd', 'Mayor coste comunicado'],
+            ['helpful', 'Mejor valoración'],
+          ],
+          this.order,
+          (key) => {
+            this.order = key
+            draw()
+          },
+        )
+        const sort = el('label', 'rank-order', el('span', '', 'Ordenar por'), order)
+        const ranks = el('section', 'report-section ranks', el('div', 'ranks-head', title, sort))
+        const rows = el('div', 'rank-rows')
+        ranks.append(rows)
         const draw = () => {
-          title.replaceChildren(
-            ...(['models', 'agents', 'providers'] as const).map((key) => {
-              const b = button(groupTitle[key], () => {
-                this.by = key
-                draw()
-              })
-              b.setAttribute('aria-pressed', String(key === this.by))
-              return b
-            }),
-          )
-          ranks.replaceChildren(title, ranking(data[this.by], this.by, data.summary.calls, this.days))
+          for (const tab of title.querySelectorAll('button'))
+            tab.setAttribute('aria-pressed', String(tab.dataset.by === this.by))
+          rows.replaceChildren(ranking(data[this.by], this.by, data.summary, this.days, this.order))
+          if (!data[this.by].some((g) => rankValue(g.stats, this.order) !== null)) {
+            const text =
+              this.order === 'helpful'
+                ? 'Todavía no hay valoraciones en este periodo.'
+                : 'No se ha comunicado esta métrica en el periodo elegido.'
+            rows.prepend(el('p', 'footnote', text))
+          }
+        }
+        for (const key of ['models', 'agents', 'providers'] as const) {
+          const b = button(groupTitle[key], () => {
+            this.by = key
+            draw()
+          })
+          b.dataset.by = key
+          title.append(b)
         }
         draw()
         holder.append(timeline(data.days), ranks, recent(data))

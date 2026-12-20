@@ -36,6 +36,78 @@ fn respond(s: &mut TcpStream, body: &str) {
     }
 }
 
+fn metadata(server: &TcpListener, changed: bool) {
+    let (mut con, _) = server.accept().unwrap();
+    let (path, body) = read_request(&con);
+    assert!(path.starts_with("POST /api/show "));
+    let input: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(input.as_object().unwrap().len(), 1);
+    let name = input["model"].as_str().unwrap();
+    let details = if changed || name == "alias" {
+        json!({"capabilities":["completion"], "remote_host":"https://example.org"})
+    } else if name == "vector" {
+        json!({"capabilities":["embedding"]})
+    } else if name == "quantized" {
+        json!({"capabilities":["completion","thinking"], "details":{"parameter_size":"32.0B"}})
+    } else {
+        json!({"capabilities":["completion"]})
+    };
+    respond(&mut con, &details.to_string());
+}
+
+#[tokio::test]
+async fn catalog_drops_remote_aliases_embeddings_and_duplicates_before_routing() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let job = std::thread::spawn(move || {
+        let (mut s, _) = server.accept().unwrap();
+        read_request(&s);
+        respond(
+            &mut s,
+            r#"{"models":[{"name":"vector"},{"name":"alias"},{"name":"quantized","size":2100000000},{"name":"quantized"}]}"#,
+        );
+        for _ in 0..3 {
+            metadata(&server, false);
+        }
+    });
+    let c = Catalog::local(port).await;
+    assert_eq!(
+        c.models,
+        vec![Model::new(Provider::Ollama, "quantized", Tier::Deep)]
+    );
+    job.join().unwrap();
+}
+
+#[tokio::test]
+async fn rechecks_local_capability_before_sharing_a_message() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let job = std::thread::spawn(move || {
+        let (mut s, _) = server.accept().unwrap();
+        read_request(&s);
+        respond(
+            &mut s,
+            r#"{"models":[{"name":"test:7b","size":5000000000}]}"#,
+        );
+        metadata(&server, false);
+        metadata(&server, true);
+    });
+    let store = Arc::new(Store::memory().unwrap());
+    let runner = Agents::new(store.clone(), Catalog::local(port).await);
+    let result = runner
+        .run(
+            19,
+            Request::new("QA private input"),
+            &["ollama:test:7b".into()],
+            |_| {},
+        )
+        .await
+        .unwrap();
+    assert_eq!(result, Status::Error);
+    assert_eq!(store.report(7, now_ms()).unwrap().summary.errors, 1);
+    job.join().unwrap();
+}
+
 fn setup(server: TcpListener, count: usize) -> std::thread::JoinHandle<Vec<Value>> {
     std::thread::spawn(move || {
         let mut responses = Vec::new();
@@ -43,7 +115,10 @@ fn setup(server: TcpListener, count: usize) -> std::thread::JoinHandle<Vec<Value
         let (path, _) = read_request(&con);
         assert!(path.starts_with("GET /api/tags "));
         respond(&mut con,&json!({"models":[{"name":"lab:1b","size":800000000},{"name":"lab:32b","size":20000000000_u64},{"name":"remote:cloud","remote_host":"https://example.org"},{"name":"--evil"}]}).to_string());
+        metadata(&server, false);
+        metadata(&server, false);
         for i in 0..count {
+            metadata(&server, false);
             let (mut s, _) = server.accept().unwrap();
             let (path, body) = read_request(&s);
             assert!(path.starts_with("POST /api/chat "));
@@ -112,6 +187,8 @@ async fn cancel_drops_the_active_request_without_calling_the_reviewer() {
             &mut s,
             r#"{"models":[{"name":"test:7b","size":5000000000}]}"#,
         );
+        metadata(&server, false);
+        metadata(&server, false);
         let (s, _) = server.accept().unwrap();
         read_request(&s);
         std::thread::sleep(Duration::from_millis(500));

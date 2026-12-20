@@ -26,6 +26,12 @@ pub(super) fn args(model: &Model) -> Vec<String> {
             "apps",
             "-c",
             "web_search=\"disabled\"",
+            "-c",
+            "project_doc_max_bytes=0",
+            "-c",
+            "skills.include_instructions=false",
+            "-c",
+            "skills.bundled.enabled=false",
             "--color",
             "never",
             "--json",
@@ -34,6 +40,10 @@ pub(super) fn args(model: &Model) -> Vec<String> {
             "--print",
             "--restricted",
             "--strict-mcp-config",
+            "--settings",
+            r#"{"autoMemoryEnabled":false,"pluginConfigs":{"cc-plugin-agents-md@builtin":{"options":{"instructionFiles":"managed-only"}}},"claudeMdExcludes":["**/CLAUDE.md","**/AGENTS.md","**/CLAUDE.local.md"]}"#,
+            "--system-prompt",
+            "You are a Nexo text assistant. Do not access files, commands or tools. Answer only from the provided user message.",
             "--tools",
             "",
             "--disable-slash-commands",
@@ -54,6 +64,24 @@ pub(super) fn args(model: &Model) -> Vec<String> {
         args.push("-")
     }
     args.into_iter().map(str::to_owned).collect()
+}
+
+// project_doc_max_bytes is independent of the global AGENTS.md in CODEX_HOME.
+// In that case run with an empty profile under the same protected directory.
+// Only the CLI reads its own login, through a file symlink. Never copy a token,
+// move the user's instructions or use hard links that break session refresh.
+#[cfg(windows)]
+pub(super) fn isolated_codex_home(home: &Path) -> Result<Option<tempfile::TempDir>> {
+    use std::os::windows::fs::symlink_file;
+    if !home.join("AGENTS.override.md").try_exists()? && !home.join("AGENTS.md").try_exists()? {
+        return Ok(None);
+    }
+    let profile = tempfile::Builder::new().prefix("nexo-").tempdir_in(home)?;
+    let session = home.join("auth.json");
+    if session.try_exists()? {
+        symlink_file(&session, profile.path().join("auth.json"))?;
+    }
+    Ok(Some(profile))
 }
 
 #[cfg(windows)]
@@ -93,11 +121,30 @@ pub(super) async fn run(
     prompt: &str,
     send: &mut impl FnMut(&str),
 ) -> Result<Answer> {
-    process(exe, args(model), model.provider, prompt, send).await
+    let mut command = Command::new(exe);
+    #[cfg(windows)]
+    let _profile = if model.provider == Provider::Codex {
+        let home = super::codex_home();
+        let profile = isolated_codex_home(&home)
+            .context("No se pudieron aislar las instrucciones globales de Codex. Windows debe permitir enlaces simbólicos en el perfil. No se envió la consulta.")?;
+        command.env(
+            "CODEX_HOME",
+            profile.as_ref().map_or(home.as_path(), |p| p.path()),
+        );
+        profile
+    } else {
+        None
+    };
+    if model.provider == Provider::Claude {
+        command
+            .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
+            .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+    }
+    process(command, args(model), model.provider, prompt, send).await
 }
 
 pub(super) async fn process(
-    exe: &Path,
+    mut process: Command,
     options: Vec<String>,
     kind: Provider,
     prompt: &str,
@@ -107,7 +154,6 @@ pub(super) async fn process(
         .prefix("nexo-agent-")
         .tempdir()
         .context("No se pudo preparar la carpeta temporal del agente.")?;
-    let mut process = Command::new(exe);
     process
         .args(options)
         .current_dir(dir.path())

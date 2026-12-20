@@ -16,9 +16,13 @@ Se probó Nexo en Windows 11 sobre un equipo ARM64. Se extrajeron ambos ZIP en c
 | Interfaz | Terminal, Agentes, Analíticas y Ajustes a 390 × 844 y 1320 × 840 con las fuentes cargadas. Se revisó cada vista por tramos, además de la paleta, los adjuntos y el selector |
 | Distribución | Arquitectura, versión, licencias y SHA-256 de los cuatro archivos del ZIP durante el empaquetado. Inicio, PowerShell y WebGL tras la extracción |
 
-La prueba estrecha emula el tamaño de un iPhone 14 en el WebView de Windows. El producto está diseñado para funcionar en Windows. Las cuatro vistas conservaron el mismo ancho del área principal y la misma posición de la navegación. No hubo desbordamiento horizontal. La comprobación automática de accesibilidad en escritorio terminó sin infracciones detectadas en las cuatro vistas. Sigue siendo necesario validar la experiencia con lectores de pantalla reales.
+La prueba estrecha emula el tamaño de un iPhone 14 en el WebView de Windows. El producto está diseñado para funcionar en Windows. Las cuatro vistas conservaron el mismo ancho del área principal y la misma posición de la navegación. No hubo desbordamiento horizontal. Axe 4.12.1 terminó sin infracciones detectadas en las cuatro vistas de escritorio. Señaló para revisión manual el contraste de la bienvenida, la pestaña y las etiquetas del gráfico. Al comparar los colores de texto y fondo en esos puntos se obtuvieron relaciones entre 7,38 y 16,39 a uno. Sigue siendo necesario validar la experiencia con lectores de pantalla reales.
 
-Se verificaron los ejecutables y las opciones locales de Codex y Claude Code. Las respuestas usadas para las pruebas fueron sintéticas. La prueba de Ollama usó el protocolo HTTP de un servidor controlado en el equipo. Estas pruebas no miden la calidad de las respuestas de los modelos ni verifican la cuota o los permisos de una cuenta.
+La versión 0.2.1 superó 33 pruebas de Rust y 9 de la interfaz. Uno de los casos de Rust comprueba 65 ejemplos de asignación. Con 221 llamadas sintéticas se verificaron los seis criterios de ordenación de la tabla y los desgloses por agente.
+
+Las pruebas automatizadas usan datos sintéticos. Se verificó el protocolo de Ollama con un servidor local que implementa las rutas de catálogo, capacidades y chat. No se ejecutó una inferencia con pesos reales de Ollama. El servidor de prueba admite fragmentos y errores, lo que permite observar la interfaz con una respuesta interrumpida.
+
+Se realizaron además dos consultas aritméticas reales desde el asistente de escritorio, una con Codex y otra con Claude Code, en conversaciones independientes y sin adjuntos. Ambas dieron el resultado correcto. Las dos se reflejaron en la vista de Analíticas de un perfil de prueba distinto de la instalación normal. Los tiempos y tokens de dos peticiones no permiten comparar la calidad o la velocidad de los proveedores. Las pruebas siguientes no requieren acceso a esas cuentas.
 
 ## Pruebas automatizadas
 
@@ -54,7 +58,7 @@ $env:NEXO_QA_PORT = [string][uint16](Read-Host 'Puerto temporal de la primera co
 ```
 
 3. Comprueba en Ajustes que solo se ven tres modelos locales con el prefijo `prueba:`. Si aparece algún otro proveedor, cierra la ventana y revisa la compilación y el entorno.
-4. Escribe `NEXO_QA Dame un comando para ver la fecha` en el asistente. Activa **Segunda opinión** y confirma los dos destinos. Con la prioridad equilibrada se esperan los modelos de prueba de 1 y 32 mil millones de parámetros. La respuesta debe incluir `Get-Date`. Al usar **Insertar**, la línea queda pendiente en PowerShell.
+4. Escribe `NEXO_QA Dame un comando para ver la fecha` en el asistente. Activa **Segunda opinión** y confirma los dos destinos. Con la prioridad equilibrada se esperan los identificadores simulados `prueba:1b` y `prueba:32b`. La respuesta debe incluir `Get-Date`. Al usar **Insertar**, la línea queda pendiente en PowerShell.
 5. Comprueba en Analíticas una tarea, dos llamadas y 262 tokens sintéticos. Vota una respuesta y comprueba el cambio. Usa `NEXO_QA SLOW` para cancelar a mitad de respuesta y `NEXO_QA FAIL` para comprobar la recuperación tras un error.
 6. Si necesitas más datos, ejecuta `node qa/series.mjs mock101` con el mismo identificador desde una tercera consola. Solo acepta bases creadas previamente bajo `%LOCALAPPDATA%\NexoBuild\qa\mockN\data`. Cambia de periodo para actualizar la vista. Los CSV se escriben en Descargas incluso en depuración.
 7. Cierra la ventana de prueba, detén el servidor con Ctrl + C y cierra las consolas temporales. No copies el directorio de prueba al perfil de uso normal.

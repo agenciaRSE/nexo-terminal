@@ -13,7 +13,8 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     return res.end(JSON.stringify({ models }))
   }
-  if (req.method !== 'POST' || req.url !== '/api/chat') return res.writeHead(404).end()
+  if (req.method !== 'POST' || !['/api/chat', '/api/show'].includes(req.url))
+    return res.writeHead(404).end()
   let raw = ''
   req.setEncoding('utf8')
   for await (const chunk of req) {
@@ -21,6 +22,11 @@ async function handle(req, res) {
     if (raw.length > 1024 * 1024) return res.writeHead(413).end()
   }
   const { model, messages } = JSON.parse(raw)
+  if (req.url === '/api/show') {
+    if (!models.some((m) => m.name === model) || messages) return res.writeHead(400).end()
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    return res.end(JSON.stringify({ capabilities: ['completion'] }))
+  }
   const payload = JSON.parse(messages[0].content.split('\nEntrada JSON:\n').at(-1))
   const query = payload.tarea
   if (!models.some((m) => m.name === model) || !query.startsWith('NEXO_QA '))

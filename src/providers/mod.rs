@@ -61,6 +61,8 @@ fn codex_models(raw: &Value) -> Vec<Model> {
                 || id.contains("nano")
                 || has(&[
                     "efficient",
+                    "fast and affordable",
+                    "easier tasks",
                     "low latency",
                     "fastest",
                     "lightweight",
@@ -77,11 +79,15 @@ fn codex_models(raw: &Value) -> Vec<Model> {
         .collect()
 }
 
-fn codex_cache() -> Vec<Model> {
-    let home = std::env::var_os("CODEX_HOME")
+fn codex_home() -> PathBuf {
+    std::env::var_os("CODEX_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| paths::home().join(".codex"));
-    let path = home.join("models_cache.json");
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| paths::home().join(".codex"))
+}
+
+fn codex_cache() -> Vec<Model> {
+    let path = codex_home().join("models_cache.json");
     let list = std::fs::metadata(&path)
         .ok()
         .filter(|m| m.len() <= 8 * 1024 * 1024)
@@ -99,7 +105,7 @@ fn codex_cache() -> Vec<Model> {
 impl Catalog {
     /// Discover only local Ollama models. The port is fixed by the desktop, adjustable in local tests.
     pub async fn local(port: u16) -> Self {
-        let models = tokio::time::timeout(Duration::from_millis(900), ollama::list(port))
+        let models = tokio::time::timeout(Duration::from_secs(5), ollama::list(port))
             .await
             .ok()
             .and_then(Result::ok)

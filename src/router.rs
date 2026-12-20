@@ -86,6 +86,15 @@ pub enum Strategy {
     Balanced,
     Quality,
 }
+impl Strategy {
+    fn target(self, expected: Tier) -> Tier {
+        match self {
+            Self::Fast => Tier::Quick,
+            Self::Quality => Tier::Deep,
+            Self::Balanced => expected,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Model {
@@ -178,24 +187,34 @@ pub struct Plan {
     pub steps: Vec<Step>,
 }
 
-// Weight the requested action more than tools mentioned in passing. Only the user's
-// current question participates, never instructions that occur inside attachments.
-fn classify(text: &str) -> (Agent, &'static str, Tier) {
+struct Intent {
+    role: Agent,
+    reason: &'static str,
+    tier: Tier,
+    follow_up: bool,
+}
+
+// Only user questions participate. Neither model answers nor attachment contents
+// can introduce a specialist or a provider preference into a later turn.
+fn classify(text: &str) -> Intent {
     use Agent::*;
-    let folded = text
-        .chars()
-        .map(|ch| match ch {
+    let mut folded = String::with_capacity(text.len());
+    for ch in text.chars() {
+        folded.push(match ch {
             'Á' | 'á' => 'a',
             'É' | 'é' => 'e',
             'Í' | 'í' => 'i',
             'Ó' | 'ó' => 'o',
-            'Ú' | 'ú' => 'u',
+            'Ú' | 'ú' | 'Ü' | 'ü' => 'u',
+            'Ñ' | 'ñ' => 'n',
+            '\u{0300}'..='\u{036f}' => continue,
             _ => ch.to_ascii_lowercase(),
-        })
-        .collect::<String>();
+        });
+    }
     let mut best = (0, Shell, "Consulta general");
     let mut count = 0;
     let mut deep = false;
+    let mut continuation = false;
     let (mut previous, mut before) = ("", "");
     for word in folded
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -203,9 +222,32 @@ fn classify(text: &str) -> (Agent, &'static str, Tier) {
         .take(512)
     {
         count += 1;
+        if count <= 4 {
+            continuation |= matches!(
+                (previous, word),
+                (
+                    "",
+                    "y" | "and"
+                        | "ahora"
+                        | "now"
+                        | "sigue"
+                        | "continua"
+                        | "continue"
+                        | "hazlo"
+                        | "amplia"
+                        | "explicalo"
+                        | "detallalo"
+                ) | ("otro" | "another", "ejemplo" | "example")
+                    | ("mas", "detalles")
+                    | ("more", "details")
+                    | ("what" | "how", "about")
+            );
+        }
         deep |= matches!(
             word,
             "distribuida"
+                | "distribuido"
+                | "distributed"
                 | "arquitectura"
                 | "architecture"
                 | "complejo"
@@ -224,26 +266,51 @@ fn classify(text: &str) -> (Agent, &'static str, Tier) {
         // Earlier matches win ties. Phrase rules handle negation and multi-word requests.
         let signal = match (before, previous, word) {
             (_, "pull", "request") => Some((Review, 13)),
+            (_, "segunda", "opinion")
+            | (_, "second", "opinion")
+            | (_, "security", "issues")
+            | ("check", "this" | "the", "code" | "patch") => Some((Review, 13)),
+            (_, "un" | "el" | "a" | "the", "comando" | "command") => Some((Shell, 10)),
+            (
+                "crea" | "crear" | "create",
+                "una" | "un" | "a",
+                "carpeta" | "directorio" | "directory" | "folder",
+            ) => Some((Shell, 8)),
             (
                 _,
                 "no",
                 "funciona" | "arranca" | "compila" | "abre" | "responde" | "inicia" | "carga"
                 | "encuentra" | "puedo",
             )
+            | (
+                "no",
+                "se",
+                "inicia" | "abre" | "encuentra" | "puede" | "carga" | "ejecuta" | "instala"
+                | "conecta",
+            )
+            | (
+                "won" | "doesn" | "can" | "didn",
+                "t",
+                "start" | "run" | "build" | "work" | "open" | "load" | "connect",
+            )
+            | ("codigo", "de", "salida")
+            | (_, "exit", "code")
             | (_, "permission", "denied")
             | (_, "acceso", "denegado")
             | (_, "not", "working" | "found") => Some((Debug, 12)),
             ("hoja", "de", "ruta") | (_, "en", "fases") | (_, "por", "etapas") => Some((Plan, 13)),
             _ => match word {
                 "revisa" | "revisar" | "revision" | "review" | "audit" | "audita" | "auditar"
-                | "auditoria" | "evalua" | "evaluar" => Some((Review, 14)),
-                "diff" | "regresiones" | "regressions" | "vulnerabilidades" => Some((Review, 6)),
+                | "revisame" | "auditoria" | "evalua" | "evaluar" => Some((Review, 14)),
+                "diff" | "regresiones" | "regressions" | "vulnerabilidades" | "defectos"
+                | "defects" => Some((Review, 6)),
                 "debug" | "depura" | "depurar" | "diagnostica" | "diagnosticar" | "diagnostico"
-                | "arregla" | "corrige" | "fix" | "soluciona" | "solucionar" => Some((Debug, 14)),
+                | "arregla" | "arreglo" | "arreglar" | "corrige" | "corregir" | "fix"
+                | "soluciona" | "solucionar" => Some((Debug, 14)),
                 "error" | "errores" | "fallo" | "falla" | "fallan" | "exception" | "panic"
                 | "traceback" | "crash" | "crashes" | "failed" | "fail" | "failing" | "fails"
                 | "bug" | "bugs" | "cuelga" | "roto" | "broken" | "stacktrace" | "eacces"
-                | "eperm" | "timeout" | "panico" | "bloqueado" => Some((Debug, 10)),
+                | "eperm" | "timeout" | "panico" | "bloqueado" | "bloqueo" => Some((Debug, 11)),
                 "plan" | "planifica" | "planificar" | "arquitectura" | "architecture"
                 | "estrategia" | "roadmap" | "architect" => Some((Plan, 13)),
                 "disena" | "disenar" | "design" | "migration" | "migracion" | "migrar"
@@ -257,10 +324,14 @@ fn classify(text: &str) -> (Agent, &'static str, Tier) {
                 | "algoritmo" | "programa" | "componente" | "component" | "converts" => {
                     Some((Code, 5))
                 }
+                "anade" | "anadir" | "desarrolla" | "desarrollar" | "convierte" | "convertir"
+                | "convert" => Some((Code, 4)),
                 "crea" | "crear" | "codigo" | "build" | "rust" | "python" | "typescript"
-                | "api" | "sql" | "backend" | "frontend" | "cli" | "program" => Some((Code, 3)),
+                | "javascript" | "api" | "sql" | "backend" | "frontend" | "cli" | "program" => {
+                    Some((Code, 3))
+                }
                 "comando" | "comandos" | "command" | "commands" | "instala" | "instalar"
-                | "install" | "listar" | "lista" => Some((Shell, 6)),
+                | "instalo" | "install" | "listar" | "lista" => Some((Shell, 6)),
                 "terminal" | "consola" | "shell" | "powershell" | "bash" | "cmd" | "directorio"
                 | "carpeta" | "archivos" | "ls" | "cd" | "pwd" | "git" | "grep" | "mkdir"
                 | "puerto" | "puertos" => Some((Shell, 2)),
@@ -293,7 +364,29 @@ fn classify(text: &str) -> (Agent, &'static str, Tier) {
     } else {
         Tier::Standard
     };
-    (best.1, best.2, tier)
+    Intent {
+        role: best.1,
+        reason: best.2,
+        tier,
+        follow_up: continuation && count <= 16 && best.0 <= 7,
+    }
+}
+
+fn infer(req: &Request) -> Intent {
+    let current = classify(&req.prompt);
+    if current.follow_up && req.agent.is_none() {
+        for exchange in req.conversation.iter().rev() {
+            let mut last = classify(&exchange.question);
+            if !last.follow_up {
+                last.reason = "Continuación de la consulta anterior";
+                if current.tier == Tier::Deep {
+                    last.tier = Tier::Deep;
+                }
+                return last;
+            }
+        }
+    }
+    current
 }
 
 fn choose(
@@ -301,7 +394,7 @@ fn choose(
     models: &[Model],
     history: &[History],
     agent: Agent,
-    target: Tier,
+    tier: Tier,
     previous: Option<Provider>,
 ) -> Result<Step> {
     let allowed = models
@@ -319,11 +412,6 @@ fn choose(
             reason: "Modelo fijado manualmente".into(),
         });
     }
-    let tier = match req.strategy {
-        Strategy::Fast => Tier::Quick,
-        Strategy::Quality => Tier::Deep,
-        Strategy::Balanced => target,
-    };
     let preferred = match agent {
         Agent::Review | Agent::Plan => Provider::Claude,
         _ => Provider::Codex,
@@ -386,9 +474,22 @@ fn choose(
     })
 }
 
-pub fn route(req: &Request, models: &[Model], history: &[History]) -> Result<Plan> {
+#[derive(Debug, Serialize)]
+pub struct Recommendation {
+    pub agent: Agent,
+    pub tier: Tier,
+    pub reason: &'static str,
+}
+
+/// A recommendation needs no provider. An executable plan still requires a real model.
+pub fn recommend(req: &Request) -> Result<Recommendation> {
     req.validate()?;
-    let (inferred, why, mut tier) = classify(&req.prompt);
+    let Intent {
+        role: inferred,
+        reason: why,
+        mut tier,
+        ..
+    } = infer(req);
     let agent = req.agent.unwrap_or(inferred);
     if req.agent.is_some() && agent != inferred {
         tier = match agent {
@@ -400,6 +501,23 @@ pub fn route(req: &Request, models: &[Model], history: &[History]) -> Result<Pla
     if req.context.len() > 6000 || req.conversation.iter().any(|e| e.answer.len() > 6000) {
         tier = Tier::Deep
     }
+    Ok(Recommendation {
+        agent,
+        tier: req.strategy.target(tier),
+        reason: if req.agent.is_some() {
+            "Agente fijado manualmente"
+        } else {
+            why
+        },
+    })
+}
+
+pub fn route(req: &Request, models: &[Model], history: &[History]) -> Result<Plan> {
+    let Recommendation {
+        agent,
+        tier,
+        reason,
+    } = recommend(req)?;
     let first = choose(req, models, history, agent, tier, None)?;
     let mut steps = vec![first];
     if req.review {
@@ -413,17 +531,12 @@ pub fn route(req: &Request, models: &[Model], history: &[History]) -> Result<Pla
             models,
             history,
             second,
-            Tier::Deep,
+            req.strategy.target(Tier::Deep),
             Some(steps[0].model.provider),
         )?);
     }
     Ok(Plan {
-        reason: if req.agent.is_some() {
-            "Agente fijado manualmente"
-        } else {
-            why
-        }
-        .into(),
+        reason: reason.into(),
         steps,
     })
 }
