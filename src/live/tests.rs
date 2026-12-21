@@ -73,6 +73,21 @@ fn codex_snapshots_are_per_turn_and_never_added_twice() {
 }
 
 #[test]
+fn identical_start_times_survive_history_replay_and_transfer_to_nexo() {
+    let db = Store::memory().unwrap();
+    for external in [true, true, false, true] {
+        let mut events = Events::session(Provider::Codex, START, "session", external);
+        for _ in 0..2 {
+            feed(&mut events, &db, event("task_started"));
+            feed(&mut events, &db, event("task_complete"));
+        }
+        let r = db.scoped_report(7, START + 3000, true).unwrap();
+        assert_eq!((r.tasks, r.summary.ok), (2, 2));
+    }
+    assert_eq!(db.report(7, START + 3000).unwrap().tasks, 2);
+}
+
+#[test]
 fn resumes_ignore_prior_turns_and_foreign_sources() {
     let db = Store::memory().unwrap();
     let mut e = Events::new(Provider::Codex, START + 5000);

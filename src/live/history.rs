@@ -2,6 +2,7 @@
 //! never copied to the metrics database. Only complete JSON lines advance.
 use super::{
     Tail,
+    archives::Archives,
     events::Events,
     sources::{self, uuid},
     win,
@@ -20,6 +21,7 @@ use std::{
 pub(crate) struct History {
     next: Option<Instant>,
     files: HashMap<PathBuf, Record>,
+    archives: Archives,
 }
 struct Record {
     provider: Provider,
@@ -29,7 +31,7 @@ struct Record {
     live: bool,
 }
 
-fn children(parent: &Path, dirs: bool) -> impl Iterator<Item = PathBuf> + use<> {
+pub(super) fn children(parent: &Path, dirs: bool) -> impl Iterator<Item = PathBuf> + use<> {
     fs::read_dir(parent)
         .into_iter()
         .flatten()
@@ -59,7 +61,8 @@ impl History {
             db,
             &sources::profile("CODEX_HOME", ".codex"),
             &sources::profile("CLAUDE_CONFIG_DIR", ".claude"),
-        )
+        );
+        self.archives.sync(db);
     }
     fn read(&mut self, db: &Store, codex: &Path, claude: &Path) {
         if self.next.is_none_or(|t| Instant::now() >= t) {

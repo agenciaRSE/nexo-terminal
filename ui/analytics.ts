@@ -13,7 +13,14 @@ import {
   ShieldCheck,
 } from 'lucide'
 import { $, button, el, empty, heading, icon, modal, note, select } from './dom.ts'
-import { formatTime, formatTokens, orderGroups, rankValue, type RankBy } from './logic.ts'
+import {
+  formatTime,
+  formatTokens,
+  inactiveProviders,
+  orderGroups,
+  rankValue,
+  type RankBy,
+} from './logic.ts'
 import { modelName, providers, roles, statusLabel } from './meta.ts'
 import type { State } from './state.ts'
 import type { Agent, Group, Provider, Report, Stats } from './types.ts'
@@ -62,8 +69,8 @@ function statsHeader(report: Report) {
     ),
     item(
       'Tiempo medio',
-      s.ok ? formatTime(s.meanMs) : '—',
-      s.ok ? 'Percentil 95 · ' + formatTime(s.p95Ms) : 'Solo llamadas correctas',
+      s.timed ? formatTime(s.meanMs) : '—',
+      s.timed ? 'Percentil 95 · ' + formatTime(s.p95Ms) : 'Sin duraciones disponibles',
       Clock3,
     ),
     item(
@@ -109,7 +116,7 @@ function timeline(days: Group[]) {
       case 'tokens':
         return s.measured ? formatTokens(s.tokens) + ' tokens' : 'Sin datos'
       case 'meanMs':
-        return s.ok ? formatTime(s.meanMs) : 'Sin datos'
+        return s.timed ? formatTime(s.meanMs) : 'Sin datos'
       case 'usd':
         return s.billed ? priced.format(s.usd) : 'Sin datos'
     }
@@ -186,8 +193,8 @@ function detail(g: Group, title: string, days: number) {
     ['En curso', formatTokens(s.running)],
     ['Llamadas completadas', formatTokens(s.ok) + ' de ' + formatTokens(s.calls)],
     ['Errores y cancelaciones', s.errors + ' / ' + s.cancelled],
-    ['Tiempo medio', s.ok ? formatTime(s.meanMs) : '—'],
-    ['Percentil 95', s.ok ? formatTime(s.p95Ms) : '—'],
+    ['Tiempo medio', s.timed ? formatTime(s.meanMs) : '—'],
+    ['Percentil 95', s.timed ? formatTime(s.p95Ms) : '—'],
     ['Tokens de entrada', formatTokens(s.measured ? s.input : null)],
     ['Tokens de salida', formatTokens(s.measured ? s.output : null)],
     ['Entrada en caché', formatTokens(s.cacheMeasured ? s.cached : null)],
@@ -198,18 +205,15 @@ function detail(g: Group, title: string, days: number) {
   for (const [key, value] of lines) list.append(el('dt', '', key), el('dd', '', value))
   body.append(
     el('h3', '', title),
-    el('p', 'muted', (g.provider ? providers[g.provider] + ' · ' : '') + 'Últimos ' + days + ' días'),
+    el('p', 'muted', (g.provider ? providerName(g.provider) + ' · ' : '') + 'Últimos ' + days + ' días'),
     list,
     el(
       'p',
       'footnote',
-      'Hay datos de tokens para ' +
-        s.measured +
-        ' de ' +
-        s.calls +
-        ' llamadas y de coste para ' +
-        s.billed +
-        '. Los tiempos se calculan sobre las completadas.',
+      `Con tokens ${s.measured}/${s.calls} · Con coste ${s.billed}/${s.calls}`,
+      s.ok > 0 && el('br'),
+      s.ok > 0 &&
+        `Duración registrada en ${s.timed} de ${s.ok} ${s.ok === 1 ? 'llamada completada' : 'llamadas completadas'}.`,
     ),
   )
   dialog.showModal()
@@ -237,6 +241,7 @@ function statistic(s: Stats, key: RankBy, total: Stats) {
 }
 function ranking(groups: Group[], by: By, total: Stats, days: number, order: RankBy) {
   const table = el('div', 'ranking')
+  table.dataset.order = order
   const keys: RankBy[] = ['calls', 'tokens', 'meanMs', 'errors']
   const columns = [order, ...keys.filter((k) => k !== order)].slice(0, 4)
   const scale =
@@ -260,7 +265,7 @@ function ranking(groups: Group[], by: By, total: Stats, days: number, order: Ran
       by === 'agents'
         ? roles[g.name as Agent]?.name
         : by === 'providers'
-          ? providers[g.name as Provider]
+          ? providerName(g.name as Provider)
           : modelName(g.name)
     const bar = el('span', 'rank-fill ' + colors[i % colors.length])
     bar.style.width = pct + '%'
@@ -279,8 +284,8 @@ function ranking(groups: Group[], by: By, total: Stats, days: number, order: Ran
         el(
           'span',
           'rank-title',
-          el('strong', 'ellipsis', name),
-          g.provider && el('small', '', providers[g.provider]),
+          el('strong', by === 'providers' ? '' : 'ellipsis', name),
+          g.provider && el('small', '', providerName(g.provider)),
         ),
         el('span', 'rank-track', bar),
       ),
@@ -288,7 +293,24 @@ function ranking(groups: Group[], by: By, total: Stats, days: number, order: Ran
     )
     table.append(row)
   }
+  if (by === 'providers') {
+    const missing = inactiveProviders(groups)
+    if (missing.length) {
+      const names = new Intl.ListFormat('es-ES').format(missing.map(providerName))
+      table.append(
+        el(
+          'p',
+          'footnote missing-providers',
+          'Sin actividad registrada en este periodo para ' + names + '.',
+        ),
+      )
+    }
+  }
   return table
+}
+
+function providerName(id: Provider) {
+  return id === 'antigravity' ? 'Antigravity (agy)' : providers[id]
 }
 
 function recent(report: Report, expanded: boolean, expand: () => void) {
@@ -320,7 +342,9 @@ function recent(report: Report, expanded: boolean, expand: () => void) {
       ),
       el('span', 'ellipsis', r.model === 'default' ? providers[r.provider] : modelName(r.model)),
       el('span', 'result ' + r.status, r.status === 'running' ? 'En curso' : statusLabel[r.status]),
-      elapsed(r.started, r.duration, r.status === 'running'),
+      r.origin === 'local' && !r.duration && r.status !== 'running'
+        ? el('span', 'elapsed', '—')
+        : elapsed(r.started, r.duration, r.status === 'running'),
     ),
   )
   list.append(...(expanded ? rows : rows.slice(0, 6)))
@@ -447,7 +471,7 @@ export class Analytics {
     const headingRow = heading(
       'Analíticas',
       this.device
-        ? 'Nexo e historial local de Codex y Claude Code.'
+        ? 'Nexo e historiales de este equipo.'
         : 'Terminal, asistente y comparaciones de Nexo.',
       el('div', 'row-actions activity-filters', scope, period, download),
     )
@@ -459,7 +483,7 @@ export class Analytics {
       'div',
       'loading',
       icon(LoaderCircle),
-      this.device ? 'Leyendo el historial local de Codex y Claude Code…' : 'Leyendo actividad…',
+      this.device ? 'Leyendo los historiales de este equipo…' : 'Leyendo actividad…',
     )
     holder.append(headingRow, loading)
     this.panel.replaceChildren(holder)
@@ -468,7 +492,7 @@ export class Analytics {
       'footnote usage-note',
       icon(ShieldCheck, 16),
       this.device
-        ? 'Incluye sesiones interactivas de otras terminales y editores. Cada turno se cuenta una vez. Los datos se quedan en el equipo.'
+        ? 'Incluye los turnos registrados por Nexo y los historiales compatibles de otras aplicaciones. Cada turno se cuenta una vez. Una raya indica que falta el dato.'
         : 'Incluye solo tareas registradas por Nexo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas.',
     )
     let metrics: HTMLElement = loading
@@ -532,9 +556,11 @@ export class Analytics {
           data.external === 1
             ? '1 turno del historial local'
             : formatTokens(data.external) + ' turnos del historial local'
-        headingRow.querySelector('p')!.textContent = 'Incluye ' + times + ' de Codex y Claude Code.'
+        const n = data.providers.length
+        headingRow.querySelector('p')!.textContent =
+          n + (n === 1 ? ' proveedor activo' : ' proveedores activos') + ' · ' + times
       } else if (this.device)
-        headingRow.querySelector('p')!.textContent = 'Nexo e historial local de Codex y Claude Code.'
+        headingRow.querySelector('p')!.textContent = 'Nexo e historiales de este equipo.'
       if (!holder.isConnected) this.panel.replaceChildren(holder)
       const next = statsHeader(data)
       metrics.replaceWith(next)
@@ -555,7 +581,7 @@ export class Analytics {
               ? 'Todavía no hay actividad en este periodo'
               : 'Nexo no ha registrado tareas en este periodo',
             this.device
-              ? 'Inicia una tarea con Codex o Claude Code en una pestaña de Nexo o consulta al asistente.'
+              ? 'Consulta al asistente con un modelo local o de la nube, o inicia una sesión con un agente compatible.'
               : 'Las versiones anteriores no registraban los turnos de la terminal. Puedes consultarlos en el historial del equipo.',
             ChartNoAxesColumn,
             this.device

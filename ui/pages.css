@@ -192,6 +192,11 @@
 .usage-note svg {
   margin-top: 2px;
 }
+.missing-providers {
+  margin: 14px 0 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 .dialog-body .setting-row {
   padding: 12px 0;
   border-top: 1px solid var(--edge);

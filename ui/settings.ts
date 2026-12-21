@@ -178,7 +178,7 @@ export function settings(state: State) {
       if (
         !(await confirmDialog(
           'Borrar todas las métricas',
-          'Se borrarán las métricas de Nexo y se excluirán los turnos anteriores del historial local. Los archivos de Codex y Claude Code se conservarán. Esta acción es irreversible.',
+          'Se borrarán las métricas de Nexo y se excluirán los turnos anteriores del historial local. Se conservarán los archivos de las demás aplicaciones. Esta acción es irreversible.',
           'Borrar datos',
           undefined,
           true,
@@ -215,7 +215,7 @@ export function settings(state: State) {
       'group',
       row(
         'Analíticas de uso',
-        'Nexo guarda el agente, modelo, duración, estado, consumo y valoraciones de sus tareas. «Todo el equipo» también consulta el historial local de Codex y Claude Code en memoria. La base de métricas excluye títulos, mensajes y comandos.',
+        'Nexo guarda el agente, el modelo, la duración, el estado, el consumo y las valoraciones de sus tareas. «Todo el equipo» también lee en memoria los registros de Codex, Claude Code, Antigravity (agy), OpenCode, Kimi, DeepSeek Harness, Warp, Ollama, LM Studio y DevIA. La base de métricas excluye títulos, mensajes y comandos.',
         clear,
       ),
     ),

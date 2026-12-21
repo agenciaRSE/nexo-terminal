@@ -94,7 +94,7 @@ pub(super) fn agents(roots: &HashMap<u32, u32>) -> Option<Vec<AgentProcess>> {
                 .iter()
                 .position(|&b| b == 0)
                 .unwrap_or(row.szExeFile.len());
-            if len == 9 || len == 10 {
+            if matches!(len, 7..=10 | 20) {
                 match String::from_utf16_lossy(&row.szExeFile[..len])
                     .to_ascii_lowercase()
                     .as_str()
@@ -104,6 +104,17 @@ pub(super) fn agents(roots: &HashMap<u32, u32>) -> Option<Vec<AgentProcess>> {
                     }
                     "claude.exe" => {
                         candidates.insert(pid, Provider::Claude);
+                    }
+                    "agy.exe" => {
+                        candidates.insert(pid, Provider::Antigravity);
+                    }
+                    "dsh.exe" | "deepseek harness.exe" => {
+                        candidates.insert(pid, Provider::DeepSeek);
+                    }
+                    // Node is only a candidate. Kimi must also own its session
+                    // lock. A generic runtime alone never identifies an agent.
+                    "kimi.exe" | "node.exe" => {
+                        candidates.insert(pid, Provider::Kimi);
                     }
                     _ => {}
                 }
@@ -134,7 +145,11 @@ pub(super) fn agents(roots: &HashMap<u32, u32>) -> Option<Vec<AgentProcess>> {
                             since,
                         });
                     }
-                    if parent == 0 || candidates.contains_key(&parent) {
+                    if parent == 0
+                        || candidates
+                            .get(&parent)
+                            .is_some_and(|p| *p != Provider::Kimi)
+                    {
                         return None;
                     }
                 }

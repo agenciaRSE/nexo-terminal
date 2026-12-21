@@ -102,12 +102,16 @@ export function formatModel(id: string) {
   )
 }
 export type RankBy = 'calls' | 'tokens' | 'meanMs' | 'errors' | 'usd' | 'helpful'
+export function inactiveProviders(groups: Pick<Group, 'name'>[]) {
+  const active = new Set(groups.map((g) => g.name))
+  return (Object.keys(providers) as Provider[]).filter((id) => !active.has(id))
+}
 export function rankValue(s: Stats, by: RankBy): number | null {
   switch (by) {
     case 'tokens':
       return s.measured ? s.tokens : null
     case 'meanMs':
-      return s.ok ? s.meanMs : null
+      return s.timed ? s.meanMs : null
     case 'usd':
       return s.billed ? s.usd : null
     case 'helpful':

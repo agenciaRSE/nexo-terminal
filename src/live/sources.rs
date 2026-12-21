@@ -39,7 +39,7 @@ pub(super) fn uuid(id: &str) -> bool {
             }
         })
 }
-fn regular(p: &Path) -> bool {
+pub(super) fn regular(p: &Path) -> bool {
     p.symlink_metadata().is_ok_and(|m| m.is_file())
 }
 

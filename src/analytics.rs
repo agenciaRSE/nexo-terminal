@@ -93,6 +93,7 @@ pub struct Stats {
     pub cache_measured: u64,
     pub usd: f64,
     pub billed: u64,
+    pub timed: u64,
     pub mean_ms: u64,
     pub p95_ms: u64,
     pub rated: u64,
@@ -107,7 +108,12 @@ impl Stats {
             Status::Running => self.running += 1,
             Status::Ok => {
                 self.ok += 1;
-                self.durations.push(r.duration)
+                // Some clients keep the start time only. An unknown duration
+                // must not lower either latency statistic.
+                if r.duration > 0 || r.origin != "local" {
+                    self.timed += 1;
+                    self.durations.push(r.duration)
+                }
             }
             Status::Error => self.errors += 1,
             Status::Cancelled => self.cancelled += 1,
@@ -133,9 +139,9 @@ impl Stats {
         }
     }
     fn finish(&mut self) {
-        if let Some(mean) = self.durations.iter().sum::<u64>().checked_div(self.ok) {
+        if let Some(mean) = self.durations.iter().sum::<u64>().checked_div(self.timed) {
             self.mean_ms = mean;
-            let index = (self.ok * 95).div_ceil(100) as usize - 1;
+            let index = (self.timed * 95).div_ceil(100) as usize - 1;
             self.p95_ms = *self.durations.select_nth_unstable(index).1;
             self.durations = Vec::new();
         }
@@ -210,7 +216,7 @@ impl Report {
                 String::new()
             };
             let latency = |n: u64| {
-                if s.ok > 0 {
+                if s.timed > 0 {
                     n.to_string()
                 } else {
                     String::new()
@@ -281,6 +287,7 @@ impl Store {
             CREATE TABLE IF NOT EXISTS history_reset(id INTEGER PRIMARY KEY, cleared INTEGER NOT NULL);
             CREATE TEMP TABLE external AS SELECT * FROM runs WHERE 0;
             CREATE UNIQUE INDEX temp.external_key ON external(requested);
+            CREATE INDEX temp.external_task ON external(task);
             CREATE INDEX IF NOT EXISTS runs_task ON runs(task,agent);
             CREATE TABLE IF NOT EXISTS feedback(
                 run INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
@@ -313,6 +320,18 @@ impl Store {
         // The connection lock makes the hand-off from live to saved atomic for readers.
         // A temporary row never survives a crash or appears as a successful response.
         let db = self.0.lock().unwrap();
+        if !external
+            && r.key.starts_with("cli:")
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM runs WHERE requested=?1
+             UNION ALL SELECT 1 FROM history_reset WHERE cleared>=?2)",
+                (&r.key, r.started),
+                |row| row.get::<_, bool>(0),
+            )?
+        {
+            db.execute("DELETE FROM live WHERE task=?", [r.task])?;
+            return Ok(());
+        }
         let sql = if external {
             // Reconstructed history is session-local. A confirmed Nexo measurement
             // always wins, regardless of which reader saw the event first.

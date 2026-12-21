@@ -94,13 +94,26 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 
 ### Analíticas
 
-El contador incluye las tareas en curso. Al abrir la página, **Todo el equipo** combina las métricas de Nexo con los turnos interactivos de Codex y Claude Code del perfil de Windows. También pueden proceder de otros editores o terminales. Las versiones anteriores de Nexo no registraban las pestañas de terminal, así que se desconoce dónde se abrieron esos turnos. **Solo Nexo** limita el informe y el CSV al asistente, Comparar y las sesiones que Nexo ha podido vincular a sus propios paneles.
+**Todo el equipo** combina las métricas de Nexo con la actividad que guardan otras aplicaciones en tu perfil de Windows. Incluye tareas en curso. En **Proveedores** puedes ver qué proveedores tuvieron actividad y cuáles carecen de registros en el periodo elegido. Instalar un modelo o consultar su catálogo no suma llamadas.
 
-Nexo consulta los archivos locales de Codex en `CODEX_HOME` y de Claude en `CLAUDE_CONFIG_DIR` (por defecto, `~/.codex` y `~/.claude`). La lectura inicial puede tardar varios segundos. Mientras la página esté abierta, actualiza el historial cada pocos segundos y recibe los cambios de las pestañas. Las métricas reconstruidas se mantienen en memoria y se deduplican por proveedor, sesión e inicio del turno. Se excluyen subagentes y llamadas automáticas reconocibles. Sin un registro compatible o una señal de actividad, un turno puede faltar. Los comandos del intérprete por sí solos no cuentan como tareas.
+| Proveedor | Historial que se puede recuperar fuera de Nexo |
+|---|---|
+| Codex y Claude Code | Sesiones interactivas de `CODEX_HOME` y `CLAUDE_CONFIG_DIR`. Por defecto, `~/.codex` y `~/.claude` |
+| Antigravity (agy) | Conversaciones de `~/.gemini/antigravity-cli`. Los pasos del modelo se agrupan por turno del usuario |
+| OpenCode | Bases SQLite de las dos generaciones del cliente en `~/.local/share/opencode` |
+| Kimi Code | Diarios de la sesión principal en `~/.kimi-code` y `~/.kimi` |
+| DeepSeek Harness | Sesiones en `~/.dsh`, incluidos los diarios comprimidos con Zstandard |
+| Warp | Consultas del agente en la base local de Warp. El historial puede carecer de tiempos y tokens por turno |
+| Ollama | Conversaciones de la aplicación de escritorio en `%LOCALAPPDATA%\Ollama\db.sqlite` |
+| Locales | Respuestas de LM Studio en `~/.lmstudio/conversations` y generaciones de DevIA en `~/Documents/DevIA/Sitios`. Los pasos de generación se distinguen de los tokens |
+
+**Solo Nexo** limita el informe y el CSV al asistente, Comparar y los turnos que Nexo ha podido vincular a una pestaña. Para el asistente y Comparar cuentan los nueve proveedores, incluidos los GGUF y los servidores locales. Un archivo o bloqueo de sesión permite asociar algunas conversaciones de Codex, Claude Code, agy, Kimi y DeepSeek Harness con su proceso. Cuando varias aplicaciones comparten una base sin identificar la pestaña, la actividad externa solo aparece en **Todo el equipo**.
+
+La lectura inicial puede tardar varios segundos. Mientras la página esté abierta, el historial se actualiza cada pocos segundos. La reconstrucción usa los registros locales en modo de lectura, mantiene las métricas en memoria y evita contar dos veces el mismo turno. Se excluyen los subagentes y las llamadas automáticas reconocibles. Las consultas externas sin un registro compatible, como las enviadas directamente a una API local sin historial, quedan fuera del informe.
 
 Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
 
-Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa la CLI, que puede diferir de la factura o de una suscripción. Los tokens en caché se incluyen una sola vez.
+Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas con duración conocida. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa el cliente, que puede diferir de la factura o de una suscripción. El total de tokens requiere cifras de entrada y salida e incluye la caché una sola vez.
 
 ![Analíticas de Nexo con datos sintéticos](docs/capturas/analiticas.png)
 

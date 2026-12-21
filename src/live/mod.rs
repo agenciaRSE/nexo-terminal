@@ -1,5 +1,6 @@
 //! Follow the local journals of interactive agents running inside Nexo.
 //! A single background worker does the discovery, away from ConPTY and the UI.
+mod archives;
 mod events;
 mod history;
 pub(crate) use history::History;
@@ -116,13 +117,15 @@ pub(crate) struct Snapshot {
 #[derive(Default)]
 struct Monitor {
     journals: HashMap<(u32, PathBuf), Journal>,
+    observed: archives::observed::Observed,
     last: Snapshot,
 }
 
 impl Monitor {
     fn poll(&mut self, processes: &[AgentProcess], db: &Store) -> Option<Snapshot> {
         let mut snapshot = Snapshot::default();
-        let mut changed = false;
+        let (mut changed, failed) = self.observed.poll(processes, db);
+        snapshot.failed = failed;
         let mut present = HashMap::new();
         for src in sources::find(processes) {
             let p = src.process;

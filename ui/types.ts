@@ -95,6 +95,7 @@ export type Stats = {
   cacheMeasured: number
   usd: number
   billed: number
+  timed: number
   meanMs: number
   p95Ms: number
 }

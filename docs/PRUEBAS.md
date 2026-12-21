@@ -1,5 +1,22 @@
 # Pruebas de Nexo
 
+## Analíticas de los nueve proveedores en la versión 0.6.0 · 21 de diciembre de 2026
+
+Se usaron tres perfiles de depuración independientes. El historial personal se consultó en modo de lectura. Las cifras de ejemplo y la captura del README proceden de datos sintéticos.
+
+| Comprobación | Resultado |
+|---|---|
+| Registros de agy, OpenCode, Kimi, Warp y LM Studio | Los cinco turnos de prueba suman 257 tokens conocidos. Volver a leerlos mantiene el recuento |
+| Diarios de clientes instalados | Dos turnos por cliente de Kimi, OpenCode y DeepSeek Harness con respuestas de un servidor de prueba suman seis turnos y 84 tokens. Se incluyen los registros comprimidos |
+| Panel y CSV | Con los nueve proveedores, 11 llamadas y 809 tokens. Se comprobó el detalle de la caché en agy, las celdas vacías de Warp, los periodos de 7, 30 y 90 días y el cambio entre **Todo el equipo** y **Solo Nexo** |
+| Historial del equipo | Se contrastaron los turnos de agy, Warp y DevIA con los archivos del perfil. El panel identifica por separado a los proveedores sin registros en el periodo elegido |
+| Interfaz en WebView2 | Las cinco vistas conservan la anchura y la posición del contenido y la navegación a 320, 390, 768, 1024, 1320 y 1440 píxeles. Se revisaron Analíticas y Ajustes por tramos a 390 × 844 y se volvió a comprobar el escritorio. A 320 píxeles se verificaron los totales de diez cifras y el nombre completo de agy |
+| Portátiles | Se verificaron los SHA-256, la arquitectura y el contenido de cada ZIP. Se abrieron las dos aplicaciones extraídas en perfiles independientes, se comprobaron Comparar y Ajustes y se consultó **Analíticas → Todo el equipo → Proveedores** en ambas |
+
+Pasaron 70 pruebas de Rust en Windows ARM64 y las mismas 70 en x64 bajo emulación, además de 18 pruebas de interfaz, tipado, formato y Clippy. Las pruebas nuevas cubren las dos generaciones de OpenCode y Kimi, archivos en escritura, bases SQLite con WAL, subagentes, mensajes simultáneos, atribución a pestañas, borrado del historial, duración desconocida y distinción entre tokens y pasos de generación.
+
+Para repetir la prueba de los lectores usa `cargo test --locked --features desktop --lib live::`. La prueba opcional `cargo test --locked --features desktop --lib local_history_preview -- --ignored --nocapture` imprime solo agregados. En depuración, `NEXO_QA_HOME` permite aislar tanto la base de Nexo como las carpetas de los clientes. Por ejemplo, el lector de agy busca `gemini/antigravity-cli/conversations` bajo ese directorio. Añadir `NEXO_QA_LOCAL_HISTORY=1` conserva la base de prueba y usa los historiales del usuario. Estos ajustes de prueba quedan excluidos de los binarios de distribución.
+
 ## Detección de modelos en la versión 0.5.0 · 21 de diciembre de 2026
 
 En Windows 11 ARM64, el comparador anterior ofrecía cuatro opciones de Codex y tres de Claude Code. En la misma máquina se comprobaron 44 seleccionables en esta versión. El número depende de las instalaciones, las cuentas y los discos conectados. Incluye distintos niveles de esfuerzo de una misma familia.

@@ -398,7 +398,7 @@
     font-size: 11px;
   }
   .metric > strong {
-    font-size: 19px;
+    font-size: clamp(16px, 5vw, 19px);
     margin: 6px 0 4px;
   }
   .segmented {
@@ -416,7 +416,13 @@
     max-width: 211px;
   }
   .ranking-line {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) minmax(0, 0.68fr);
+  }
+  .ranking[data-order='calls'] .ranking-line {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.68fr) minmax(0, 1fr);
+  }
+  .rank-name small {
+    white-space: normal;
   }
   .ranking-line .calls {
     flex-wrap: wrap;

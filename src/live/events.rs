@@ -89,7 +89,7 @@ fn time_ms(stamp: &str) -> Option<i64> {
     )
 }
 
-fn valid(model: &str) -> bool {
+pub(super) fn valid(model: &str) -> bool {
     !model.is_empty()
         && model.len() <= 160
         && model
@@ -113,6 +113,7 @@ pub(super) struct Events {
     custom: bool,
     model: String,
     active: Option<Turn>,
+    last_start: Option<(i64, u32)>,
     previous: Usage,
     cumulative: Usage,
     pub ignored: bool,
@@ -137,6 +138,7 @@ impl Events {
             custom: false,
             model: "default".into(),
             active: None,
+            last_start: None,
             previous: Usage::default(),
             cumulative: Usage::default(),
             ignored: false,
@@ -169,6 +171,17 @@ impl Events {
         }
         self.finish(Status::Cancelled, at, None, db);
         self.previous = self.cumulative;
+        // Distinct turns may start within the same timestamp resolution.
+        // Both readers replay the same order. Keep the existing key for the first.
+        let ordinal = match self.last_start {
+            Some((previous, n)) if previous == at => n.saturating_add(1),
+            _ => 0,
+        };
+        self.last_start = Some((at, ordinal));
+        let mut key = format!("cli:{}:{}:{}", self.provider.id(), self.session, at);
+        if ordinal > 0 {
+            key.push_str(&format!(":{ordinal}"));
+        }
         self.active = Some(Turn {
             id,
             has_turn_totals: false,
@@ -179,7 +192,7 @@ impl Events {
                 agent: Agent::Shell,
                 provider: self.provider,
                 model: self.model.clone(),
-                key: format!("cli:{}:{}:{}", self.provider.id(), self.session, at),
+                key,
                 status: Status::Running,
                 duration: 0,
                 usage: Usage::default(),

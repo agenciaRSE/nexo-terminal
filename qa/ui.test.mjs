@@ -16,9 +16,24 @@ import {
   orderGroups,
   rankValue,
   formatModel,
+  inactiveProviders,
   paneTitle,
   tabCaption,
 } from '../ui/logic.ts'
+
+test('lists absent sources without inventing calls and skips unmeasured latency', () => {
+  const active = [{ name: 'codex' }, { name: 'local' }, { name: 'antigravity' }]
+  assert.deepEqual(inactiveProviders(active), [
+    'claude',
+    'opencode',
+    'kimi',
+    'deepseek',
+    'warp',
+    'ollama',
+  ])
+  assert.equal(rankValue({ ok: 1, timed: 0, meanMs: 0 }, 'meanMs'), null)
+  assert.equal(rankValue({ ok: 3, timed: 2, meanMs: 850 }, 'meanMs'), 850)
+})
 
 test('parses only valid Nexo shell markers with Unicode paths and commands', () => {
   const base = (s) => Buffer.from(s).toString('base64')
@@ -150,6 +165,7 @@ test('model rankings compare the selected metric and put unreported values last'
         calls: 8,
         errors: 1,
         ok: 7,
+        timed: 7,
         meanMs: 2100,
         measured: 7,
         tokens: 800,
@@ -165,6 +181,7 @@ test('model rankings compare the selected metric and put unreported values last'
         calls: 5,
         errors: 5,
         ok: 0,
+        timed: 0,
         meanMs: 0,
         measured: 0,
         tokens: 0,
@@ -180,6 +197,7 @@ test('model rankings compare the selected metric and put unreported values last'
         calls: 3,
         errors: 0,
         ok: 3,
+        timed: 3,
         meanMs: 400,
         measured: 3,
         tokens: 1600,
