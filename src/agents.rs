@@ -41,10 +41,16 @@ pub enum Event {
     Notice {
         message: String,
     },
+    Progress {
+        message: String,
+    },
     End,
 }
 
 type Active = Mutex<HashMap<u32, watch::Sender<bool>>>;
+// Loading several independent GGUF files at once can exhaust shared GPU
+// memory. Serialize only those loads, even across a catalogue refresh.
+static LOCAL_INFERENCE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 // A cancelled future also releases its in-memory measurement.
 struct InFlight<'a>(&'a Store, i64);
 impl Drop for InFlight<'_> {
@@ -187,7 +193,7 @@ impl Agents {
                 return Status::Cancelled;
             }
             let started = now_ms();
-            let clock = Instant::now();
+            let mut clock = None;
             let prompt = instructions(req, &step, draft.as_deref(), output);
             let _guard = InFlight(&self.store, task);
             let mut measured = Measurement {
@@ -206,12 +212,47 @@ impl Agents {
                 index,
                 step: step.clone(),
             });
+            let invoke = async {
+                let file = catalog.loads_weights(&step.model);
+                let _guard = if file {
+                    let guard = match LOCAL_INFERENCE.try_lock() {
+                        Ok(guard) => guard,
+                        Err(_) => {
+                            emit(Event::Progress {
+                                message: "En cola. Esperando a que termine el otro modelo local."
+                                    .into(),
+                            });
+                            LOCAL_INFERENCE.lock().await
+                        }
+                    };
+                    emit(Event::Progress {
+                        message: "Cargando el modelo local con llama.cpp…".into(),
+                    });
+                    Some(guard)
+                } else {
+                    None
+                };
+                // Compare actual load and generation time. Waiting for another
+                // model's memory must not penalize this model in the router.
+                clock = Some(Instant::now());
+                let minutes = if file { 30 } else { 4 };
+                tokio::time::timeout(
+                    Duration::from_secs(minutes * 60),
+                    catalog.invoke(&step.model, &prompt, |s| {
+                        emit(Event::Text { delta: s.into() })
+                    }),
+                )
+                .await
+                .unwrap_or_else(|_| {
+                    Err(anyhow::anyhow!(
+                        "El proveedor agotó los {minutes} minutos disponibles para este paso."
+                    ))
+                })
+            };
             let result = tokio::select! {
                 biased;
                 _=active.stop.changed()=>None,
-                result=tokio::time::timeout(Duration::from_secs(240),catalog.invoke(&step.model,&prompt,|s|emit(Event::Text{delta:s.into()})))=>{
-                    Some(result.unwrap_or_else(|_|Err(anyhow::anyhow!("El proveedor agotó los cuatro minutos disponibles para este paso."))))
-                }
+                result=invoke=>Some(result)
             };
             let mut model = step.model.id;
             let (status, usage, error) = match result {
@@ -235,7 +276,7 @@ impl Agents {
                 }
                 Some(Err(error)) => (Status::Error, Usage::default(), Some(error.to_string())),
             };
-            let duration = clock.elapsed().as_millis() as u64;
+            let duration = clock.map_or(0, |start| start.elapsed().as_millis() as u64);
             measured.model = model.clone();
             measured.duration = duration;
             measured.status = status;

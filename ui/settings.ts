@@ -20,20 +20,16 @@ export function settings(state: State) {
     'Detectar de nuevo',
     async () => {
       refresh.disabled = true
-      await state.refresh()
-      note('Se ha actualizado el catálogo de modelos.')
+      if (await state.refresh()) note('Se ha actualizado el catálogo de modelos.')
     },
     'secondary',
     RefreshCw,
   )
+  refresh.disabled = state.refreshing
+  const keys = Object.keys(providers) as Provider[]
   const kind = select(
     'Proveedor permitido',
-    [
-      ['', 'Automático'],
-      ['codex', 'Solo Codex'],
-      ['claude', 'Solo Claude Code'],
-      ['ollama', 'Solo Ollama'],
-    ],
+    [['', 'Automático'], ...keys.map((p) => [p, 'Solo ' + providers[p]] as const)],
     prefs.provider ?? '',
     (v) => state.save({ provider: v ? (v as Provider) : null }),
   )
@@ -50,25 +46,48 @@ export function settings(state: State) {
     codex:
       'Usa la sesión de la aplicación de Codex o de su CLI. Se leen los modelos visibles del catálogo local.',
     claude: 'Usa la sesión de Claude Code. La disponibilidad de cada familia depende de tu cuenta.',
+    antigravity: 'Consulta los modelos y niveles de esfuerzo que muestra la CLI de Antigravity (agy).',
+    opencode: 'Consulta el catálogo de OpenCode. Si hay dos versiones, se usa opencode2.',
+    kimi: 'Usa los modelos configurados en Kimi Code, incluida la instalación de kimi2.',
+    deepseek: 'Usa el modelo predeterminado del perfil de DeepSeek Harness para tareas de texto.',
+    warp: 'Lee el catálogo de Warp con Oz. Usa un perfil exclusivo sin acceso a archivos, comandos ni MCP.',
+    local:
+      'Busca archivos GGUF y servidores de chat en este equipo, como llama.cpp y LM Studio. Solo carga los archivos al enviar la tarea.',
     ollama: 'Detecta modelos instalados en el servidor local de Ollama, en el puerto 11434.',
   }
-  for (const key of Object.keys(providers) as Provider[]) {
+  for (const key of keys) {
     const models = state.data.models.filter((m) => m.provider === key)
+    const count = models.filter((m) => !m.unavailable).length
+    const pending = models.find((m) => m.unavailable)?.unavailable
     const details = el('details', 'provider')
     const availability = el(
       'span',
-      models.length ? 'available' : 'offline',
+      count ? 'available' : 'offline',
       el('i', 'live-dot'),
-      models.length ? `${models.length} ${models.length === 1 ? 'modelo' : 'modelos'}` : 'Sin detectar',
+      count
+        ? `${count} ${count === 1 ? 'modelo' : 'modelos'}`
+        : pending
+          ? 'Configurar'
+          : state.refreshing
+            ? 'Buscando…'
+            : 'Sin detectar',
     )
     details.append(
       el('summary', '', el('strong', '', providers[key]), availability),
       el('p', '', help[key]),
     )
-    if (models.length) {
+    if (pending) details.append(el('p', 'warn', pending))
+    if (models.length && !(pending && models.length === 1 && models[0].id === 'default')) {
       const list = el('div', 'catalog')
       for (const m of models)
-        list.append(el('div', '', el('span', 'mono', modelName(m.id)), el('small', '', tiers[m.tier])))
+        list.append(
+          el(
+            'div',
+            '',
+            el('span', 'mono', m.label ?? modelName(m.id)),
+            el('small', '', m.unavailable ? 'Pendiente' : tiers[m.tier]),
+          ),
+        )
       details.append(list)
     }
     providerList.append(details)
@@ -186,7 +205,7 @@ export function settings(state: State) {
       'p',
       'footnote usage-note',
       icon(ShieldCheck, 16),
-      'La detección comprueba los ejecutables y el catálogo, sin validar cuotas. Un envío puede consumir tu plan. Las consultas a Codex y Claude se procesan con sus respectivas cuentas.',
+      'La detección consulta los catálogos sin enviar tareas. Cada CLI utiliza su propia cuenta y puede conservar el historial. Las cuotas se comprueban al enviar.',
     ),
     el('h2', 'group-label', 'Terminal'),
     terminal,

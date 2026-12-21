@@ -9,7 +9,7 @@ import {
   BrainCircuit,
   type IconNode,
 } from 'lucide'
-import type { Agent, Model, Provider, Strategy } from './types.ts'
+import { providers, type Agent, type Model, type Strategy } from './types.ts'
 import { el, icon } from './dom.ts'
 import { formatModel } from './logic.ts'
 
@@ -49,11 +49,7 @@ export const roles: Record<Agent, { name: string; glyph: IconNode; detail: strin
   },
 }
 export const agents = Object.keys(roles) as Agent[]
-export const providers: Record<Provider, string> = {
-  codex: 'Codex',
-  claude: 'Claude Code',
-  ollama: 'Ollama',
-}
+export { providers }
 export const strategies: Record<Strategy, { label: string; glyph: IconNode; detail: string }> = {
   fast: { label: 'Rápido', glyph: Zap, detail: 'Da prioridad a los modelos ligeros.' },
   balanced: {
@@ -67,7 +63,8 @@ export const tiers = { quick: 'Ligero', standard: 'General', deep: 'Avanzado' }
 export const statusLabel = { ok: 'Completada', error: 'Error', cancelled: 'Cancelada' }
 export { formatModel as modelName }
 export function modelLabel(m: Model) {
-  return m.provider === 'claude' ? formatModel(m.id) : providers[m.provider] + ' · ' + formatModel(m.id)
+  const name = m.label ?? formatModel(m.id)
+  return m.provider === 'claude' ? name : providers[m.provider] + ' · ' + name
 }
 export function roleIcon(agent: Agent, big = false) {
   return el('span', `role-icon ${agent}${big ? ' large' : ''}`, icon(roles[agent].glyph, big ? 21 : 15))

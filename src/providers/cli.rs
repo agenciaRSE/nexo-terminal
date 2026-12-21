@@ -85,7 +85,7 @@ pub(super) fn isolated_codex_home(home: &Path) -> Result<Option<tempfile::TempDi
 }
 
 #[cfg(windows)]
-fn job_for(child: &tokio::process::Child) -> Result<std::os::windows::io::OwnedHandle> {
+pub(super) fn job_for(child: &tokio::process::Child) -> Result<std::os::windows::io::OwnedHandle> {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::System::JobObjects::*;
     let handle = child
@@ -140,23 +140,58 @@ pub(super) async fn run(
             .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
             .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
     }
-    process(command, args(model), model.provider, prompt, send).await
+    command.args(args(model));
+    let dir = directory()?;
+    process(command, dir.path(), model.provider, prompt, send).await
+}
+
+pub(super) fn directory() -> Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .prefix("nexo-agent-")
+        .tempdir()
+        .context("No se pudo preparar la carpeta temporal del agente.")
+}
+
+/// Read a catalogue, never a turn. Limit both output and lifetime, even
+/// when a CLI is offline or tries to start an interactive login.
+pub(super) async fn probe(mut command: Command) -> Option<String> {
+    const LIMIT: u64 = 512 * 1024;
+    let dir = directory().ok()?;
+    command
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .env("NO_COLOR", "1")
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+    let mut child = command.spawn().ok()?;
+    #[cfg(windows)]
+    let _job = job_for(&child).ok()?;
+    let mut bytes = vec![];
+    child
+        .stdout
+        .take()?
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .ok()?;
+    if bytes.len() as u64 > LIMIT || !child.wait().await.ok()?.success() {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
 }
 
 pub(super) async fn process(
     mut process: Command,
-    options: Vec<String>,
+    dir: &Path,
     kind: Provider,
     prompt: &str,
     send: &mut impl FnMut(&str),
 ) -> Result<Answer> {
-    let dir = tempfile::Builder::new()
-        .prefix("nexo-agent-")
-        .tempdir()
-        .context("No se pudo preparar la carpeta temporal del agente.")?;
     process
-        .args(options)
-        .current_dir(dir.path())
+        .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

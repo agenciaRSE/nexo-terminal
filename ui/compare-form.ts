@@ -1,9 +1,11 @@
-import { ArrowRight, FileText, FolderCode, Paperclip, Plus, Settings2, X } from 'lucide'
+import { ArrowRight, FileText, FolderCode, Paperclip, Plus, RefreshCw, Settings2, X } from 'lucide'
 import { attachDialog } from './agent-options.ts'
 import { button, el, ib, select } from './dom.ts'
-import { agents, modelLabel, providers, roleIcon, roles } from './meta.ts'
+import { agents, modelName, providers, roleIcon, roles } from './meta.ts'
 import {
   allowedModels,
+  providerChoices,
+  switchProvider,
   suggest,
   validateComparison,
   type Brief,
@@ -11,6 +13,7 @@ import {
   type Target,
 } from './compare-logic.ts'
 import type { State } from './state.ts'
+import type { Provider } from './types.ts'
 import type { Workspace } from './workspace.ts'
 
 export class CompareForm {
@@ -43,7 +46,7 @@ export class CompareForm {
       const project = this.output === 'project'
       help.textContent = project
         ? 'Compara proyectos de hasta 64 archivos de texto y 128 KiB por versión.'
-        : 'Compara las respuestas en paralelo, sin compartir borradores ni historial.'
+        : 'Cada sesión recibe la misma tarea, sin compartir borradores ni historial.'
       this.prompt.placeholder = project
         ? 'Ej. Crea una lista de tareas en HTML, CSS y JavaScript con filtros y guardado local.'
         : 'Ej. Revisa el código adjunto y propón una solución con pruebas.'
@@ -90,6 +93,7 @@ export class CompareForm {
       el('div', 'compare-start', this.cost, this.launch),
     )
     this.refresh()
+    state.addEventListener('detecting', () => this.refresh())
     state.addEventListener('models', () => {
       if (!this.customized) this.choices = []
       this.refresh()
@@ -144,21 +148,41 @@ export class CompareForm {
   }
   private check() {
     const prompt = this.prompt.value.trim()
-    const warning = this.models.length ? validateComparison(this.choices, this.models, prompt) : ''
+    const models = this.models
+    const pending = this.choices.some((c) =>
+      this.state.data.models.some((m) => m.key === c.model && m.unavailable),
+    )
+    const warning = models.length && !pending ? validateComparison(this.choices, models, prompt) : ''
     this.error.textContent = warning
     this.error.hidden = !warning
-    this.launch.disabled = !prompt || !!warning || !this.models.length
-    this.cost.textContent = this.models.length
-      ? this.choices.length + ' llamadas independientes. Cada una puede consumir cuota.'
+    this.launch.disabled = !prompt || pending || !!warning || !models.length
+    const disk = this.choices.filter((c) => c.model.startsWith('local:gguf/')).length
+    this.cost.textContent = models.length
+      ? disk === this.choices.length
+        ? 'Los modelos GGUF se cargan de uno en uno para ahorrar memoria.'
+        : this.choices.length + ' llamadas independientes. Cada proveedor puede consumir cuota.'
       : 'Configura al menos un modelo para empezar.'
   }
   private refresh() {
     const models = this.models
     const provider = this.state.prefs.provider
+    const catalog = this.state.data.models
     const label = provider ? 'Solo ' + providers[provider] : 'Todos los proveedores'
     this.sessions.replaceChildren()
     const settings = button(label, () => this.state.show('settings'), 'mini', Settings2)
-    this.sessions.append(el('div', 'panel-title', el('h2', '', 'Sesiones'), settings))
+    const detect = button(
+      this.state.refreshing ? 'Buscando…' : 'Detectar de nuevo',
+      async () => {
+        await this.state.refresh()
+        this.sessions.querySelector<HTMLButtonElement>('.detect-models')?.focus({ preventScroll: true })
+      },
+      'mini detect-models',
+      RefreshCw,
+    )
+    detect.disabled = this.state.refreshing
+    this.sessions.append(
+      el('div', 'panel-title', el('h2', '', 'Sesiones'), el('div', 'row-actions', settings, detect)),
+    )
     if (!models.length) {
       this.sessions.append(
         el(
@@ -169,7 +193,8 @@ export class CompareForm {
             '',
             this.state.refreshing
               ? 'Buscando modelos…'
-              : 'No hay modelos disponibles para esta selección.',
+              : (catalog.find((m) => (!provider || m.provider === provider) && m.unavailable)
+                  ?.unavailable ?? 'No hay modelos disponibles para esta selección.'),
           ),
           button('Ver proveedores', () => this.state.show('settings'), 'secondary', Settings2),
         ),
@@ -192,18 +217,69 @@ export class CompareForm {
           this.check()
         },
       )
-      const options = models.map((m) => [m.key, modelLabel(m)] as const)
-      if (!models.some((m) => m.key === choice.model))
-        options.unshift([choice.model, 'No disponible · ' + choice.model])
+      const current = choice.model.split(':', 1)[0] as Provider
+      const source = select(
+        'Proveedor ' + letter,
+        providerChoices(catalog, provider, choice.model).map((p) => {
+          const count = models.filter((m) => m.provider === p).length
+          const status = count
+            ? String(count)
+            : catalog.some((m) => m.provider === p)
+              ? 'Configurar'
+              : 'No disponible'
+          return [p, providers[p] + ' · ' + status] as const
+        }),
+        current,
+        (value) => {
+          const next = switchProvider(
+            catalog,
+            this.choices.filter((c) => c !== choice),
+            value,
+            choice.agent,
+          )
+          if (!next) return
+          this.customized = true
+          choice.model = next
+          this.refresh()
+          this.sessions
+            .querySelector<HTMLSelectElement>(`[aria-label="Proveedor ${letter}"]`)
+            ?.focus({ preventScroll: true })
+        },
+      )
+      source.disabled = !!provider
+      const group = catalog.filter((m) => m.provider === current)
+      const byKey = new Map(group.map((m) => [m.key, m]))
+      const options = group.map(
+        (m) =>
+          [
+            m.key,
+            m.unavailable && m.id === 'default' ? 'Sin configurar' : (m.label ?? modelName(m.id)),
+          ] as const,
+      )
+      if (!byKey.has(choice.model)) options.unshift([choice.model, 'No disponible · ' + choice.model])
       const model = select('Modelo ' + letter, options, choice.model, (value) => {
         choice.model = value
+        model.title = model.selectedOptions[0].text
+        if (!byKey.get(value)?.unavailable) {
+          row.querySelector('.compare-unconfigured')?.remove()
+          source.removeAttribute('aria-describedby')
+          model.removeAttribute('aria-describedby')
+        }
         this.check()
       })
+      model.title = model.selectedOptions[0]?.text ?? 'Modelo ' + letter
+      const ready = group.some((m) => !m.unavailable)
+      model.disabled = !ready && group.length <= 1
+      for (const option of model.options) {
+        const entry = byKey.get(option.value)
+        if (!entry || (ready && entry.unavailable)) option.disabled = true
+      }
       const row = el(
         'div',
         'compare-row',
         el('span', 'compare-letter', letter),
         el('label', 'field', 'Agente', el('span', 'compare-agent', glyph, agent)),
+        el('label', 'field', 'Proveedor', source),
         el('label', 'field', 'Modelo', model),
       )
       if (this.choices.length > 2)
@@ -214,6 +290,15 @@ export class CompareForm {
             this.sessions.querySelector<HTMLButtonElement>('.compare-add')?.focus()
           }),
         )
+      const reason = byKey.get(choice.model)?.unavailable
+      if (reason) {
+        const hint = el('p', 'warn compare-unconfigured', reason)
+        hint.id = 'provider-hint-' + letter
+        hint.setAttribute('role', 'status')
+        source.setAttribute('aria-describedby', hint.id)
+        model.setAttribute('aria-describedby', hint.id)
+        row.append(hint)
+      }
       list.append(row)
     })
     this.sessions.append(list)

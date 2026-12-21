@@ -83,6 +83,7 @@ export class Compare {
       note('El modelo ya no está disponible. Revisa los proveedores y la selección.')
       return
     }
+    const disk = targets.filter((t) => t.model.key.startsWith('local:gguf/')).length
     const detail = [
       ...targets.map(
         (t, i) => 'ABCD'[retry ?? i] + ' · ' + roles[t.agent].name + ' · ' + modelLabel(t.model),
@@ -91,10 +92,15 @@ export class Compare {
       brief.context
         ? 'Se incluirá el contexto adjunto en cada envío.'
         : 'Se enviará la tarea sin el historial del chat.',
-      retry !== undefined
-        ? 'Solo se repetirá esta llamada. Puede consumir cuota.'
-        : 'Se harán ' + targets.length + ' llamadas en paralelo. Cada una puede consumir cuota.',
-      retry === undefined && this.cards.length ? 'Se sustituirán los resultados anteriores.' : '',
+      disk === targets.length
+        ? 'Los archivos GGUF se procesarán en este equipo, uno cada vez.'
+        : retry !== undefined
+          ? 'Solo se repetirá esta llamada. Puede consumir cuota.'
+          : 'Se harán ' +
+            targets.length +
+            ' llamadas independientes. Cada proveedor puede consumir cuota.',
+      ...(disk > 1 && disk !== targets.length ? ['Los archivos GGUF se cargarán de uno en uno.'] : []),
+      ...(retry === undefined && this.cards.length ? ['Se sustituirán los resultados anteriores.'] : []),
     ].join('\n')
     this.checking = true
     try {

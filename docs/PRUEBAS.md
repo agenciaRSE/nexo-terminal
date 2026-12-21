@@ -1,5 +1,31 @@
 # Pruebas de Nexo
 
+## Detección de modelos en la versión 0.5.0 · 21 de diciembre de 2026
+
+En Windows 11 ARM64, el comparador anterior ofrecía cuatro opciones de Codex y tres de Claude Code. En la misma máquina se comprobaron 44 seleccionables en esta versión. El número depende de las instalaciones, las cuentas y los discos conectados. Incluye distintos niveles de esfuerzo de una misma familia.
+
+| Origen | Resultado en el equipo de prueba |
+|---|---|
+| Codex y Claude Code | Cuatro modelos del catálogo de Codex y tres familias de Claude Code |
+| Antigravity | 23 opciones de `agy models`. Arranque en modo de entrada y salida JSON sin enviar consultas a la cuenta |
+| OpenCode | Diez opciones de `opencode2`. La versión npm y la segunda versión convivían en el equipo |
+| DeepSeek Harness | Modelo `deepseek-official/deepseek-flash` del perfil `headless` |
+| Locales | DeepSeek R1 Distill Qwen 32B, Qwen3.8 27B y Qwen4 35B en dos partes. Inferencia real con los tres en llama.cpp |
+| Kimi Code y Warp | Detectados, pendientes de configurar. Kimi carecía de proveedor configurado y Warp de un perfil restringido indicado a Nexo |
+| Ollama | Sin servicio activo en este equipo. Protocolo verificado con un servidor de pruebas |
+
+Para reproducir la detección en Windows, ejecuta `cargo run --locked --example catalog` desde la raíz. Muestra las claves y los motivos de bloqueo. Para probar un GGUF concreto añade `-- --check-gguf local:gguf/<nombre>` con una clave de la lista. Esta segunda opción carga los pesos y comprueba que llegue una respuesta de texto a una pregunta aritmética. Las métricas se guardan en memoria. Comprueba el resultado de la operación en la salida.
+
+En el comparador se seleccionaron cuatro proveedores, se actualizó el catálogo y se comprobó que la confirmación conservaba las cuatro elecciones. Se canceló antes del envío. También se probaron **Solo Locales**, un proveedor sin configurar y la retirada del servidor elegido. Una selección que desaparece debe bloquear el envío hasta que el usuario elija otra.
+
+Con perfiles de prueba aislados se ejecutó una comparación de cuatro sesiones desde WebView2. OpenCode, Kimi Code y DeepSeek Harness utilizaron sus clientes instalados contra un servidor HTTP de prueba en `127.0.0.1`. La cuarta sesión usó la API local de chat. Se comprobaron los cuatro destinos, la recepción de la tarea sin herramientas, las respuestas, una consulta desde el asistente y los nombres en Analíticas. Las únicas inferencias con pesos reales de esta verificación fueron locales.
+
+Se compararon respuestas de DeepSeek R1 y Qwen3.8 en la aplicación. En otra comparación, Qwen3.8 y Qwen4 entregaron cada uno su versión de `suma.js`. Nexo reconoció el archivo y resaltó las diferencias. Se detuvo la carga de un modelo y se canceló una sesión en cola. La duración del segundo modelo excluyó la espera y se cerró el proceso temporal de llama.cpp. Al retirar un GGUF de prueba y volver a detectar, el asistente y el comparador bloquearon el envío hasta que se eligió un modelo o se volvió explícitamente al modo automático. No se modificaron cuentas ni modelos instalados.
+
+Pasaron 60 pruebas de Rust en ARM64 y las mismas 60 bajo emulación x64, además de 17 pruebas de interfaz, tipado, formato y Clippy. La prueba opcional del historial personal se excluye de la batería habitual. Se revisaron las cinco vistas de WebView2 a 320, 390, 768, 830, 1024 y 1320 píxeles. En cada ancho se mantuvieron la posición y el tamaño de la navegación y el contenido. Se revisaron las capturas por tramos a 390 × 844 y se volvió a comprobar el escritorio.
+
+Se verificaron los hashes, la versión, la arquitectura y el contenido de cada ZIP. Los ejecutables extraídos se abrieron con perfiles separados de WebView2 y mostraron las mismas 44 opciones en el equipo de prueba. Se comprobaron los selectores de Comparar y el estado de cada proveedor en Ajustes mediante la automatización de interfaz de Windows. La edición x64 se ejecutó en Windows ARM64 bajo emulación.
+
 ## Actividad de terminal y avisos en la versión 0.4.0 · 21 de diciembre de 2026
 
 - **Historial**. Se contrastaron los intervalos de 7, 30 y 90 días con los archivos del perfil local en una base de pruebas vacía. Cambiar a **Solo Nexo** y volver mantuvo el recuento. La prueba opcional `cargo test --locked --features desktop --lib local_history_preview -- --ignored --nocapture` consulta esos registros en modo de lectura e imprime solo cifras agregadas. La batería habitual usa datos sintéticos.

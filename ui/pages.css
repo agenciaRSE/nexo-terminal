@@ -119,6 +119,25 @@
 .provider summary {
   padding: 15px 0;
   line-height: 1.7;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.provider summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 2px;
+  border: solid var(--sub);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.provider[open] summary::before {
+  transform: rotate(45deg);
+}
+.provider p {
+  overflow-wrap: anywhere;
 }
 .provider[open] {
   padding-bottom: 18px;
@@ -127,7 +146,6 @@
   margin-left: 5px;
 }
 .provider summary span {
-  float: right;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -143,6 +161,9 @@
   display: grid;
   gap: 3px;
   margin-top: 12px;
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .catalog > div {
   background: var(--canvas);

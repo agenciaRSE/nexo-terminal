@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   allowedModels,
+  providerChoices,
+  switchProvider,
   suggest,
   validateComparison,
   projectPaths,
@@ -10,6 +12,45 @@ import {
 
 const model = (provider, id, tier = 'standard') => ({ provider, id, tier, key: provider + ':' + id })
 const models = [model('codex', 'a'), model('codex', 'b'), model('claude', 'c'), model('ollama', 'local')]
+
+test('a CLI pending setup never replaces an active model or slips past a provider filter', () => {
+  const pending = { ...model('kimi', 'default'), unavailable: 'Falta configurar Kimi' }
+  const active = model('local', 'gguf/qwen')
+  const catalog = [pending, active, ...models]
+  assert.deepEqual(allowedModels(catalog, 'kimi'), [])
+  assert.deepEqual(allowedModels(catalog, 'local'), [active])
+  assert.deepEqual(allowedModels(catalog, null), [active, ...models])
+  assert.equal(suggest([], catalog).model, active.key)
+  assert.ok(
+    validateComparison(
+      [
+        { agent: 'code', model: active.key },
+        { agent: 'review', model: pending.key },
+      ],
+      catalog,
+      'prueba',
+    ),
+  )
+})
+
+test('switching one session offers the real provider catalog and keeps a vanished choice explicit', () => {
+  const pending = { ...model('kimi', 'default'), unavailable: 'Configura Kimi' }
+  const a = model('opencode', 'lab/a')
+  const b = model('opencode', 'lab/b')
+  const catalog = [pending, a, b, ...models]
+  assert.deepEqual(providerChoices(catalog, null, a.key), [
+    'kimi',
+    'opencode',
+    'codex',
+    'claude',
+    'ollama',
+  ])
+  assert.deepEqual(providerChoices(catalog, 'codex', models[0].key), ['codex'])
+  assert.deepEqual(providerChoices([a], null, 'local:gguf/missing'), ['local', 'opencode'])
+  assert.equal(switchProvider(catalog, [{ agent: 'code', model: a.key }], 'opencode', 'code'), b.key)
+  assert.equal(switchProvider(catalog, [{ agent: 'code', model: a.key }], 'opencode', 'plan'), a.key)
+  assert.equal(switchProvider(catalog, [], 'kimi', 'code'), pending.key)
+})
 
 test('comparison defaults to distinct providers and respects a pinned provider', () => {
   const picks = []

@@ -1,10 +1,28 @@
 export type Agent = 'shell' | 'code' | 'debug' | 'review' | 'plan'
-export type Provider = 'codex' | 'claude' | 'ollama'
+export const providers = {
+  codex: 'Codex',
+  claude: 'Claude Code',
+  antigravity: 'Antigravity',
+  opencode: 'OpenCode',
+  kimi: 'Kimi Code',
+  deepseek: 'DeepSeek Harness',
+  warp: 'Warp',
+  local: 'Locales',
+  ollama: 'Ollama',
+} as const
+export type Provider = keyof typeof providers
 export type Tier = 'quick' | 'standard' | 'deep'
 export type Strategy = 'fast' | 'balanced' | 'quality'
 export type Status = 'ok' | 'error' | 'cancelled'
 export type Shell = { id: string; name: string }
-export type Model = { provider: Provider; id: string; tier: Tier; key: string }
+export type Model = {
+  provider: Provider
+  id: string
+  tier: Tier
+  key: string
+  label?: string
+  unavailable?: string
+}
 export type Boot = {
   shells: Shell[]
   home: string
@@ -49,6 +67,7 @@ export type AgentEvent =
       error: string | null
     }
   | { kind: 'notice'; message: string }
+  | { kind: 'progress'; message: string }
   | { kind: 'end' }
 export type Recent = {
   origin: 'local' | 'terminal' | 'nexo'

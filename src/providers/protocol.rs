@@ -19,6 +19,9 @@ pub(super) struct Stream {
 }
 const MAX_LINE: usize = 2 * 1024 * 1024;
 const MAX_ANSWER: usize = 128 * 1024;
+fn tokens(value: &Value) -> Option<u64> {
+    value.as_u64().filter(|n| *n <= 1_000_000_000)
+}
 
 impl Stream {
     pub fn new(kind: Provider) -> Self {
@@ -60,19 +63,41 @@ impl Stream {
         Ok(())
     }
     fn line(&mut self, send: &mut impl FnMut(&str)) -> Result<()> {
+        if self.kind == Provider::Warp {
+            let bytes = std::mem::take(&mut self.pending);
+            self.text(std::str::from_utf8(&bytes)?, send)?;
+            self.done = true;
+            return Ok(());
+        }
         if self.pending.iter().all(u8::is_ascii_whitespace) {
             self.pending.clear();
             return Ok(());
         }
-        let v: Value = serde_json::from_slice(&self.pending)
+        let mut line = self.pending.trim_ascii();
+        if self.kind == Provider::Local {
+            if line.starts_with(b":") || line.starts_with(b"event:") {
+                self.pending.clear();
+                return Ok(());
+            }
+            if let Some(data) = line.strip_prefix(b"data:") {
+                line = data.trim_ascii();
+            }
+            if line == b"[DONE]" {
+                self.pending.clear();
+                self.done = true;
+                return Ok(());
+            }
+        }
+        let v: Value = serde_json::from_slice(line)
             .map_err(|_| anyhow::anyhow!("El proveedor no devolvió eventos JSON válidos."))?;
         self.pending.clear();
         let kind = v["type"].as_str().unwrap_or_default();
         let usage = &v["usage"];
-        let n = |s: &str| usage[s].as_u64().filter(|n| *n <= 1_000_000_000);
+        let n = |s: &str| tokens(&usage[s]);
         if v["is_error"] == true
             || kind == "turn.failed"
             || kind == "error"
+            || (self.kind == Provider::Antigravity && v["event"] == "error")
             || v.get("error").is_some_and(|e| !e.is_null())
         {
             bail!(failure_message(&v.to_string()))
@@ -130,6 +155,104 @@ impl Stream {
                 }
                 _ => {}
             },
+            Provider::Antigravity => {
+                // Intermediate steps include reasoning and tool diagnostics. Only
+                // the final envelope contains the complete user-facing answer.
+                if v["event"] == "result" {
+                    let result = &v["result"];
+                    if result["status"] != "SUCCESS" {
+                        bail!(failure_message(&result.to_string()))
+                    }
+                    self.text(result["response"].as_str().unwrap_or_default(), send)?;
+                    let usage = &result["usage"];
+                    self.answer.usage = Usage {
+                        input: tokens(&usage["input_tokens"]),
+                        cached: tokens(&usage["cache_read_tokens"]),
+                        output: tokens(&usage["output_tokens"]),
+                        usd: None,
+                    };
+                    self.done = true;
+                }
+            }
+            Provider::OpenCode => {
+                let part = &v["part"];
+                match kind {
+                    "text" if part["type"] == "text" => {
+                        self.text(part["text"].as_str().unwrap_or_default(), send)?;
+                    }
+                    "step_finish" => {
+                        ensure!(
+                            part["reason"] == "stop",
+                            "OpenCode no completó la respuesta de texto."
+                        );
+                        let t = &part["tokens"];
+                        let cached = tokens(&t["cache"]["read"]);
+                        let created = tokens(&t["cache"]["write"]).unwrap_or(0);
+                        self.answer.usage = Usage {
+                            input: tokens(&t["input"]).map(|i| i + created + cached.unwrap_or(0)),
+                            cached,
+                            output: tokens(&t["output"]),
+                            usd: part["cost"].as_f64().filter(|c| c.is_finite() && *c >= 0.0),
+                        };
+                        self.done = true;
+                    }
+                    _ => {}
+                }
+            }
+            Provider::Kimi => {
+                if v["role"] == "assistant"
+                    && v["tool_calls"].is_null()
+                    && let Some(s) = v["content"].as_str()
+                {
+                    self.text(s, send)?;
+                    self.done = true;
+                }
+            }
+            Provider::DeepSeek => match kind {
+                "status" if v["phase"] == "step_end" => {
+                    let cached = n("cacheReadTokens");
+                    self.answer.usage = Usage {
+                        input: n("inputTokens")
+                            .map(|i| i + cached.unwrap_or(0) + n("cacheWriteTokens").unwrap_or(0)),
+                        cached,
+                        output: n("outputTokens"),
+                        usd: None,
+                    }
+                }
+                "final" => {
+                    if v["reason"]["kind"] != "completed" {
+                        bail!(failure_message(&v.to_string()))
+                    }
+                    self.text(v["text"].as_str().unwrap_or_default(), send)?;
+                    self.done = true;
+                }
+                _ => {}
+            },
+            Provider::Warp => unreachable!(), // Plain text, checked above.
+            Provider::Local => {
+                let choice = &v["choices"][0];
+                if let Some(content) = choice["delta"]["content"]
+                    .as_str()
+                    .or_else(|| choice["message"]["content"].as_str())
+                {
+                    self.text(content, send)?;
+                }
+                if let Some(reason) = choice["finish_reason"].as_str() {
+                    ensure!(
+                        reason == "stop",
+                        "El modelo local no completó la respuesta. Acorta la tarea o el contexto."
+                    );
+                    self.done = true;
+                }
+                if usage.is_object() {
+                    self.answer.usage = Usage {
+                        input: n("prompt_tokens"),
+                        output: n("completion_tokens"),
+                        cached: tokens(&usage["prompt_tokens_details"]["cached_tokens"]),
+                        usd: None,
+                    };
+                }
+            }
             Provider::Ollama => {
                 if let Some(t) = v["message"]["content"].as_str() {
                     self.text(t, send)?

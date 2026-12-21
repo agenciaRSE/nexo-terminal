@@ -59,6 +59,12 @@ impl Agent {
 pub enum Provider {
     Codex,
     Claude,
+    Antigravity,
+    OpenCode,
+    Kimi,
+    DeepSeek,
+    Warp,
+    Local,
     Ollama,
 }
 impl Provider {
@@ -66,6 +72,12 @@ impl Provider {
         match self {
             Self::Codex => "codex",
             Self::Claude => "claude",
+            Self::Antigravity => "antigravity",
+            Self::OpenCode => "opencode",
+            Self::Kimi => "kimi",
+            Self::DeepSeek => "deepseek",
+            Self::Warp => "warp",
+            Self::Local => "local",
             Self::Ollama => "ollama",
         }
     }
@@ -102,6 +114,11 @@ pub struct Model {
     pub id: String,
     pub tier: Tier,
     pub key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// An installed client or downloaded model which still needs setup.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<&'static str>,
 }
 impl Model {
     pub fn new(provider: Provider, id: &str, tier: Tier) -> Self {
@@ -110,7 +127,13 @@ impl Model {
             id: id.into(),
             tier,
             key: format!("{}:{id}", provider.id()),
+            label: None,
+            unavailable: None,
         }
+    }
+    pub(crate) fn blocked(mut self, reason: &'static str) -> Self {
+        self.unavailable = Some(reason);
+        self
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -399,7 +422,7 @@ fn choose(
 ) -> Result<Step> {
     let allowed = models
         .iter()
-        .filter(|m| req.provider.is_none_or(|p| m.provider == p));
+        .filter(|m| m.unavailable.is_none() && req.provider.is_none_or(|p| m.provider == p));
     if let Some(key) = &req.model {
         let Some(model) = allowed.into_iter().find(|m| m.key == *key) else {
             bail!(

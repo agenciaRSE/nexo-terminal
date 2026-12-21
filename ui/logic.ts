@@ -1,4 +1,5 @@
 import type { CommandBlock, Exchange, Group, Settings, Stats } from './types.ts'
+import { providers, type Provider } from './types.ts'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const danger = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
@@ -90,6 +91,9 @@ export function formatTokens(n: number | null) {
 }
 export function formatModel(id: string) {
   if (id === 'default') return 'Predeterminado'
+  if (id.startsWith('gguf/')) return id.slice(5)
+  const server = /^(\d{1,5})\/(.+)$/.exec(id)
+  if (server) return server[2] + ' · puerto ' + server[1]
   const m = /^(?:claude-)?(haiku|sonnet|opus)(?:-(\d+)(?:-(\d{1,2}))?(?:-(\d{8}))?)?$/.exec(id)
   if (!m) return id.replace(/^gpt-/, 'GPT-')
   const family = m[1][0].toUpperCase() + m[1].slice(1)
@@ -149,8 +153,8 @@ export function readSettings(raw: string | null): Settings {
     cursor: val.cursor === 'bar' || val.cursor === 'underline' ? val.cursor : 'block',
     strategy: val.strategy === 'fast' || val.strategy === 'quality' ? val.strategy : 'balanced',
     provider:
-      val.provider === 'codex' || val.provider === 'claude' || val.provider === 'ollama'
-        ? val.provider
+      typeof val.provider === 'string' && Object.hasOwn(providers, val.provider)
+        ? (val.provider as Provider)
         : null,
   }
 }

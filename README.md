@@ -10,22 +10,35 @@ Terminal de escritorio para Windows con un motor en Rust, cinco agentes y estad�
 2. Escribe una orden en PowerShell. Con `Ctrl + Mayús + H` puedes revisar los bloques recientes. Si una orden falla, **Diagnosticar** abre una vista editable de lo que se adjuntará.
 3. En **Agentes → Probar asignación** puedes probar el selector sin enviar la pregunta a un proveedor. Incluso si no hay modelos instalados, Nexo te propone el especialista y el nivel de capacidad. Por ejemplo, prueba con *Revisa este cambio de Rust y busca regresiones*.
 4. Abre **Ajustes** para comprobar los modelos detectados. En **Terminal → Asistente**, revisa la propuesta antes de pulsar Intro. El selector permite elegir otro especialista, fijar un modelo o pedir una segunda opinión.
-5. En **Comparar**, escribe la tarea una vez y elige de dos a cuatro sesiones para generar versiones independientes del mismo proyecto.
+5. En **Comparar**, escribe la tarea una vez y elige el agente, el proveedor y el modelo de cada sesión. Puedes comparar entre dos y cuatro respuestas o proyectos.
 6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. **Todo el equipo** recupera los turnos interactivos del historial local, incluso al abrir Nexo por primera vez.
 
 Los paquetes se generan en `release/`. Este repositorio conserva el código, la configuración, las pruebas y el proceso de compilación. Los binarios generados no se incluyen en el historial de Git.
 
 ### Proveedores
 
+Al arrancar, Nexo consulta en paralelo las instalaciones compatibles, los catálogos de las CLI y los servidores locales. En **Comparar → Sesiones** puedes cambiar de proveedor en cada fila. La cifra indica cuántas opciones puedes elegir. **Configurar** indica una instalación pendiente y explica qué falta. Pulsa **Detectar de nuevo** después de iniciar sesión, arrancar un servidor o conectar un disco con modelos. Si desaparece una elección manual, se conserva marcada para que elijas otra.
+
 | Proveedor | Requisito | Detección |
 |---|---|---|
 | [Codex](https://developers.openai.com/codex/noninteractive/) | `codex.exe` con sesión iniciada | Catálogo visible de `models_cache.json`. Si falta, se usa la selección predeterminada de la CLI |
 | [Claude Code](https://code.claude.com/docs/en/cli-reference) | `claude.exe` con sesión iniciada | Alias Haiku, Sonnet y Opus |
+| [Antigravity](https://antigravity.google/docs/cli/headless/) | `agy.exe` | Modelos y niveles de esfuerzo de `agy models` |
+| [OpenCode](https://opencode.ai/docs/permissions/) | Ejecutable nativo o instalación npm de Windows | Consulta `models`. Si conviven ambas versiones, da prioridad a `opencode2.exe` |
+| [Kimi Code](https://moonshotai.github.io/kimi-code/en/reference/kimi-command) | Kimi Code de Node.js, incluida la instalación de `kimi2` | Alias de `[models]` en `~/.kimi-code/config.toml` o en `KIMI_CODE_HOME`. Con una instalación nueva inicia sesión en Kimi y vuelve a detectar |
+| DeepSeek Harness | `dsh.exe` o la instalación de escritorio de Windows | Proveedor y modelo predeterminados del perfil `headless`. Comprueba el destino otra vez antes de enviar |
+| [Warp](https://docs.warp.dev/agents/cli/oz-cli/) | Oz o Warp para Windows | Lee `model list`. Para enviar se debe indicar en `NEXO_WARP_PROFILE` el ID de un perfil de texto sin acceso a archivos, comandos ni MCP. Comprueba los permisos del perfil en Warp |
+| Locales | Archivos GGUF con `llama-server.exe` o un servidor de chat compatible | Archivos descargados en este equipo y modelos de `/v1/models` en la interfaz local |
 | [Ollama](https://docs.ollama.com/api/chat) | Servicio local y un modelo descargado por el usuario | Consulta [`/api/tags`](https://docs.ollama.com/api/tags) en `127.0.0.1:11434` y comprueba la capacidad `completion` en [`/api/show`](https://docs.ollama.com/api-reference/show-model-details) |
 
-La detección verifica ejecutables y catálogos. Los permisos, la disponibilidad y los límites de cada cuenta se comprueban al usar el servicio. Una llamada puede consumir cuota o tener coste. Nexo no instala la CLI ni incluye pesos de modelos o claves. Para usar exclusivamente Ollama, elige **Solo Ollama** en Ajustes. Este límite también se aplica al revisor. Si el proveedor permitido no tiene modelos, el envío se detiene.
+La detección consulta catálogos sin enviar la tarea. Las CLI pueden conectarse a sus servicios. Los permisos y la cuota de la cuenta se comprueban al usar el servicio. Nexo no instala software ni descarga modelos. En **Ajustes → Proveedor permitido** puedes limitar el asistente, la segunda opinión y todas las sesiones de Comparar a un proveedor concreto. Si no tiene modelos disponibles, el envío se detiene.
 
-La integración local necesita una versión de Ollama que comunique las capacidades. Se descartan los nombres duplicados, los modelos identificados como remotos y los que solo generan vectores. La consulta de capacidades usa exclusivamente el nombre del modelo y se repite antes de enviar el texto. La detección tiene un tiempo limitado. Si Ollama estaba ocupado al arrancar, pulsa **Detectar de nuevo**.
+#### Modelos en el equipo
+
+- **Archivos GGUF**. Nexo busca en `~/Models`, `~/Modelos`, `~/.lmstudio/models`, `~/.cache/lm-studio/models`, `~/Documents/DevIA/Modelos` y las carpetas de modelos de DevIA en `%LOCALAPPDATA%`. En discos locales y extraíbles comprueba también `X:\IA\Modelos`. Para añadir rutas absolutas, sepáralas con `;` en `NEXO_GGUF_DIR` y reinicia Nexo. La búsqueda tiene límites de profundidad, entradas y tiempo. Comprueba la cabecera y la presencia de todas las partes de los pesos divididos. La carga efectiva valida la compatibilidad con el motor y la memoria disponible.
+- **Motor de GGUF**. Nexo utiliza `llama-server.exe` de llama.cpp en el `PATH` o el instalado por DevIA. Cada petición inicia un servidor temporal en `127.0.0.1` con un puerto y una clave exclusivos, sin interfaz web y en modo sin conexión. Se cierra al terminar o cancelar. Para limitar el consumo de memoria, Nexo carga un solo GGUF a la vez. La duración medida incluye la carga y la generación, y excluye la espera en cola.
+- **Servidores ya abiertos**. Nexo busca la API de chat compatible con OpenAI en `127.0.0.1`, puertos 1234, 8080 y 9931, y en los puertos 18761 a 18766 si está instalado DevIA. Admite puertos adicionales separados por comas en `NEXO_LOCAL_PORTS`. Cada opción indica el puerto. Nexo vuelve a comprobar el identificador antes del envío y descarta entradas que anuncian ejecución remota o solo vectores. Un servidor local puede reenviar peticiones según su configuración. Para trabajar sin red elige un archivo GGUF.
+- **Ollama**. Tiene su propio filtro **Solo Ollama**. Se exige una versión que comunique las capacidades de cada modelo. La consulta de capacidades usa exclusivamente el nombre y se repite antes de enviar el texto. Se descartan los duplicados y los modelos que se anuncian como remotos o sin generación de texto.
 
 ### Agentes y selección
 
@@ -41,7 +54,7 @@ El selector clasifica en Rust el mensaje actual con reglas ponderadas en españo
 
 Con cinco llamadas válidas por agente y modelo solicitado en los últimos 30 días, se tienen en cuenta la duración y la proporción de errores. Si existen tres votos o más dentro de esas llamadas, también influyen las valoraciones de utilidad. Puedes cambiar o retirar tu voto. Las cancelaciones quedan fuera de ese cálculo. La elección manual tiene prioridad.
 
-**Segunda opinión** hace dos llamadas secuenciales. El revisor recibe la tarea, el contexto y el primer borrador. Si la primera tarea es una revisión, el segundo agente es Código. El modo automático favorece la diversidad de proveedores cuando hay alternativas comparables. Al fijar un modelo se usa en los dos pasos. Se muestra una confirmación con los destinos. Un fallo detiene la cadena y puedes recuperar la pregunta. El límite es de cuatro minutos por paso.
+**Segunda opinión** hace dos llamadas secuenciales. El revisor recibe la tarea, el contexto y el primer borrador. Si la primera tarea es una revisión, el segundo agente es Código. El modo automático favorece la diversidad de proveedores cuando hay alternativas comparables. Al fijar un modelo se usa en los dos pasos. Se muestra una confirmación con los destinos. Un fallo detiene la cadena y puedes recuperar la pregunta. Cada paso admite cuatro minutos, con una ampliación a treinta para los GGUF, de los que hasta cuatro pueden emplearse en cargar el archivo.
 
 ![Prueba local de asignación de agente y modelo](docs/capturas/agentes.png)
 
@@ -51,14 +64,16 @@ Abre **Comparar** en la barra superior o búscalo en la paleta con **Ctrl + K**.
 
 1. Elige **Proyecto** para obtener archivos de texto o **Respuesta** para comparar explicaciones, propuestas o revisiones.
 2. Escribe una única tarea y, si hace falta, adjunta el contexto común. Por ejemplo, pide que creen una agenda en HTML, CSS y JavaScript, con filtros por fecha y guardado local.
-3. Selecciona de dos a cuatro parejas de agente y modelo. Para medir solo la diferencia entre modelos, usa el mismo agente en todas las sesiones. Para comparar especialistas puedes repetir modelo y cambiar el agente.
+3. En cada sesión elige **Agente**, **Proveedor** y **Modelo**. Para medir solo la diferencia entre modelos, usa el mismo agente en todas las sesiones. Para comparar especialistas puedes repetir modelo y cambiar el agente.
 4. Pulsa **Comparar** o **Ctrl + Intro** y revisa los destinos. Cada sesión hace una llamada que puede consumir cuota. Nexo respeta el proveedor permitido en Ajustes y reserva todas las plazas antes del primer envío. El máximo de cuatro llamadas simultáneas incluye el asistente de Terminal.
-5. Cada sesión recibe la misma tarea, el mismo adjunto y el nombre del intérprete. Solo varían las instrucciones del especialista si eliges agentes distintos. Las sesiones empiezan sin historial, se ejecutan en paralelo y no reciben los borradores de las otras. Los proveedores pueden aplicar sus propias colas. Puedes detener una o todas y reintentar individualmente las fallidas o canceladas.
+5. Cada sesión recibe la misma tarea, el mismo adjunto y el nombre del intérprete. Solo varían las instrucciones del especialista si eliges agentes distintos. Las sesiones empiezan sin historial y no reciben los borradores de las otras. Se ejecutan en paralelo salvo la cola de archivos GGUF. Los proveedores pueden aplicar sus propias colas. Puedes detener una o todas y reintentar individualmente las fallidas o canceladas.
 6. Compara los resultados, la duración, los tokens y el coste comunicado. En **Proyecto**, selecciona una ruta para ver el mismo archivo en todas las versiones. Se resaltan las líneas distintas respecto a la primera versión que lo incluye. Los archivos grandes se muestran sin resaltar. La estrella señala tu favorita en esta comparación. Los pulgares registran la utilidad de cada respuesta en Analíticas.
 
 **Guardar proyecto** crea una carpeta nueva en Descargas. **Guardar comparación** crea una carpeta con un informe de texto y una subcarpeta por proyecto válido. El informe contiene los resultados, la favorita y las métricas. El texto generado puede citar partes de la tarea o el adjunto. **Abrir en Terminal** abre una pestaña en la carpeta elegida. Revisa el código antes de ejecutarlo.
 
-Los modelos entregan archivos de texto mediante la respuesta. Cada versión admite hasta 64 archivos y 128 KiB en total, con un límite de cuatro minutos por sesión. Nexo no lee automáticamente tu proyecto ni da acceso de escritura a los proveedores. Valida las rutas y mantiene el resultado en memoria hasta que decidas guardarlo. Si una respuesta está incompleta o tiene rutas inválidas, podrás revisar el texto recibido y reintentar. Guarda lo que necesites antes de sustituir la comparación o cerrar la ventana.
+Los modelos entregan archivos de texto mediante la respuesta. Cada versión admite hasta 64 archivos y 128 KiB en total. Se aplican los mismos límites de tiempo que al asistente. Nexo no lee automáticamente tu proyecto. Valida las rutas y mantiene el resultado en memoria hasta que decidas guardarlo. Si una respuesta está incompleta o tiene rutas inválidas, podrás revisar el texto recibido y reintentar. Guarda lo que necesites antes de sustituir la comparación o cerrar la ventana.
+
+![Selección de Antigravity, OpenCode y un modelo GGUF en Comparar](docs/capturas/proveedores.png)
 
 ![Dos variantes de un proyecto de prueba con diferencias en el mismo archivo](docs/capturas/comparar.png)
 
@@ -72,6 +87,7 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 - Los procesos de Codex y Claude reciben la consulta por la entrada estándar en una carpeta temporal. Se solicitan modos sin persistencia y con herramientas restringidas. Las CLI se ejecutan con la cuenta del usuario. Estas medidas no constituyen una máquina virtual. Los proveedores pueden añadir sus instrucciones de sistema y las directivas de administración de la organización.
 - Para evitar incorporar el contexto de otros proyectos, Nexo pide a Codex que excluya el catálogo de habilidades y las instrucciones del proyecto. Si hay `AGENTS.md` o `AGENTS.override.md` global, crea un perfil temporal dentro de `CODEX_HOME`. Si la sesión de la CLI está en un archivo, la referencia mediante un enlace simbólico local que se elimina con el perfil. Nexo no lee ni copia las credenciales. Si Windows no permite crear el enlace se cancela el envío. El modo de autenticación basado exclusivamente en el almacén de credenciales del sistema no se ha verificado con este perfil.
 - A Claude Code se le pide el modo restringido, sin herramientas ni servidores MCP externos, con las [instrucciones de proyecto](https://code.claude.com/docs/en/memory) en `managed-only` y la [memoria automática desactivada](https://code.claude.com/docs/en/env-vars). Los ajustes se aplican solo al proceso de esa llamada.
+- Antigravity, OpenCode, Kimi Code y DeepSeek Harness reciben el texto por la entrada estándar en una carpeta temporal. Se solicitan [restricciones de herramientas en Antigravity](https://antigravity.google/docs/permissions/), reglas de denegación en OpenCode, un agente sin herramientas en Kimi y un perfil de solo lectura con herramientas desactivadas en DeepSeek Harness. Warp lee el encargo de una habilidad temporal y usa los permisos del perfil indicado por el usuario. Las CLI pueden aplicar sus propias extensiones, instrucciones y políticas de historial.
 - Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
 - Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
 - El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
@@ -123,7 +139,7 @@ La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al se
 
 ## Desarrollo
 
-El motor en Rust se ocupa de ConPTY, el control de flujo, la selección, los procesos de agentes, la comunicación con Ollama y la base de uso. Tauri 2 aloja una interfaz local en TypeScript. xterm.js utiliza WebGL cuando está disponible y puede cambiar al DOM. Fuentes, iconos y estilos se empaquetan localmente.
+El motor en Rust se ocupa de ConPTY, el control de flujo, la detección y selección de modelos, los procesos de agentes, los servidores locales y la base de uso. Tauri 2 aloja una interfaz local en TypeScript. xterm.js utiliza WebGL cuando está disponible y puede cambiar al DOM. Fuentes, iconos y estilos se empaquetan localmente.
 
 Se necesita Windows con herramientas de compilación de Visual C++, Windows SDK, Rust estable con destino MSVC, Node.js 24 o posterior, npm y WebView2. Para ejecutar las pruebas de la interfaz se usa el soporte de TypeScript incluido en Node. Las pruebas de procesos reales usan Windows. Los comandos siguientes se ejecutan desde la raíz en una consola de desarrollo.
 

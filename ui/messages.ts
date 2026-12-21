@@ -10,7 +10,7 @@ import {
 } from 'lucide'
 import { button, copy, el, ib, icon } from './dom.ts'
 import { formatTime, formatTokens, parseAnswer, safeCommand } from './logic.ts'
-import { modelName, roleIcon, roles, statusLabel } from './meta.ts'
+import { modelLabel, modelName, roleIcon, roles, statusLabel } from './meta.ts'
 import type { Agent, AgentEvent, Step } from './types.ts'
 
 function prose(text: string) {
@@ -94,6 +94,7 @@ export class Message {
   private content = el('div', 'message-content')
   private meta = el('div', 'message-meta')
   private label: HTMLElement
+  private requested: string
   private partial = el('div', 'partial')
   private refresh = 0
   private agent: Agent
@@ -103,7 +104,9 @@ export class Message {
     this.agent = step.agent
     this.render = render
     this.insert = insert
-    this.label = el('span', 'muted ellipsis', modelName(step.model.id))
+    this.requested = step.model.id
+    this.label = el('span', 'muted ellipsis', modelLabel(step.model))
+    this.label.title = modelLabel(step.model)
     const head = el(
       'div',
       'message-head',
@@ -118,7 +121,11 @@ export class Message {
     this.root = el('article', 'message working', head, this.content, this.meta)
     this.content.append(this.partial)
   }
+  progress(text: string) {
+    this.meta.replaceChildren(icon(LoaderCircle, 14), el('span', '', text))
+  }
   append(delta: string) {
+    if (!this.text) this.progress('Respondiendo…')
     this.text += delta
     if (!this.refresh)
       this.refresh = requestAnimationFrame(() => {
@@ -130,7 +137,7 @@ export class Message {
   finish(e: Extract<AgentEvent, { kind: 'finish' }>, changed: () => void) {
     cancelAnimationFrame(this.refresh)
     this.root.classList.remove('working')
-    this.label.textContent = modelName(e.model)
+    if (e.model !== this.requested) this.label.textContent = modelName(e.model)
     const good = e.status === 'ok'
     this.content.replaceChildren(
       good ? answerBody(this.text, this.insert) : el('div', 'partial', this.text),

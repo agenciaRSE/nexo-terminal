@@ -1,4 +1,7 @@
 mod cli;
+mod clients;
+mod local;
+mod loopback;
 mod ollama;
 mod protocol;
 
@@ -11,7 +14,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use serde_json::Value;
-use std::{path::PathBuf, time::Duration};
+use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 pub(crate) use protocol::Answer;
 
@@ -20,6 +23,8 @@ pub struct Catalog {
     pub models: Vec<Model>,
     codex: Option<PathBuf>,
     claude: Option<PathBuf>,
+    clients: HashMap<Provider, clients::Client>,
+    local: HashMap<String, local::Target>,
     port: u16,
 }
 
@@ -28,7 +33,7 @@ fn valid_id(id: &str) -> bool {
         && id.len() <= 160
         && id
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_.:/".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.:/@+".contains(&b))
 }
 
 fn codex_models(raw: &Value) -> Vec<Model> {
@@ -160,9 +165,29 @@ impl Catalog {
         {
             return Self::local(port).await;
         }
-        let local = Self::local(catalog.port).await;
-        catalog.models.extend(local.models);
+        let probes = clients::installed()
+            .into_iter()
+            .map(|(provider, client)| client.discover(provider));
+        let (clients, local, ollama) = tokio::join!(
+            futures_util::future::join_all(probes),
+            local::discover(),
+            Self::local(catalog.port)
+        );
+        for (provider, client, models) in clients {
+            catalog.clients.insert(provider, client);
+            catalog.models.extend(models);
+        }
+        for (model, target) in local {
+            if let Some(target) = target {
+                catalog.local.insert(model.key.clone(), target);
+            }
+            catalog.models.push(model)
+        }
+        catalog.models.extend(ollama.models);
         catalog
+    }
+    pub(crate) fn loads_weights(&self, m: &Model) -> bool {
+        matches!(self.local.get(&m.key), Some(local::Target::Gguf { .. }))
     }
     pub(crate) async fn invoke(
         &self,
@@ -190,6 +215,20 @@ impl Catalog {
                 .await
             }
             Provider::Ollama => ollama::run(self.port, m, prompt, &mut send).await,
+            Provider::Local => {
+                self.local
+                    .get(&m.key)
+                    .context("El modelo local ya no está disponible. Actualiza el catálogo.")?
+                    .run(prompt, &mut send)
+                    .await
+            }
+            _ => {
+                self.clients
+                    .get(&m.provider)
+                    .context("La CLI ya no está disponible. Actualiza el catálogo.")?
+                    .run(m, prompt, &mut send)
+                    .await
+            }
         }
     }
 }

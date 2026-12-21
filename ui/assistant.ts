@@ -80,7 +80,7 @@ export class Assistant {
     this.prompt.onkeydown = (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault()
-        void this.submit()
+        this.send.click()
       }
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -239,14 +239,23 @@ export class Assistant {
   }
   private redraw() {
     const { agent, review } = this.choice
-    const chosen = this.state.data.models.find((m) => m.key === this.choice.model)
-    const mode = agent ? roles[agent].name : chosen ? chosen.id : 'Automático'
+    const chosen = this.state.data.models.find((m) => m.key === this.choice.model && !m.unavailable)
+    const missing = this.choice.model && !chosen
+    const mode = missing
+      ? 'Modelo no disponible'
+      : agent
+        ? roles[agent].name
+        : chosen
+          ? modelLabel(chosen)
+          : 'Automático'
     this.picker.replaceChildren(
       agent ? roleIcon(agent) : icon(Route, 15),
       el('span', 'ellipsis', mode),
       icon(ChevronDown, 14),
     )
-    this.picker.title = 'Agente y modelo · ' + strategies[this.state.prefs.strategy].label
+    this.picker.title = missing
+      ? 'No disponible · ' + this.choice.model
+      : 'Agente y modelo · ' + strategies[this.state.prefs.strategy].label
     this.picker.setAttribute('aria-label', 'Elegir agente, modelo y revisión')
     if (review) this.picker.append(icon(CheckCheck, 15))
     this.attachRow.hidden = !this.attachment
@@ -274,7 +283,7 @@ export class Assistant {
         this.choice.model ||
         this.choice.review
       )
-    this.send.disabled = (!this.busy && !this.prompt.value.trim()) || this.checking
+    this.send.disabled = (!this.busy && (!this.prompt.value.trim() || !!missing)) || this.checking
     this.send.classList.toggle('stopping', this.running !== undefined)
     const label = this.running !== undefined ? 'Detener respuesta' : 'Enviar · Intro'
     this.send.title = label
@@ -295,7 +304,9 @@ export class Assistant {
     this.current = undefined
     const req = this.request()
     if (!req.prompt) {
-      const connected = this.state.data.models.some((m) => !req.provider || m.provider === req.provider)
+      const connected = this.state.data.models.some(
+        (m) => !m.unavailable && (!req.provider || m.provider === req.provider),
+      )
       this.routeLine.replaceChildren(
         connected
           ? el(
@@ -420,6 +431,7 @@ export class Assistant {
         )
         this.thread.append(message.root)
       } else if (event.kind === 'text') message?.append(event.delta)
+      else if (event.kind === 'progress') message?.progress(event.message)
       else if (event.kind === 'notice') note(event.message)
       else if (event.kind === 'finish') {
         message?.finish(event, () => {

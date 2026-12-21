@@ -28,12 +28,15 @@ export class State extends EventTarget {
     this.dispatchEvent(new Event('page'))
   }
   async refresh() {
-    if (this.refreshing) return
+    if (this.refreshing) return false
     this.refreshing = true
+    this.dispatchEvent(new Event('detecting'))
     try {
       this.data.models = await invoke<Model[]>('refresh_models')
+      return true
     } catch (e) {
       note(e)
+      return false
     } finally {
       this.refreshing = false
       this.dispatchEvent(new Event('models'))

@@ -1789,11 +1789,12 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexo-terminal"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
  "futures-util",
+ "getrandom 0.4.4",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -1806,6 +1807,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "toml",
  "windows-sys 0.61.2",
 ]
 

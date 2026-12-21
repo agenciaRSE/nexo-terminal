@@ -116,6 +116,7 @@ export class ResultCard {
       if (this.stopping) void this.cancel()
       else this.live.replaceChildren(icon(LoaderCircle, 14), 'En curso')
     } else if (event.kind === 'text') {
+      if (!this.text && !this.stopping) this.live.replaceChildren(icon(LoaderCircle, 14), 'En curso')
       this.text += event.delta
       if (!this.frame)
         this.frame = requestAnimationFrame(() => {
@@ -125,7 +126,9 @@ export class ResultCard {
         })
     } else if (event.kind === 'project') this.project = event.project
     else if (event.kind === 'notice') note(event.message)
-    else if (event.kind === 'finish') this.finish(event)
+    else if (event.kind === 'progress') {
+      if (!this.stopping) this.live.replaceChildren(icon(LoaderCircle, 14), event.message)
+    } else if (event.kind === 'finish') this.finish(event)
   }
   fail(message: string) {
     if (!this.status) this.finish(undefined, message)

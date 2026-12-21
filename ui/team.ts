@@ -45,7 +45,7 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
     timer = window.setTimeout(async () => {
       try {
         const available = state.data.models.some(
-          (m) => !request.provider || m.provider === request.provider,
+          (m) => !m.unavailable && (!request.provider || m.provider === request.provider),
         )
         if (!available) {
           const rec = await invoke<{ agent: Agent; tier: Tier; reason: string }>(

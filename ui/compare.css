@@ -69,7 +69,7 @@
 }
 .compare-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr) auto;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.8fr) auto;
   align-items: center;
   gap: 16px;
   padding: 15px 20px;
@@ -111,8 +111,22 @@
 .compare-row .compare-letter {
   margin-top: 24px;
 }
-.compare-row:not(:has(.ico)) label:last-child {
-  grid-column: 3/-1;
+.compare-row:not(:has(.ico)) label:last-of-type {
+  grid-column: 4/-1;
+}
+.compare-unconfigured {
+  grid-column: 2/-1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.compare-row select {
+  width: 100%;
+}
+.compare-rows .row-actions {
+  gap: 5px;
+}
+.compare-rows .mini:disabled {
+  cursor: wait;
 }
 .compare-start {
   padding-top: 18px;
@@ -343,6 +357,21 @@
   }
 }
 @media (max-width: 825px) {
+  .compare-row {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.15fr) auto;
+    gap: 10px 12px;
+  }
+  .compare-row label:nth-child(4),
+  .compare-row:not(:has(.ico)) label:last-of-type {
+    grid-column: 2/-1;
+  }
+  .compare-row .ico {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .compare-row:not(:has(.ico)) label:nth-child(3) {
+    grid-column: 3/-1;
+  }
   #brand:after,
   #brand span,
   .tool-command kbd {
@@ -421,7 +450,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .compare-row label:nth-child(3),
-  .compare-row:not(:has(.ico)) label:last-child {
+  .compare-row:not(:has(.ico)) label:nth-child(3),
+  .compare-row:not(:has(.ico)) label:last-of-type {
     grid-column: 2/-1;
   }
   .compare-row:not(:has(.ico)) label:nth-child(2) {
@@ -451,6 +481,17 @@
   .compare-rows .mini,
   .compare-attachment .mini {
     min-height: 36px;
+  }
+  .compare-rows .row-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .compare-rows .panel-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .compare-rows .row-actions .mini {
+    padding-inline: 0;
   }
 }
 @media (max-width: 375px) {

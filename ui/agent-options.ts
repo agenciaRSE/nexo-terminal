@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Paperclip, Route } from 'lucide'
 import { button, el, icon, modal, note, select, toggle } from './dom.ts'
 import { limitUtf8 } from './logic.ts'
+import { allowedModels } from './compare-logic.ts'
 import { agents, modelLabel, providers, roleIcon, roles, strategies, tiers } from './meta.ts'
 import type { State } from './state.ts'
 import type { Agent, Strategy } from './types.ts'
@@ -12,9 +13,7 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
   let agent = current.agent
   let review = current.review
   let strategy = state.prefs.strategy
-  const allowed = state.data.models.filter(
-    (m) => !state.prefs.provider || m.provider === state.prefs.provider,
-  )
+  const allowed = allowedModels(state.data.models, state.prefs.provider)
   const model = select(
     'Modelo',
     [
@@ -24,6 +23,13 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
     current.model ?? '',
     () => {},
   )
+  if (current.model && !allowed.some((m) => m.key === current.model)) {
+    const previous = el('option', '', 'No disponible · ' + current.model)
+    previous.value = current.model
+    previous.disabled = true
+    model.prepend(previous)
+    model.value = current.model
+  }
   const mode = select<Strategy>(
     'Prioridad',
     (['fast', 'balanced', 'quality'] as const).map((s) => [s, strategies[s].label]),
@@ -95,6 +101,8 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
       button(
         'Aplicar',
         () => {
+          if (model.selectedOptions[0]?.disabled)
+            return note('El modelo ya no está disponible. Elige otro o selecciona Automático.')
           dialog.close()
           save({ agent, model: model.value || null, review })
           if (strategy !== state.prefs.strategy) state.save({ strategy })

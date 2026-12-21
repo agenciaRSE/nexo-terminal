@@ -98,6 +98,15 @@ test('long command blocks retain the tail and mark partial output without cuttin
   const wrapped = readRows((i) => ({ isWrapped: i === 1, translateToString: () => String(i) }), 0, 2)
   assert.equal(wrapped.text, '01\n2')
 })
+test('keeps new CLI and local provider restrictions across restarts', () => {
+  for (const provider of ['antigravity', 'opencode', 'kimi', 'deepseek', 'warp', 'local', 'ollama']) {
+    assert.equal(readSettings(JSON.stringify({ provider })).provider, provider)
+  }
+  for (const provider of ['__proto__', 'toString', 'unknown', 1]) {
+    assert.equal(readSettings(JSON.stringify({ provider })).provider, null)
+  }
+})
+
 test('restores typed preferences and rejects outdated settings', () => {
   const prefs = readSettings(
     JSON.stringify({
@@ -129,6 +138,9 @@ test('labels missing values honestly', () => {
   assert.equal(formatModel('claude-sonnet-4-7-20260101'), 'Claude Sonnet 4.7 · 20260101')
   assert.equal(formatModel('lab:0.5b'), 'lab:0.5b')
   assert.equal(formatModel('gpt-6-luna'), 'GPT-6-luna')
+  assert.equal(formatModel('gguf/Qwen4-35B'), 'Qwen4-35B')
+  assert.equal(formatModel('1234/test/model'), 'test/model · puerto 1234')
+  assert.equal(formatModel('opencode/model'), 'opencode/model')
 })
 test('model rankings compare the selected metric and put unreported values last', () => {
   const rows = [

@@ -1,4 +1,4 @@
-import type { Agent, Model, Project, Provider } from './types.ts'
+import { providers, type Agent, type Model, type Project, type Provider } from './types.ts'
 
 export type Choice = { agent: Agent; model: string }
 export type Target = { agent: Agent; model: Model }
@@ -10,11 +10,27 @@ export type Brief = {
 }
 
 export function allowedModels(models: Model[], provider: Provider | null) {
-  return models.filter((m) => !provider || m.provider === provider)
+  return models.filter((m) => !m.unavailable && (!provider || m.provider === provider))
+}
+
+// Keep a vanished selection visible until the user chooses another target.
+export function providerChoices(models: Model[], filter: Provider | null, key: string): Provider[] {
+  if (filter) return [filter]
+  const choices = [...new Set(models.map((m) => m.provider))]
+  const previous = key.split(':', 1)[0] as Provider
+  if (Object.hasOwn(providers, previous) && !choices.includes(previous)) choices.unshift(previous)
+  return choices
+}
+
+export function switchProvider(models: Model[], others: Choice[], provider: Provider, agent: Agent) {
+  const available = allowedModels(models, provider)
+  const fresh = available.find((m) => !others.some((c) => c.model === m.key && c.agent === agent))
+  return (fresh ?? available[0] ?? models.find((m) => m.provider === provider))?.key ?? ''
 }
 
 // Prefer a second provider, then another model, then another role on the same model.
 export function suggest(choices: Choice[], models: Model[]): Choice {
+  models = allowedModels(models, null)
   const used = choices.map((c) => c.model)
   const providers = new Set(models.filter((m) => used.includes(m.key)).map((m) => m.provider))
   const fresh = models.filter((m) => !used.includes(m.key))
@@ -31,7 +47,7 @@ export function suggest(choices: Choice[], models: Model[]): Choice {
 
 export function validateComparison(choices: Choice[], models: Model[], prompt: string) {
   if (choices.length < 2 || choices.length > 4) return 'Elige entre dos y cuatro sesiones.'
-  if (choices.some((c) => !models.some((m) => m.key === c.model)))
+  if (choices.some((c) => !models.some((m) => !m.unavailable && m.key === c.model)))
     return 'Hay un modelo que ya no está disponible. Elige otro antes de comparar.'
   if (
     choices.some((c, i) => choices.slice(0, i).some((o) => o.agent === c.agent && o.model === c.model))

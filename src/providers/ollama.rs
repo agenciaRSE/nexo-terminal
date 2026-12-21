@@ -1,77 +1,32 @@
+use super::loopback::{read_json, request};
 use super::{
     Model, Provider, Tier,
     protocol::{Answer, Stream},
     valid_id,
 };
 use anyhow::{Context, Result, ensure};
-use http_body_util::{BodyExt, Full};
-use hyper::{
-    Request,
-    body::{Bytes, Incoming},
-    client::conn::http1,
-};
-use hyper_util::rt::TokioIo;
+use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use std::{collections::HashSet, net::Ipv4Addr, time::Duration};
+use std::{collections::HashSet, time::Duration};
 use tokio::{
-    net::TcpStream,
     task::JoinSet,
     time::{Instant, timeout, timeout_at},
 };
 
-// The only HTTP destination is loopback. No redirects, configurable host or proxy resolution.
-async fn request(port: u16, endpoint: &'static str, body: Option<Vec<u8>>) -> Result<Incoming> {
-    let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
-        .await
-        .context("Ollama no responde en este equipo.")?;
-    let (mut client, connection) = http1::handshake(TokioIo::new(stream)).await?;
-    tokio::spawn(async move {
-        let _ = connection.await;
-    });
-    let head = if body.is_some() {
-        Request::post(endpoint)
-    } else {
-        Request::get(endpoint)
-    };
-    let req = head
-        .header("Host", format!("127.0.0.1:{port}"))
-        .header("Content-Type", "application/json")
-        .header("Connection", "close")
-        .body(Full::new(Bytes::from(body.unwrap_or_default())))?;
-    let response = client
-        .send_request(req)
-        .await
-        .context("No hay respuesta de Ollama.")?;
-    ensure!(
-        response.status().is_success(),
-        "Ollama rechazó la petición. Comprueba el modelo instalado."
-    );
-    Ok(response.into_body())
-}
-
 async fn metadata(port: u16, name: Option<&str>) -> Result<Value> {
-    let mut res = match name {
+    let res = match name {
         Some(name) => {
             request(
                 port,
                 "/api/show",
                 Some(serde_json::to_vec(&json!({"model":name}))?),
+                None,
             )
             .await?
         }
-        None => request(port, "/api/tags", None).await?,
+        None => request(port, "/api/tags", None, None).await?,
     };
-    let mut bytes = Vec::new();
-    while let Some(frame) = res.frame().await {
-        if let Ok(chunk) = frame?.into_data() {
-            ensure!(
-                bytes.len() + chunk.len() <= 1024 * 1024,
-                "Catálogo demasiado grande."
-            );
-            bytes.extend_from_slice(&chunk)
-        }
-    }
-    Ok(serde_json::from_slice(&bytes)?)
+    read_json(res).await
 }
 
 fn local(entry: &Value) -> bool {
@@ -180,7 +135,7 @@ pub(super) async fn run(
         &json!({"model":model.id,"stream":true,"messages":[{"role":"user","content":prompt}]}),
     )?;
     let mut stream = Stream::new(Provider::Ollama);
-    let mut res = request(port, "/api/chat", Some(body)).await?;
+    let mut res = request(port, "/api/chat", Some(body), None).await?;
     while let Some(frame) = res.frame().await {
         if let Ok(chunk) = frame?.into_data() {
             stream.feed(&chunk, send)?

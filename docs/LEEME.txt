@@ -4,14 +4,24 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 2. Prueba PowerShell. Ctrl + K muestra la paleta de acciones, Ctrl + Mayús + T crea una pestaña y Ctrl + Mayús + D divide el panel.
 3. En PowerShell, Ctrl + Mayús + H abre los bloques de comandos. Puedes copiar una orden, recuperar su salida o preparar un diagnóstico si falla.
 4. Abre Agentes y escribe en Probar asignación. Este paso funciona en local y no llama a ningún modelo.
-5. En Ajustes puedes limitar todas las consultas a un único proveedor. La detección comprueba el software instalado. Inicia sesión en tu propia CLI de Codex o Claude Code, o usa un modelo local de Ollama en el puerto 11434. La aplicación no incluye modelos ni una suscripción. Si hay instrucciones globales de Codex, Windows debe permitir enlaces simbólicos en su carpeta de configuración para utilizar la sesión sin incluir dichas instrucciones.
+5. En Ajustes puedes limitar todas las consultas a un único proveedor. Nexo busca Codex, Claude Code, Antigravity, OpenCode, Kimi Code, DeepSeek Harness, Warp, Ollama y modelos locales. Abre cada proveedor para ver su catálogo o qué falta por configurar. Tras iniciar sesión o conectar un disco, pulsa Detectar de nuevo. La aplicación no incluye modelos ni suscripciones.
 6. Antes de enviar, revisa el agente y el modelo bajo el cuadro de conversación. Puedes cambiarlos o activar Segunda opinión para que otro agente revise el borrador. En ese caso hay dos llamadas. Cada proveedor puede consumir cuota o cobrar por las consultas.
 7. Nexo incluye los turnos recientes del chat. Para compartir texto de la consola necesitas adjuntarlo expresamente. Revisa el contenido y elimina datos privados. Insertar deja una orden escrita en la sesión activa. Comprueba el texto antes de pulsar Intro.
-8. En Comparar, escribe una tarea y elige de dos a cuatro parejas de agente y modelo. Comprueba los destinos antes de enviar. Cada sesión trabaja por separado y puede consumir cuota. Proyecto muestra archivos de texto (hasta 64 y 128 KiB en conjunto por versión). Respuesta muestra los textos en paralelo. Puedes detener una sesión, reintentar, comparar un mismo archivo y marcar una favorita.
+8. En Comparar, escribe una tarea y elige el agente, el proveedor y el modelo de cada sesión. Puedes comparar entre dos y cuatro. Comprueba los destinos antes de enviar. Cada sesión trabaja por separado y puede consumir cuota. Proyecto muestra archivos de texto (hasta 64 y 128 KiB en conjunto por versión). Respuesta muestra los textos lado a lado. Puedes detener una sesión, reintentar, comparar un mismo archivo y marcar una favorita.
 9. Guarda una versión o la comparación completa en Descargas antes de cerrar. Cada proyecto válido se guarda en una carpeta nueva. Revisa los archivos antes de ejecutarlos. El informe de la comparación puede incluir fragmentos de la tarea o el adjunto citados por el modelo.
 10. Analíticas muestra las tareas en curso. Todo el equipo incluye el historial interactivo local de Codex y Claude Code, también de otras terminales y editores. Solo Nexo limita el informe y el CSV a la actividad registrada por Nexo. Borrar métricas en Ajustes excluye los turnos anteriores y conserva los archivos de las CLI.
 11. Pasa el puntero por la pestaña para ver el nombre completo del agente o de la sesión. Al seleccionar texto se copia al soltar el ratón. Puedes desactivar esta opción en Ajustes. Ctrl + C copia la selección o interrumpe el proceso si no hay selección. Ctrl + V pega el texto y pide revisión si puede ejecutar varias líneas.
 12. Si usas DeskWidgets 1.9 o posterior, abre Hoy y activa los avisos de sesiones. Cada turno avisa con el agente, el nombre o identificador de la sesión y el resultado. Los avisos de Comparar incluyen la letra de la sesión.
+
+Modelos locales
+
+Nexo busca los archivos GGUF de DevIA, LM Studio y las carpetas Models y Modelos de tu usuario. Puedes añadir rutas absolutas separadas por punto y coma en NEXO_GGUF_DIR y volver a abrir Nexo. Para utilizarlos necesitas llama-server.exe de llama.cpp en el PATH o el motor de DevIA. Cada archivo se carga solo al enviar la tarea. Los GGUF se procesan uno a uno para ahorrar memoria y el cronómetro excluye la espera en cola.
+
+Locales también incluye servidores compatibles con la API de chat de OpenAI en este equipo. El puerto se indica junto al modelo. Puedes añadir puertos separados por comas en NEXO_LOCAL_PORTS. Comprueba si el servidor reenvía consultas a otros servicios. Ollama tiene su propio selector y usa el puerto 11434.
+
+Cuenta y privacidad
+
+Las CLI pueden consultar sus servicios durante la detección. Configura la cuenta en cada aplicación. Kimi Code usa los modelos de tu configuración. Warp requiere un perfil sin permisos de herramientas cuyo ID debes indicar en NEXO_WARP_PROFILE. Si tienes instrucciones globales de Codex, Windows debe permitir enlaces simbólicos en su carpeta de configuración para utilizar la sesión sin incluir dichas instrucciones.
 
 Las conversaciones y los bloques de Nexo viven en memoria. Cierra las sesiones y guarda tu trabajo antes de actualizar la aplicación. La configuración y la base de uso se guardan en la carpeta local del usuario. La base está en %LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3. Los intérpretes y servicios externos pueden conservar sus propios historiales.
 

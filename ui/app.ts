@@ -115,9 +115,12 @@ async function start() {
     workspace.execute(cmd)
   }
   function status() {
-    const n = new Set(state.data.models.map((m) => m.provider)).size
+    const active = state.data.models.filter((m) => !m.unavailable)
+    const n = new Set(active.map((m) => m.provider)).size
     const models = button(
-      `${state.data.models.length} ${state.data.models.length === 1 ? 'modelo' : 'modelos'} · ${n} ${n === 1 ? 'proveedor' : 'proveedores'}`,
+      state.refreshing
+        ? 'Buscando modelos…'
+        : `${active.length} ${active.length === 1 ? 'modelo' : 'modelos'} · ${n} ${n === 1 ? 'proveedor' : 'proveedores'}`,
       () => state.show('settings'),
       'model-count',
       Workflow,
@@ -129,6 +132,7 @@ async function start() {
       status.append(el('span', 'warn', icon(TriangleAlert, 14), 'Métricas temporales'))
     status.append(models)
   }
+  state.addEventListener('detecting', status)
   state.addEventListener('models', () => {
     status()
     if (state.page === 'settings') settings(state)
