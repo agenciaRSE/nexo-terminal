@@ -23,6 +23,7 @@ import { modelLabel, roleIcon, roles, strategies } from './meta.ts'
 import { attachDialog, optionsDialog, type Choice } from './agent-options.ts'
 import { collectEvents, nextRequestId } from './agent-stream.ts'
 import { Message } from './messages.ts'
+import { PromptHistory } from './prompt-history.ts'
 import type { State } from './state.ts'
 import type { Workspace } from './workspace.ts'
 import type { Agent, AgentEvent, Exchange, Plan, Request, Status } from './types.ts'
@@ -34,6 +35,7 @@ export class Assistant {
   private workspace: Workspace
   private thread = el('div', 'thread')
   private prompt = el('textarea')
+  private prompts = new PromptHistory()
   private transcript: Exchange[] = []
   private attachment = ''
   private attachRow = el('div', 'attachment')
@@ -73,11 +75,16 @@ export class Assistant {
     this.prompt.maxLength = 16384
     this.prompt.placeholder = 'Escribe una tarea o pregunta…'
     this.prompt.setAttribute('aria-label', 'Tarea para el asistente')
+    this.prompt.setAttribute(
+      'aria-description',
+      'Usa las flechas arriba y abajo para recuperar mensajes enviados y volver al borrador.',
+    )
     this.prompt.oninput = () => {
       this.resize()
       this.changed()
     }
     this.prompt.onkeydown = (e) => {
+      this.prompts.handle(e, this.prompt)
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault()
         this.send.click()
@@ -190,6 +197,7 @@ export class Assistant {
     this.choice.agent = agent
     this.state.show('terminal')
     this.show()
+    this.prompts.reset()
     this.prompt.value = text
     this.resize()
     this.changed()
@@ -206,9 +214,11 @@ export class Assistant {
         this.attachment = text
         if (diagnose) {
           this.choice.agent = 'debug'
-          if (!this.prompt.value.trim())
+          if (!this.prompt.value.trim()) {
+            this.prompts.reset()
             this.prompt.value =
               'Diagnostica el fallo del comando adjunto y propón una forma de comprobar la solución.'
+          }
         }
         this.resize()
         this.changed()
@@ -400,6 +410,7 @@ export class Assistant {
   private async execute(request: Request, plan: Plan) {
     const id = nextRequestId()
     this.running = id
+    this.prompts.remember(request.prompt)
     this.thread.querySelector('.ask-empty')?.remove()
     const question = el('div', 'question', limitUtf8(request.prompt, 16384))
     if (request.context) question.append(el('small', '', icon(Paperclip, 13), 'Contexto adjunto'))
@@ -475,6 +486,7 @@ export class Assistant {
     )
       return
     this.transcript = []
+    this.prompts.clear()
     this.choice = { agent: null, model: null, review: false }
     this.previousDestinations = []
     this.prompt.value = ''

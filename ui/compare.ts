@@ -116,6 +116,7 @@ export class Compare {
       this.checking = false
     }
     this.brief = brief
+    if (retry === undefined) this.form.remember(brief.prompt)
     this.archive.reset()
     this.running++
     const batch = targets.map((target, i) => this.card(retry ?? i, target))

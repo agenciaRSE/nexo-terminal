@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Historial con flechas en la versión 0.7.0 · 21 de diciembre de 2026
+
+Ejecuta `node --test qa/prompt-history.test.mjs` para repetir las siete pruebas del historial. Para probarlo en WebView2, usa el perfil aislado con `qa/provider.mjs` descrito más abajo.
+
+1. En el Asistente, envía `NEXO_QA primer mensaje`, otro texto que empiece por `NEXO_QA ` y ocupe dos líneas, y por último `NEXO_QA FAIL`. El servidor devuelve un error 503 en el tercer envío.
+2. Escribe un borrador y deja el cursor en medio. Pulsa ↑ tres veces. Deben aparecer el envío fallido, el texto de dos líneas y el primer mensaje. Mantén ↑ al llegar al más antiguo y vuelve con ↓. Comprueba que se recuperan el borrador y el cursor. Las flechas no envían consultas ni recuperan adjuntos de mensajes anteriores.
+3. En Comparar, confirma dos tareas y vuelve a **Editar tarea**. ↑ debe retroceder desde la tarea visible. Cancela otro envío y comprueba que no se incorpora al historial. Confirmar **Nueva comparación** borra solo las tareas de Comparar. Comprueba el mismo comportamiento en **Nueva conversación** del Asistente.
+
+En una pestaña de Nexo se comprobó el historial nativo de PowerShell y de Codex CLI 0.179.0. Codex recibió una respuesta de un servidor local con los cuatro hooks de Puente activos. En este equipo se probaron también los cuatro eventos por separado en los perfiles `:workspace` e `internet`. Las ocho ejecuciones terminaron con código 0. El acceso al buzón privado se comprobó por MCP.
+
+Pasaron 25 pruebas de interfaz y 70 pruebas de Rust por arquitectura, además del tipado, el formato y Clippy. Se revisaron el Asistente y Comparar por tramos a 390 × 844 y de nuevo en escritorio. Las cinco vistas mantuvieron alineados el contenido y la navegación sin desbordamiento horizontal a 320, 390, 768, 1024, 1320 y 1440 píxeles. Se verificaron los ZIP, sus SHA-256 y el arranque de los portátiles ARM64 y x64.
+
 ## Analíticas de los nueve proveedores en la versión 0.6.0 · 21 de diciembre de 2026
 
 Se usaron tres perfiles de depuración independientes. El historial personal se consultó en modo de lectura. Las cifras de ejemplo y la captura del README proceden de datos sintéticos.

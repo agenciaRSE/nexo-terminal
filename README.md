@@ -145,8 +145,13 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Ctrl + Mayús + A | Mostrar u ocultar el asistente |
 | Ctrl + coma | Ajustes |
 | Ctrl + signo más, menos o cero | Ampliar, reducir o restaurar el tamaño de letra |
+| ↑ / ↓ | Recuperar mensajes anteriores o volver al borrador en el Asistente y en Comparar |
 | Mayús + Intro | Nueva línea en el asistente |
 | Ctrl + Intro | Revisar los envíos desde la tarea común de Comparar |
+
+En un cuadro vacío, pulsa **↑** para recuperar el último mensaje. Cada pulsación retrocede un mensaje. **↓** avanza hasta tu borrador y recupera la posición del cursor. Puedes editar lo recuperado antes de enviarlo. Si estás escribiendo varias líneas, las flechas mueven el cursor hasta llegar a la primera o última línea. En la terminal, PowerShell, Codex y las demás aplicaciones reciben las flechas directamente.
+
+El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria, también si falla la respuesta. Las repeticiones consecutivas se agrupan. Las flechas no recuperan adjuntos ni envían nada al modelo. **Nueva conversación** y **Nueva comparación** borran el historial de su propio cuadro al confirmar. Cerrar la ventana borra ambos.
 
 La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Las búsquedas y las selecciones generadas por el programa dejan el portapapeles intacto. Al pegar texto multilínea o con caracteres de control se solicita confirmación. En Ajustes puedes configurar el intérprete, la carpeta inicial, el cursor, el número de líneas, el modo de lector de pantalla y el renderizado.
 

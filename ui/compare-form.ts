@@ -1,6 +1,7 @@
 import { ArrowRight, FileText, FolderCode, Paperclip, Plus, RefreshCw, Settings2, X } from 'lucide'
 import { attachDialog } from './agent-options.ts'
 import { button, el, ib, select } from './dom.ts'
+import { PromptHistory } from './prompt-history.ts'
 import { agents, modelName, providers, roleIcon, roles } from './meta.ts'
 import {
   allowedModels,
@@ -23,6 +24,7 @@ export class CompareForm {
   private choices: Choice[] = []
   private customized = false
   private prompt = el('textarea')
+  private prompts = new PromptHistory()
   private context = ''
   private attachment = el('div', 'compare-attachment')
   private sessions = el('div', 'compare-rows')
@@ -69,8 +71,13 @@ export class CompareForm {
     this.prompt.rows = 4
     this.prompt.maxLength = 16384
     this.prompt.setAttribute('aria-label', 'Tarea común')
+    this.prompt.setAttribute(
+      'aria-description',
+      'Usa las flechas arriba y abajo para recuperar tareas comparadas y volver al borrador.',
+    )
     this.prompt.oninput = () => this.check()
     this.prompt.onkeydown = (event) => {
+      this.prompts.handle(event, this.prompt)
       if (event.ctrlKey && event.key === 'Enter' && !event.repeat && !event.isComposing) {
         event.preventDefault()
         this.launch.click()
@@ -109,7 +116,11 @@ export class CompareForm {
       }
     })
   }
+  remember(text: string) {
+    this.prompts.remember(text)
+  }
   clear() {
+    this.prompts.clear()
     this.prompt.value = ''
     this.context = ''
     this.drawAttachment()
