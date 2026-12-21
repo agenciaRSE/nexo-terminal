@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Enlaces de terminal en la versión 0.10.0 · 22 de diciembre de 2026
+
+1. En PowerShell muestra un enlace OSC 8 con una etiqueta abreviada y una URL HTTP de prueba con parámetros repetidos y caracteres codificados. Al pasar el ratón, comprueba que la ayuda solo muestra el origen y el atajo. Con Ctrl + clic izquierdo el navegador debe recibir una sola petición al destino completo.
+2. Repite con una URL escrita como texto y pulsa en la segunda fila después de que la terminal la divida. Prueba también el clic normal, otros botones y el arrastre dentro del enlace. Ninguno de estos últimos gestos debe abrir el navegador.
+3. Prueba una ruta local, un enlace de archivo y una URL con usuario y contraseña. Comprueba que se bloquean y que los mensajes de error omiten la dirección.
+
+Se reprodujo el aviso anterior en 0.9.0. En 0.10.0 se verificaron las peticiones en un servidor local con WebGL y DOM. Se revisó la terminal a 390 × 844 y en escritorio. Las cinco vistas mantuvieron la posición y anchura de la navegación y el contenido entre 320 y 1440 px. Pasaron 44 pruebas de interfaz y 80 de Rust por arquitectura, el tipado, el formato y Clippy. Se comprobaron los dos ZIP, sus SHA-256 y el arranque en Windows ARM64 y x64 bajo emulación.
+
 ## Terminal, teclado y títulos en la versión 0.9.0 · 21 de diciembre de 2026
 
 1. Abre Codex y Claude Code en pestañas distintas. Revisa los dibujos al arrancar con WebGL y con DOM. Cambia el tamaño de letra entre 11 y 24 px y vuelve a 14. A 1410 × 930, sin bienvenida ni asistente, la celda de WebGL pasó de 8 × 23 a 8 × 16 px y la terminal de 33 a 48 filas. La celda de DOM midió 8,2 × 16 px. A 14 px se comprobó la proporción de WebGL con escalas del 100 %, 125 %, 150 %, 175 % y 200 %.

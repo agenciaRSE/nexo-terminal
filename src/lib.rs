@@ -14,5 +14,7 @@ pub mod projects;
 pub mod providers;
 pub mod router;
 pub mod terminal;
+#[cfg(all(windows, feature = "desktop"))]
+mod terminal_links;
 #[cfg(feature = "desktop")]
 pub use desktop::run;

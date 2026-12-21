@@ -321,6 +321,8 @@ pub fn run() {
             refresh_models,
             #[cfg(windows)]
             crate::folder_picker::pick_folder,
+            #[cfg(windows)]
+            crate::terminal_links::open_terminal_link,
             open_terminal,
             terminal_write,
             terminal_resize,

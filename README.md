@@ -144,6 +144,7 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |
+| Ctrl + clic izquierdo | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
 | Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
 | Ctrl + V | Pegar |
 | Ctrl + ← o → | Mover el cursor por palabras |
@@ -168,6 +169,8 @@ En un cuadro vacío, pulsa **↑** para recuperar el último mensaje. Cada pulsa
 El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria, también si falla la respuesta. Las repeticiones consecutivas se agrupan. Las flechas no recuperan adjuntos ni envían nada al modelo. **Nueva conversación** y **Nueva comparación** borran el historial de su propio cuadro al confirmar. Cerrar la ventana borra ambos.
 
 En la terminal, **Intro** conserva su función normal. Para los agentes que admiten **Alt + Intro** como salto de línea, Nexo también reconoce **Mayús + Intro**. En Git Bash y WSL, la inserción de un salto literal requiere un prompt reconocible de Readline. En CMD y en otros programas la acción depende del editor en uso.
+
+Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** abre la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
 
 La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
 

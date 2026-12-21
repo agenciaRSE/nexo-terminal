@@ -16,6 +16,7 @@ import {
 import type { State } from './state.ts'
 import { providers, type CommandBlock, type Shell, type TerminalClient } from './types.ts'
 import { welcome } from './welcome.ts'
+import { installTerminalLinks } from './terminal-links.ts'
 import { TerminalWords, conptyInput } from './terminal-words.ts'
 
 export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
@@ -113,7 +114,6 @@ export class Pane {
       cursorBlink: false,
       cursorInactiveStyle: 'outline',
       tabStopWidth: 8,
-      linkHandler: { activate: () => note('Los enlaces de la terminal no se abren automáticamente.') },
       windowsPty: { backend: 'conpty' },
       logLevel: 'off',
       rightClickSelectsWord: true,
@@ -203,6 +203,9 @@ export class Pane {
     const term = this.term
     term.loadAddon(this.fit)
     term.loadAddon(this.search)
+    installTerminalLinks(term, this.host, (url) => {
+      void invoke('open_terminal_link', { url }).catch(note)
+    })
     term.open(this.host)
     term.element?.querySelector('textarea')?.setAttribute('aria-label', 'Entrada de ' + this.shell.name)
     term.attachCustomKeyEventHandler((event) => {
