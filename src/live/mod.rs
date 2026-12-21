@@ -111,6 +111,7 @@ impl Journal {
 #[derive(Clone, Serialize, Default, PartialEq, Eq)]
 pub(crate) struct Snapshot {
     titles: BTreeMap<u32, String>,
+    editors: BTreeMap<u32, Provider>,
     failed: bool,
 }
 
@@ -124,6 +125,13 @@ struct Monitor {
 impl Monitor {
     fn poll(&mut self, processes: &[AgentProcess], db: &Store) -> Option<Snapshot> {
         let mut snapshot = Snapshot::default();
+        // Keyboard behavior depends on the interactive client, not the title
+        // printed by the PTY or the availability of its conversation journal.
+        for p in processes {
+            if matches!(p.provider, Provider::Claude | Provider::Codex) {
+                snapshot.editors.insert(p.pane, p.provider);
+            }
+        }
         let (mut changed, failed) = self.observed.poll(processes, db);
         snapshot.failed = failed;
         let mut present = HashMap::new();

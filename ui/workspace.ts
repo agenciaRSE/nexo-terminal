@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import {
   Bug,
   Check,
@@ -34,10 +35,17 @@ export class Workspace {
   private finder = new Finder()
   private host = $('#panes')
   private last = el('div', 'last-action')
-  private status = $('#term-info')
+  private status = el('span', 'session-details')
+  private parent = el('span', 'ellipsis')
+  private leaf = el('span', 'ellipsis')
+  private path = el('span', 'location', this.parent, this.leaf)
+  private folder = button('', () => this.openFolder(), 'folder-picker')
   constructor(state: State, events: Callbacks) {
     this.state = state
     this.events = events
+    this.folder.setAttribute('aria-haspopup', 'dialog')
+    this.folder.append(icon(Folder, 14), this.path, icon(ChevronDown, 13))
+    $('#term-info').append(this.folder, this.status)
     const tabs = $('#tabs')
     new ResizeObserver(() => {
       tabs
@@ -77,14 +85,41 @@ export class Workspace {
       }
     })
   }
-  titles(names: Record<number, string>) {
-    for (const tab of this.tabs) for (const p of tab.panes) p.setAgentTitle(names[p.id] ?? '')
+  updateSessions(names: Record<number, string>, editors: Record<number, 'claude' | 'codex'>) {
+    for (const tab of this.tabs)
+      for (const p of tab.panes) {
+        p.setAgentTitle(names[p.id] ?? '')
+        p.editor = editors[p.id]
+      }
   }
   get active() {
     return this.tab?.active
   }
   get liveCount() {
     return this.tabs.flatMap((t) => t.panes).filter((p) => !p.ended).length
+  }
+  private hasRoom() {
+    if (this.liveCount < 16) return true
+    note('Se permiten hasta 16 sesiones abiertas.')
+    return false
+  }
+  private async openFolder() {
+    if (this.folder.disabled || !this.hasRoom()) return
+    const pane = this.active
+    const current = pane?.cwd || this.state.prefs.startupFolder || this.state.data.home
+    this.folder.disabled = true
+    try {
+      const path = await invoke<string | null>('pick_folder', { current })
+      if (!path) return
+      if (this.state.page !== 'terminal') this.state.show('terminal')
+      if ($('#workspace').inert) this.events.run('assistant')
+      // Start a separate process with a literal cwd. The current PTY may be running an agent.
+      this.add(pane?.shell.id, path)
+    } finally {
+      this.folder.disabled = false
+      if (this.state.page === 'terminal' && this.active && !$('#workspace').inert) this.focus()
+      else this.folder.focus()
+    }
   }
   private create(tab: Tab, shell: Shell, folder: string, show: boolean) {
     const p: Pane = new Pane(
@@ -138,10 +173,7 @@ export class Workspace {
       note('No se encontró el intérprete. Revisa los ajustes.')
       return
     }
-    if (this.liveCount >= 16) {
-      note('Se permiten hasta 16 sesiones abiertas.')
-      return
-    }
+    if (!this.hasRoom()) return
     if (split && this.tab) {
       if (this.tab.panes.length === 2) {
         note('Esta pestaña ya tiene dos paneles.')
@@ -203,8 +235,16 @@ export class Workspace {
   private refresh() {
     const p = this.active
     this.last.replaceChildren()
+    const kind = p && ['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual' : 'Carpeta inicial'
+    const action = 'Abrir carpeta en una pestaña nueva' + (p ? ' de ' + p.shell.name : '')
+    const path = p?.cwd || 'Abrir carpeta'
+    const cut = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
+    this.parent.textContent = cut > 0 ? path.slice(0, cut) : ''
+    this.leaf.textContent = cut > 0 ? path.slice(cut) : path
+    this.folder.title = p ? kind + ' · ' + p.cwd + '\n' + action : action
+    this.folder.setAttribute('aria-label', p ? action + '. ' + kind + ' ' + p.cwd : action)
     if (!p) {
-      this.status.replaceChildren(el('span', '', 'Sin sesiones'))
+      this.status.replaceChildren()
       return
     }
     const recent = p.blocks[0]
@@ -226,13 +266,8 @@ export class Workspace {
           )
       this.last.append(action)
     }
-    const info = el('span', 'location ellipsis', p.cwd)
-    info.title =
-      (['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual · ' : 'Carpeta inicial · ') + p.cwd
     const dims = el('span', 'dimensions', `${p.term.cols} × ${p.term.rows}`)
     this.status.replaceChildren(
-      icon(Folder, 14),
-      info,
       el('span', 'status-sep'),
       el('span', 'status-shell', p.shell.name),
       dims,

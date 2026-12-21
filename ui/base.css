@@ -448,6 +448,20 @@ footer > div {
 #term-info {
   flex: 1;
 }
+.session-details {
+  display: contents;
+}
+.folder-picker {
+  min-width: 24px;
+  height: 26px;
+  padding: 0 5px;
+  margin-left: -6px;
+  gap: 7px;
+  border-radius: 5px;
+}
+.folder-picker:is(:hover, :focus-visible) svg {
+  color: var(--mint);
+}
 #app-info {
   flex-shrink: 0;
 }
@@ -459,6 +473,14 @@ footer > div {
 .location,
 .dimensions {
   font-family: var(--mono);
+}
+.location {
+  display: flex;
+  min-width: 0;
+}
+.location > :last-child {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .status-shell,
 .dimensions,
@@ -515,6 +537,10 @@ dialog::backdrop {
 .dialog-actions {
   justify-content: flex-end;
   margin-top: 3px;
+}
+.confirm .dialog-actions button:focus {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
 }
 .route-dialog[open] {
   display: flex;

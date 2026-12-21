@@ -127,6 +127,8 @@ Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos 
 
 PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
 
+Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra ubicación en Windows. **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
+
 [Ver una orden de PowerShell con su duración, resultado y salida](docs/capturas/bloques.png)
 
 | Atajo | Acción |
@@ -140,6 +142,10 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Ctrl + Mayús + F | Buscar en la sesión |
 | Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
 | Ctrl + V | Pegar |
+| Ctrl + ← o → | Mover el cursor por palabras |
+| Ctrl + Mayús + ← o → | Ampliar o reducir la selección por palabras |
+| Ctrl + Retroceso o Ctrl + Supr | Borrar la palabra anterior o la siguiente |
+| Flechas, Intro y Esc | Cambiar la opción, confirmar o cancelar en la revisión de pegado |
 | Ctrl + Mayús + C o V | Copiar o pegar con el atajo alternativo |
 | Ctrl + Mayús + L | Limpiar consola y bloques |
 | Ctrl + Mayús + A | Mostrar u ocultar el asistente |
@@ -153,7 +159,9 @@ En un cuadro vacío, pulsa **↑** para recuperar el último mensaje. Cada pulsa
 
 El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria, también si falla la respuesta. Las repeticiones consecutivas se agrupan. Las flechas no recuperan adjuntos ni envían nada al modelo. **Nueva conversación** y **Nueva comparación** borran el historial de su propio cuadro al confirmar. Cerrar la ventana borra ambos.
 
-La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Las búsquedas y las selecciones generadas por el programa dejan el portapapeles intacto. Al pegar texto multilínea o con caracteres de control se solicita confirmación. En Ajustes puedes configurar el intérprete, la carpeta inicial, el cursor, el número de líneas, el modo de lector de pantalla y el renderizado.
+La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
+
+Al pegar varias líneas o caracteres de control se abre una revisión con **Pegar texto** seleccionado. Comprueba el contenido antes de pulsar **Intro**. Según el programa activo, los saltos de línea pueden ejecutar comandos. Una flecha cambia a **Cancelar** y **Esc** vuelve a la terminal sin pegar.
 
 ## Desarrollo
 

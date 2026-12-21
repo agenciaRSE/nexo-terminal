@@ -1,3 +1,8 @@
+# Windows PowerShell can expand brackets in the starting path as wildcards.
+# The working directory inherited from ConPTY still has the literal name.
+if ($PWD.Path -ne [Environment]::CurrentDirectory) {
+    Set-Location -LiteralPath ([Environment]::CurrentDirectory)
+}
 $global:__nexoLastHistory = -1
 function global:prompt {
     $ok = $?

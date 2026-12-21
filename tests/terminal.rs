@@ -64,6 +64,28 @@ fn separate_consoles_keep_state_and_close_independently() {
 }
 
 #[test]
+fn powershell_starts_in_the_literal_folder_selected_for_a_new_tab() {
+    let root = tempfile::tempdir().unwrap();
+    let name = "Diseño de pruebas & García [2]";
+    let path = root.path().join(name);
+    std::fs::create_dir(&path).unwrap();
+    let pool = Terminals::default();
+    let (tx, rx) = channel();
+    pool.open(
+        1,
+        "powershell",
+        Some(path.to_str().unwrap().into()),
+        240,
+        26,
+        move |packet| tx.send(packet).is_ok(),
+    )
+    .unwrap();
+    let prompt = read(&pool, 1, &rx, name);
+    pool.close_all();
+    assert!(prompt.contains("NEXO;"));
+}
+
+#[test]
 fn powershell_reports_completed_commands_and_reads_interactive_input() {
     let pool = Terminals::default();
     let rx = open(&pool, 3, "powershell");

@@ -8,6 +8,7 @@ import { paneTitle, formatTime, hasBreaks, readRows, parsePrompt, safeCommand } 
 import type { State } from './state.ts'
 import type { CommandBlock, Shell } from './types.ts'
 import { welcome } from './welcome.ts'
+import { TerminalWords } from './terminal-words.ts'
 
 export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
 type Actions = {
@@ -48,6 +49,7 @@ export class Pane {
   root = el('div', 'pane')
   host = el('div', 'term-host')
   term: Terminal
+  editor?: 'claude' | 'codex'
   shell: Shell
   state: State
   actions: Actions
@@ -65,6 +67,8 @@ export class Pane {
   private agentTitle = ''
   private oscTitle = ''
   private selection = new AbortController()
+  private words: TerminalWords
+  private reviewingPaste = false
   private dragging = false
   private observer: ResizeObserver
   private intro?: HTMLElement
@@ -102,6 +106,7 @@ export class Pane {
       logLevel: 'off',
       rightClickSelectsWord: true,
     })
+    this.words = new TerminalWords(this.term)
     this.heading.append(
       icon(SquareTerminal, 15),
       this.caption,
@@ -148,6 +153,7 @@ export class Pane {
     this.host.addEventListener(
       'mousedown',
       (e) => {
+        this.words.reset()
         this.dragging = e.isTrusted && e.button === 0 && this.state.prefs.copyOnSelect
       },
       options,
@@ -181,7 +187,33 @@ export class Pane {
     term.loadAddon(this.search)
     term.open(this.host)
     term.element?.querySelector('textarea')?.setAttribute('aria-label', 'Entrada de ' + this.shell.name)
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== 'keydown' || !this.ready || this.ended) return true
+      const data = this.words.key(event, this.editor ?? this.shell.id)
+      if (data === undefined) return true
+      event.preventDefault()
+      event.stopPropagation()
+      if (data) this.write(data)
+      return false
+    })
+    term.onSelectionChange(() => {
+      // xterm clears its selection just before delivering a printable key.
+      if (!term.hasSelection())
+        queueMicrotask(() => {
+          if (!term.hasSelection()) this.words.reset()
+        })
+    })
     term.onData((s) => {
+      // The confirmation belongs to this pane. A temporary focus report
+      // makes Claude hide its caret before the replacement can be checked.
+      if (s === '\x1b[I' || s === '\x1b[O') {
+        if (!this.reviewingPaste) this.write(s)
+        return
+      }
+      if (s.startsWith('\x1b[200~') || (s && s.charCodeAt(0) >= 32 && s !== '\x7f')) {
+        const erase = this.words.replace(this.editor ?? this.shell.id)
+        if (erase) this.write(erase)
+      } else this.words.reset()
       if (s.includes('\r') && !['powershell', 'pwsh'].includes(this.shell.id)) this.intro?.remove()
       if (!this.ready && !this.ended) {
         this.initialCommands.push(s)
@@ -321,6 +353,8 @@ export class Pane {
       this.marker?.dispose()
     }
     this.marker = marker
+    this.editor = undefined
+    this.words.reset()
     this.cwd = block.cwd
     this.oscTitle = ''
     this.refreshTitle()
@@ -385,20 +419,26 @@ export class Pane {
       })
   }
   async paste(text: string) {
-    if (!text || this.ended || this.disposed) return
+    if (!text || this.ended || this.disposed || this.reviewingPaste) return
     if (text.length > 512000) {
       note('Divide el texto en partes de menos de 512.000 caracteres.')
       return
     }
     if (hasBreaks(text)) {
-      const ok = await confirmDialog(
-        'Revisar antes de pegar',
-        'Este texto contiene saltos de línea o caracteres de control que podrían ejecutar comandos en la sesión.',
-        'Pegar texto',
-        text,
-        true,
-      )
-      if (!ok) return
+      this.reviewingPaste = true
+      try {
+        const ok = await confirmDialog(
+          'Revisar antes de pegar',
+          'Este texto contiene saltos de línea o caracteres de control que podrían ejecutar comandos en la sesión.',
+          'Pegar texto',
+          text,
+          true,
+          'action',
+        )
+        if (!ok || this.ended || this.disposed) return
+      } finally {
+        this.reviewingPaste = false
+      }
     }
     this.term.focus()
     this.term.paste(text)

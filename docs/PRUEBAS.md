@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Carpetas y teclado en la versión 0.8.0 · 21 de diciembre de 2026
+
+1. Pulsa la carpeta de la barra inferior con una sesión abierta. Cancela y comprueba que conservas la vista, el intérprete y el texto en curso. Repite desde Ajustes, elige una carpeta llamada `Diseño de pruebas & García [2]` y confirma **Abrir en Terminal**. La pestaña nueva debe empezar en esa ruta con el mismo intérprete. Repite con PowerShell, CMD y Git Bash. Al cerrar todas las pestañas, **Abrir carpeta** inicia una con el intérprete predeterminado.
+2. Escribe `uno dos tres`. Prueba Ctrl + ← y →. Desde el final, Ctrl + Mayús + ← selecciona «tres», otra pulsación amplía a «dos tres» y Ctrl + Mayús + → vuelve a «tres». Copia con Ctrl + C y sustituye la palabra escribiendo. Prueba Ctrl + Retroceso y Ctrl + Supr. Con el cursor en un proceso de prueba y sin selección, Ctrl + C debe seguir interrumpiéndolo.
+3. En Claude Code y Codex pulsa Ctrl + V con dos líneas de prueba. Comprueba el foco inicial en **Pegar texto**, las cuatro flechas, Intro y Esc. Cancelar debe mantener el texto y su selección. Aceptar debe sustituir la selección y permitir editar la segunda línea. Al cerrar una sesión el foco inicial sigue en **Cancelar**.
+
+Se probaron los clientes interactivos en WebView2 con perfiles aislados. El envío de prueba de Claude Code al servidor local y los hooks de Puente en Claude Code y Codex funcionaron desde Nexo sin elevación. Para WSL se probó el formato de la línea de entrada en `qa/terminal-words.test.mjs`. Este equipo no tenía ninguna distribución instalada.
+
+Pasaron 31 pruebas de interfaz y 73 de Rust por arquitectura, además del tipado, el formato y Clippy. Se revisaron las cinco vistas por tramos a 390 × 844 y de nuevo en escritorio. La navegación y el contenido mantuvieron su posición y anchura sin desbordamiento horizontal a 320, 390, 768, 1024, 1320 y 1440 píxeles.
+
+Se verificaron los ZIP y sus SHA-256. En los portátiles ARM64 y x64 se comprobó el arranque, el acceso al selector de carpeta, Comparar, Ajustes y los nueve proveedores de Analíticas.
+
 ## Historial con flechas en la versión 0.7.0 · 21 de diciembre de 2026
 
 Ejecuta `node --test qa/prompt-history.test.mjs` para repetir las siete pruebas del historial. Para probarlo en WebView2, usa el perfil aislado con `qa/provider.mjs` descrito más abajo.

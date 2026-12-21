@@ -319,6 +319,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             refresh_models,
+            #[cfg(windows)]
+            crate::folder_picker::pick_folder,
             open_terminal,
             terminal_write,
             terminal_resize,

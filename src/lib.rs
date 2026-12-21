@@ -4,6 +4,8 @@ pub mod analytics;
 #[cfg(feature = "desktop")]
 mod desktop;
 #[cfg(all(windows, feature = "desktop"))]
+mod folder_picker;
+#[cfg(all(windows, feature = "desktop"))]
 mod live;
 #[cfg(feature = "desktop")]
 mod notify;

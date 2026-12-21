@@ -64,8 +64,13 @@ async function start() {
     state.show('terminal')
     assistant.show()
   })
-  await listen<{ titles: Record<number, string>; failed: boolean }>('terminal-usage', ({ payload }) => {
-    workspace.titles(payload.titles)
+  type Sessions = {
+    titles: Record<number, string>
+    editors: Record<number, 'claude' | 'codex'>
+    failed: boolean
+  }
+  await listen<Sessions>('terminal-usage', ({ payload }) => {
+    workspace.updateSessions(payload.titles, payload.editors)
     if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
     state.dispatchEvent(new Event('usage'))
   })

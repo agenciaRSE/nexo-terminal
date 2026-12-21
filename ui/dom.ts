@@ -122,6 +122,7 @@ export function confirmDialog(
   action: string,
   raw?: string,
   danger = false,
+  initial: 'cancel' | 'action' = 'cancel',
 ): Promise<boolean> {
   const { dialog, body } = modal(title, 'confirm')
   body.append(el('p', '', description))
@@ -133,9 +134,18 @@ export function confirmDialog(
     danger ? 'danger' : 'primary',
     danger ? undefined : Check,
   )
-  body.append(el('div', 'dialog-actions', cancel, go))
+  const actions = el('div', 'dialog-actions', cancel, go)
+  actions.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault()
+      if (!event.repeat) (event.target === go ? cancel : go).focus()
+    }
+  })
+  const first = initial === 'action' ? go : cancel
+  first.autofocus = true
+  body.append(actions)
   dialog.showModal()
-  cancel.focus()
   return new Promise((resolve) =>
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true }),
   )
