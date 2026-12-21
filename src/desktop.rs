@@ -19,6 +19,10 @@ struct Desktop {
     agents: Agents,
     store: Arc<Store>,
     persistent: bool,
+    #[cfg(windows)]
+    worker: crate::live::Worker,
+    #[cfg(windows)]
+    history: Arc<std::sync::Mutex<crate::live::History>>,
 }
 #[derive(Serialize)]
 struct Boot {
@@ -115,15 +119,23 @@ async fn ask(
     expected: Vec<String>,
     events: Channel<Event>,
 ) -> Result<Status, String> {
+    let mut last = None;
     let result = state
         .agents
         .run(id, request, &expected, |event| {
+            if let Event::Start { step, .. } = &event {
+                last = Some((step.agent, step.model.provider));
+            }
             if events.send(event).is_err() {
                 state.agents.cancel(id)
             }
         })
         .await
         .map_err(public)?;
+    // A second opinion still belongs to the same consultation.
+    if let Some((role, provider)) = last {
+        crate::notify::integrated(None, id, role, provider, result);
+    }
     events.send(Event::End).map_err(public)?;
     Ok(result)
 }
@@ -137,11 +149,32 @@ struct SessionEvent {
 async fn compare(
     state: State<'_, Desktop>,
     comparison: Comparison,
+    retry_slot: Option<u32>,
     events: Channel<SessionEvent>,
 ) -> Result<(), String> {
+    let models = state.agents.models();
+    let labels = comparison
+        .sessions
+        .iter()
+        .enumerate()
+        .filter_map(|(index, s)| {
+            let slot = if comparison.retry {
+                retry_slot.unwrap_or(0).min(3)
+            } else {
+                index as u32
+            };
+            let model = models.iter().find(|m| m.key == s.model)?;
+            Some((s.id, slot, s.agent, model.provider))
+        })
+        .collect::<Vec<_>>();
     state
         .agents
         .compare(comparison, |id, event| {
+            if let Event::Finish { status, .. } = &event
+                && let Some(&(_, slot, role, provider)) = labels.iter().find(|s| s.0 == id)
+            {
+                crate::notify::integrated(Some(slot), id, role, provider, *status);
+            }
             if events.send(SessionEvent { id, event }).is_err() {
                 state.agents.cancel(id);
             }
@@ -173,11 +206,27 @@ fn cancel(state: State<'_, Desktop>, id: u32) {
 }
 
 #[tauri::command]
-async fn report(state: State<'_, Desktop>, days: u32) -> Result<Report, String> {
+async fn report(
+    state: State<'_, Desktop>,
+    days: u32,
+    device: Option<bool>,
+) -> Result<Report, String> {
     let store = state.store.clone();
-    tauri::async_runtime::spawn_blocking(move || store.report(days, now_ms()).map_err(public))
-        .await
-        .map_err(public)?
+    let include = device.unwrap_or(true);
+    #[cfg(windows)]
+    let history = state.history.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        if include {
+            history
+                .lock()
+                .map_err(|_| "No se pudo leer el historial local.")?
+                .sync(&store);
+        }
+        store.scoped_report(days, now_ms(), include).map_err(public)
+    })
+    .await
+    .map_err(public)?
 }
 #[tauri::command]
 async fn rate_response(
@@ -197,12 +246,15 @@ async fn export_csv(
     app: tauri::AppHandle,
     state: State<'_, Desktop>,
     days: u32,
+    device: Option<bool>,
 ) -> Result<String, String> {
     let folder = app.path().download_dir().map_err(public)?;
     let store = state.store.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let now = now_ms();
-        let data = store.report(days, now).map_err(public)?;
+        let data = store
+            .scoped_report(days, now, device.unwrap_or(true))
+            .map_err(public)?;
         if data.models.is_empty() {
             return Err("No hay datos para exportar.".into());
         }
@@ -233,8 +285,21 @@ pub fn run() {
             let persistent = result.is_ok();
             let store = Arc::new(result.or_else(|_| Store::memory())?);
             let agents = Agents::new(store.clone(), Catalog::installed());
+            let terminals: Arc<Terminals> = Arc::default();
+            #[cfg(windows)]
+            let worker = {
+                use tauri::Emitter;
+                let handle = app.handle().clone();
+                crate::live::Worker::start(terminals.clone(), store.clone(), move |event| {
+                    let _ = handle.emit("terminal-usage", event);
+                })
+            };
             app.manage(Desktop {
-                terminals: Arc::default(),
+                terminals,
+                #[cfg(windows)]
+                worker,
+                #[cfg(windows)]
+                history: Arc::default(),
                 agents,
                 store,
                 persistent,
@@ -247,6 +312,8 @@ pub fn run() {
             {
                 state.agents.stop_all();
                 state.terminals.close_all();
+                #[cfg(windows)]
+                state.worker.stop();
             }
         })
         .invoke_handler(tauri::generate_handler![

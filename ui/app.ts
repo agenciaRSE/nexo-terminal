@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ChartNoAxesColumn,
@@ -62,6 +63,11 @@ async function start() {
   const analytics = new Analytics(state, () => {
     state.show('terminal')
     assistant.show()
+  })
+  await listen<{ titles: Record<number, string>; failed: boolean }>('terminal-usage', ({ payload }) => {
+    workspace.titles(payload.titles)
+    if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
+    state.dispatchEvent(new Event('usage'))
   })
   let confirming = false
   async function closeApp() {
@@ -148,7 +154,17 @@ async function start() {
     'keydown',
     (e) => {
       if (e.defaultPrevented || document.querySelector('dialog[open]')) return
-      const cmd = shortcut(e)
+      const inConsole = e.target instanceof Element && Boolean(e.target.closest('.xterm'))
+      const cmd = shortcut(e, inConsole && workspace.active?.term.hasSelection())
+      // Keep native clipboard shortcuts in forms and selectable answers.
+      if ((cmd === 'copy' || cmd === 'paste') && !inConsole) return
+      // Keep WebView2's native paste gesture. Block xterm's key handler,
+      // but leave the browser default enabled so Pane can review the paste
+      // event without requesting permission to read the clipboard.
+      if (cmd === 'paste' && !e.shiftKey) {
+        e.stopImmediatePropagation()
+        return
+      }
       const inForm =
         e.target instanceof HTMLElement &&
         e.target.matches('input,textarea,select') &&

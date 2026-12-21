@@ -38,6 +38,7 @@ pub struct Usage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
+    Running,
     Ok,
     Error,
     Cancelled,
@@ -45,6 +46,7 @@ pub enum Status {
 impl Status {
     fn id(self) -> &'static str {
         match self {
+            Self::Running => "running",
             Self::Ok => "ok",
             Self::Error => "error",
             Self::Cancelled => "cancelled",
@@ -65,6 +67,7 @@ pub struct Measurement {
 #[derive(Debug, Serialize)]
 pub struct Recent {
     pub started: i64,
+    pub origin: &'static str,
     pub agent: String,
     pub provider: String,
     pub model: String,
@@ -78,6 +81,7 @@ pub struct Recent {
 #[serde(rename_all = "camelCase")]
 pub struct Stats {
     pub calls: u64,
+    pub running: u64,
     pub ok: u64,
     pub errors: u64,
     pub cancelled: u64,
@@ -100,6 +104,7 @@ impl Stats {
     fn add(&mut self, r: &Recent) {
         self.calls += 1;
         match r.status {
+            Status::Running => self.running += 1,
             Status::Ok => {
                 self.ok += 1;
                 self.durations.push(r.duration)
@@ -164,6 +169,7 @@ fn groups(map: Groups, sort: bool) -> Vec<Group> {
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub tasks: usize,
+    pub external: usize,
     pub summary: Stats,
     pub models: Vec<Group>,
     pub providers: Vec<Group>,
@@ -185,7 +191,7 @@ impl Report {
             format!("\"{prefix}{s}\"")
         }
         let mut csv = String::from(
-            "\u{feff}Desde;Hasta;Proveedor;Modelo;Llamadas;Correctas;Errores;Canceladas;Duración media (ms);P95 (ms);Llamadas con tokens;Entrada;Salida;En caché;Llamadas con coste;Coste comunicado (USD);Valoraciones;Útiles\r\n",
+            "\u{feff}Desde;Hasta;Proveedor;Modelo;Llamadas;Correctas;Errores;Canceladas;Duración media (ms);P95 (ms);Llamadas con tokens;Entrada;Salida;En caché;Llamadas con coste;Coste comunicado (USD);Valoraciones;Útiles;En curso\r\n",
         );
         let from = self.days.first().map_or("", |d| d.name.as_str());
         let to = self.days.last().map_or("", |d| d.name.as_str());
@@ -217,7 +223,7 @@ impl Report {
             };
             let _ = write!(
                 csv,
-                "{from};{to};{};{};{};{};{};{};{};{};{};{};{};{};{};{price};{};{}\r\n",
+                "{from};{to};{};{};{};{};{};{};{};{};{};{};{};{};{};{price};{};{};{}\r\n",
                 cell(&g.provider),
                 cell(&g.name),
                 s.calls,
@@ -232,7 +238,8 @@ impl Report {
                 cached,
                 s.billed,
                 s.rated,
-                s.helpful
+                s.helpful,
+                s.running
             );
         }
         csv
@@ -253,6 +260,7 @@ impl Store {
             "PRAGMA journal_mode=WAL;
             PRAGMA synchronous=NORMAL;
             PRAGMA secure_delete=ON;
+            PRAGMA temp_store=MEMORY;
             PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS runs(
                 id INTEGER PRIMARY KEY,
@@ -267,6 +275,12 @@ impl Store {
                 input INTEGER, output INTEGER, cached INTEGER, usd REAL
             ) STRICT;
             CREATE INDEX IF NOT EXISTS runs_started ON runs(started);
+            CREATE TEMP TABLE live AS SELECT * FROM runs WHERE 0;
+            CREATE UNIQUE INDEX temp.live_task ON live(task);
+            CREATE INDEX IF NOT EXISTS runs_request ON runs(requested);
+            CREATE TABLE IF NOT EXISTS history_reset(id INTEGER PRIMARY KEY, cleared INTEGER NOT NULL);
+            CREATE TEMP TABLE external AS SELECT * FROM runs WHERE 0;
+            CREATE UNIQUE INDEX temp.external_key ON external(requested);
             CREATE INDEX IF NOT EXISTS runs_task ON runs(task,agent);
             CREATE TABLE IF NOT EXISTS feedback(
                 run INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
@@ -276,6 +290,13 @@ impl Store {
         Ok(Self(Mutex::new(db)))
     }
     pub fn record(&self, r: &Measurement) -> Result<()> {
+        self.save(r, false)
+    }
+    #[cfg(all(windows, feature = "desktop"))]
+    pub(crate) fn external(&self, r: &Measurement) -> Result<()> {
+        self.save(r, true)
+    }
+    fn save(&self, r: &Measurement, external: bool) -> Result<()> {
         ensure!(
             r.model.len() <= 160 && r.key.len() <= 192 && r.duration <= 86_400_000,
             "Metadatos fuera de rango."
@@ -289,9 +310,67 @@ impl Store {
                 && u.usd.is_none_or(|x| (0.0..=1_000_000.0).contains(&x)),
             "Consumo fuera de rango."
         );
-        self.0.lock().unwrap().execute("INSERT INTO runs (task,started,agent,provider,model,requested,duration,status,input,output,cached,usd)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",params![r.task,r.started,r.agent.id(),r.provider.id(),r.model,r.key,r.duration as u32,r.status.id(),u.input.map(|n|n as u32),u.output.map(|n|n as u32),u.cached.map(|n|n as u32),u.usd])?;
+        // The connection lock makes the hand-off from live to saved atomic for readers.
+        // A temporary row never survives a crash or appears as a successful response.
+        let db = self.0.lock().unwrap();
+        let sql = if external {
+            // Reconstructed history is session-local. A confirmed Nexo measurement
+            // always wins, regardless of which reader saw the event first.
+            if db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM runs WHERE requested=?1
+                UNION ALL SELECT 1 FROM live WHERE requested=?1
+                UNION ALL SELECT 1 FROM history_reset WHERE cleared>=?2)",
+                (&r.key, r.started),
+                |row| row.get::<_, bool>(0),
+            )? {
+                return Ok(());
+            }
+            "INSERT OR REPLACE INTO external(task,started,agent,provider,model,requested,duration,status,input,output,cached,usd)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
+        } else if r.status == Status::Running {
+            "INSERT OR REPLACE INTO live(task,started,agent,provider,model,requested,duration,status,input,output,cached,usd)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
+        } else {
+            db.execute("DELETE FROM live WHERE task=?", [r.task])?;
+            "INSERT INTO runs(task,started,agent,provider,model,requested,duration,status,input,output,cached,usd)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
+        };
+        if !external && r.key.starts_with("cli:") {
+            db.execute("DELETE FROM external WHERE requested=?", [&r.key])?;
+        }
+        db.execute(
+            sql,
+            params![
+                r.task,
+                r.started,
+                r.agent.id(),
+                r.provider.id(),
+                r.model,
+                r.key,
+                r.duration as u32,
+                r.status.id(),
+                u.input.map(|n| n as u32),
+                u.output.map(|n| n as u32),
+                u.cached.map(|n| n as u32),
+                u.usd
+            ],
+        )?;
         Ok(())
+    }
+    #[cfg(all(windows, feature = "desktop"))]
+    pub(crate) fn hide_external(&self, task: i64) {
+        let _ = self
+            .0
+            .lock()
+            .unwrap()
+            .execute("DELETE FROM external WHERE task=?", [task]);
+    }
+    pub(crate) fn discard_live(&self, task: i64) {
+        let _ = self
+            .0
+            .lock()
+            .unwrap()
+            .execute("DELETE FROM live WHERE task=?", [task]);
     }
     pub fn rate(&self, task: i64, agent: Agent, value: Option<bool>) -> Result<()> {
         use rusqlite::OptionalExtension;
@@ -313,7 +392,19 @@ impl Store {
     }
     pub fn clear(&self) -> Result<()> {
         let db = self.0.lock().unwrap();
-        db.execute_batch("DELETE FROM runs; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        ensure!(
+            !db.query_row("SELECT EXISTS(SELECT 1 FROM live)", [], |r| r
+                .get::<_, bool>(0))?,
+            "Espera a que terminen las tareas antes de borrar el historial."
+        );
+        let tx = db.unchecked_transaction()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO history_reset(id,cleared) VALUES(1,?)",
+            [now_ms()],
+        )?;
+        tx.execute_batch("DELETE FROM runs; DELETE FROM external;")?;
+        tx.commit()?;
+        db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
         Ok(())
     }
 
@@ -322,7 +413,7 @@ impl Store {
         let mut stmt=db.prepare_cached("SELECT requested,agent,count(*),sum(status='error'),
             CAST(coalesce(avg(CASE WHEN status='ok' THEN duration END),0) AS INTEGER),
             count(helpful),coalesce(sum(helpful),0)
-            FROM runs LEFT JOIN feedback ON run=runs.id WHERE started BETWEEN ? AND ? AND status!='cancelled' GROUP BY requested,agent")?;
+            FROM runs LEFT JOIN feedback ON run=runs.id WHERE started BETWEEN ? AND ? AND status!='cancelled' AND requested!='' AND substr(requested,1,4)!='cli:' GROUP BY requested,agent")?;
         let rows = stmt.query_map((now - 30 * 86_400_000, now), |r| {
             Ok(History {
                 key: r.get(0)?,
@@ -338,6 +429,9 @@ impl Store {
     }
 
     pub fn report(&self, span: u32, now: i64) -> Result<Report> {
+        self.scoped_report(span, now, false)
+    }
+    pub fn scoped_report(&self, span: u32, now: i64, device: bool) -> Result<Report> {
         ensure!([7, 30, 90].contains(&span), "Periodo no admitido.");
         let db = self.0.lock().unwrap();
         let mut days = Groups::new();
@@ -349,10 +443,17 @@ impl Store {
             days.insert((day?, String::new()), Stats::default());
         }
         let start = days.first_key_value().unwrap().0.0.clone();
-        let mut stmt=db.prepare_cached("SELECT task,started,agent,provider,model,duration,status,input,output,cached,usd,
-            date(started/1000,'unixepoch','localtime'), helpful FROM runs LEFT JOIN feedback ON run=runs.id
-            WHERE started BETWEEN unixepoch(?1,'utc')*1000 AND ?2 ORDER BY started DESC, id DESC")?;
-        let mut rows = stmt.query((start, now))?;
+        let mut stmt = db.prepare_cached(
+            "SELECT task,started,agent,provider,model,duration,status,input,output,cached,usd,
+            date(started/1000,'unixepoch','localtime'), helpful,history,substr(requested,1,4)='cli:' FROM
+            (SELECT *,0 AS history FROM runs UNION ALL SELECT *,0 FROM live
+              UNION ALL SELECT *,1 FROM external WHERE ?3 AND NOT EXISTS
+              (SELECT 1 FROM runs WHERE runs.requested=external.requested)) AS activity
+            LEFT JOIN feedback ON run=activity.id
+            WHERE started BETWEEN unixepoch(?1,'utc')*1000 AND ?2 ORDER BY started DESC, id DESC",
+        )?;
+        let mut rows = stmt.query((start, now, device))?;
+        let mut external = 0;
         let mut tasks = HashSet::new();
         let mut recent = Vec::new();
         let mut summary = Stats::default();
@@ -361,17 +462,32 @@ impl Store {
         let mut agents = Groups::new();
         while let Some(row) = rows.next()? {
             tasks.insert(row.get::<_, i64>(0)?);
+            let status = match row.get::<_, String>(6)?.as_str() {
+                "running" => Status::Running,
+                "ok" => Status::Ok,
+                "cancelled" => Status::Cancelled,
+                _ => Status::Error,
+            };
+            let started = row.get(1)?;
             let r = Recent {
-                started: row.get(1)?,
+                started,
+                origin: if row.get::<_, bool>(13)? {
+                    external += 1;
+                    "local"
+                } else if row.get::<_, bool>(14)? {
+                    "terminal"
+                } else {
+                    "nexo"
+                },
                 agent: row.get(2)?,
                 provider: row.get(3)?,
                 model: row.get(4)?,
-                duration: row.get::<_, u32>(5)?.into(),
-                status: match row.get::<_, String>(6)?.as_str() {
-                    "ok" => Status::Ok,
-                    "cancelled" => Status::Cancelled,
-                    _ => Status::Error,
+                duration: if status == Status::Running {
+                    now.saturating_sub(started) as u64
+                } else {
+                    row.get::<_, u32>(5)?.into()
                 },
+                status,
                 usage: Usage {
                     input: row.get::<_, Option<u32>>(7)?.map(u64::from),
                     output: row.get::<_, Option<u32>>(8)?.map(u64::from),
@@ -403,6 +519,7 @@ impl Store {
         summary.finish();
         Ok(Report {
             tasks: tasks.len(),
+            external,
             summary,
             models: groups(models, true),
             providers: groups(providers, true),

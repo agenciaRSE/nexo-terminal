@@ -72,6 +72,12 @@
   padding: 0 10px 0 16px;
   white-space: nowrap;
 }
+.tab-name span {
+  max-width: 24ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tab-name:not(:disabled):hover {
   background: none;
 }

@@ -11,7 +11,7 @@ Terminal de escritorio para Windows con un motor en Rust, cinco agentes y estad�
 3. En **Agentes → Probar asignación** puedes probar el selector sin enviar la pregunta a un proveedor. Incluso si no hay modelos instalados, Nexo te propone el especialista y el nivel de capacidad. Por ejemplo, prueba con *Revisa este cambio de Rust y busca regresiones*.
 4. Abre **Ajustes** para comprobar los modelos detectados. En **Terminal → Asistente**, revisa la propuesta antes de pulsar Intro. El selector permite elegir otro especialista, fijar un modelo o pedir una segunda opinión.
 5. En **Comparar**, escribe la tarea una vez y elige de dos a cuatro sesiones para generar versiones independientes del mismo proyecto.
-6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. La actividad empieza vacía en una instalación nueva.
+6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. **Todo el equipo** recupera los turnos interactivos del historial local, incluso al abrir Nexo por primera vez.
 
 Los paquetes se generan en `release/`. Este repositorio conserva el código, la configuración, las pruebas y el proceso de compilación. Los binarios generados no se incluyen en el historial de Git.
 
@@ -74,19 +74,27 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 - A Claude Code se le pide el modo restringido, sin herramientas ni servidores MCP externos, con las [instrucciones de proyecto](https://code.claude.com/docs/en/memory) en `managed-only` y la [memoria automática desactivada](https://code.claude.com/docs/en/env-vars). Los ajustes se aplican solo al proceso de esa llamada.
 - Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
 - Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
-- El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Los CSV exportados en Descargas se gestionan por separado.
+- El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
 
 ### Analíticas
 
+El contador incluye las tareas en curso. Al abrir la página, **Todo el equipo** combina las métricas de Nexo con los turnos interactivos de Codex y Claude Code del perfil de Windows. También pueden proceder de otros editores o terminales. Las versiones anteriores de Nexo no registraban las pestañas de terminal, así que se desconoce dónde se abrieron esos turnos. **Solo Nexo** limita el informe y el CSV al asistente, Comparar y las sesiones que Nexo ha podido vincular a sus propios paneles.
+
+Nexo consulta los archivos locales de Codex en `CODEX_HOME` y de Claude en `CLAUDE_CONFIG_DIR` (por defecto, `~/.codex` y `~/.claude`). La lectura inicial puede tardar varios segundos. Mientras la página esté abierta, actualiza el historial cada pocos segundos y recibe los cambios de las pestañas. Las métricas reconstruidas se mantienen en memoria y se deduplican por proveedor, sesión e inicio del turno. Se excluyen subagentes y llamadas automáticas reconocibles. Sin un registro compatible o una señal de actividad, un turno puede faltar. Los comandos del intérprete por sí solos no cuentan como tareas.
+
 Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
 
-Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa la CLI, que puede diferir de la factura o de una suscripción. Los tokens en caché se incluyen una sola vez. Las cifras se refieren a solicitudes hechas desde esta aplicación.
+Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa la CLI, que puede diferir de la factura o de una suscripción. Los tokens en caché se incluyen una sola vez.
 
 ![Analíticas de Nexo con datos sintéticos](docs/capturas/analiticas.png)
 
 *La captura utiliza una base aislada con datos sintéticos para ilustrar el panel.*
 
 ## Terminal y atajos
+
+Las pestañas usan el nombre que publica el agente y muestran hasta 26 caracteres, con el nombre completo al pasar el puntero. Si falta, usan el título de la terminal, la carpeta o el intérprete con un número. Un nombre comunicado por el agente puede tardar unos segundos en llegar.
+
+Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos de sesiones en Preferencias. Cada turno registrado en una pestaña genera un aviso con el agente y el título o identificador de sesión. El asistente identifica la consulta y Comparar conserva la letra A–D incluso al reintentar. Nexo envía solo etiquetas de sesión y estado mediante un mensaje local de Windows. Los avisos esperan al desbloqueo del escritorio y están sujetos a la configuración de notificaciones del sistema.
 
 PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
 
@@ -101,7 +109,9 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |
-| Ctrl + Mayús + C o V | Copiar o pegar |
+| Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
+| Ctrl + V | Pegar |
+| Ctrl + Mayús + C o V | Copiar o pegar con el atajo alternativo |
 | Ctrl + Mayús + L | Limpiar consola y bloques |
 | Ctrl + Mayús + A | Mostrar u ocultar el asistente |
 | Ctrl + coma | Ajustes |
@@ -109,7 +119,7 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Mayús + Intro | Nueva línea en el asistente |
 | Ctrl + Intro | Revisar los envíos desde la tarea común de Comparar |
 
-`Ctrl + C` queda disponible para el intérprete. Al pegar texto multilínea o con caracteres de control se solicita confirmación. En Ajustes puedes configurar el intérprete, la carpeta inicial, el cursor, el número de líneas, el modo de lector de pantalla y el renderizado.
+La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Las búsquedas y las selecciones generadas por el programa dejan el portapapeles intacto. Al pegar texto multilínea o con caracteres de control se solicita confirmación. En Ajustes puedes configurar el intérprete, la carpeta inicial, el cursor, el número de líneas, el modo de lector de pantalla y el renderizado.
 
 ## Desarrollo
 

@@ -3,6 +3,10 @@ pub mod agents;
 pub mod analytics;
 #[cfg(feature = "desktop")]
 mod desktop;
+#[cfg(all(windows, feature = "desktop"))]
+mod live;
+#[cfg(feature = "desktop")]
+mod notify;
 pub mod paths;
 pub mod projects;
 pub mod providers;

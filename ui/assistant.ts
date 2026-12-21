@@ -407,6 +407,7 @@ export class Assistant {
       if (event.kind === 'end') return true
       if (id !== this.running) return false
       if (event.kind === 'start') {
+        this.state.dispatchEvent(new Event('usage'))
         message = new Message(
           event.step,
           () => this.bottom(),

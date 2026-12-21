@@ -143,6 +143,11 @@ export function settings(state: State) {
       toggle('Mostrar bienvenida', prefs.welcome, (v) => state.save({ welcome: v })),
     ),
     row(
+      'Copiar al seleccionar',
+      'Copia el texto al soltar el ratón en la terminal. También puedes usar Ctrl + C y Ctrl + V.',
+      toggle('Copiar al seleccionar', prefs.copyOnSelect, (v) => state.save({ copyOnSelect: v })),
+    ),
+    row(
       'Confirmar el cierre',
       'Pregunta antes de cerrar una sesión con procesos abiertos.',
       toggle('Confirmar el cierre', prefs.confirmClose, (v) => state.save({ confirmClose: v })),
@@ -154,7 +159,7 @@ export function settings(state: State) {
       if (
         !(await confirmDialog(
           'Borrar todas las métricas',
-          'Se descartarán los datos de uso y el historial de rendimiento de los modelos en este equipo. Esta acción es irreversible.',
+          'Se borrarán las métricas de Nexo y se excluirán los turnos anteriores del historial local. Los archivos de Codex y Claude Code se conservarán. Esta acción es irreversible.',
           'Borrar datos',
           undefined,
           true,
@@ -191,7 +196,7 @@ export function settings(state: State) {
       'group',
       row(
         'Analíticas de uso',
-        'Se registran el agente, modelo, estado, duración, consumo y las valoraciones opcionales. Nexo no guarda los mensajes ni el contenido de la terminal en la base de datos.',
+        'Nexo guarda el agente, modelo, duración, estado, consumo y valoraciones de sus tareas. «Todo el equipo» también consulta el historial local de Codex y Claude Code en memoria. La base de métricas excluye títulos, mensajes y comandos.',
         clear,
       ),
     ),

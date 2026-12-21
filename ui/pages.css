@@ -544,3 +544,26 @@
 .recent .panel-title span {
   font-size: 12px;
 }
+
+.live-usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  vertical-align: middle;
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.live-usage::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.result.running {
+  color: var(--mint);
+}

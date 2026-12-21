@@ -45,6 +45,13 @@ pub enum Event {
 }
 
 type Active = Mutex<HashMap<u32, watch::Sender<bool>>>;
+// A cancelled future also releases its in-memory measurement.
+struct InFlight<'a>(&'a Store, i64);
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        self.0.discard_live(self.1)
+    }
+}
 struct ActiveTask<'a> {
     jobs: &'a Active,
     id: u32,
@@ -182,6 +189,19 @@ impl Agents {
             let started = now_ms();
             let clock = Instant::now();
             let prompt = instructions(req, &step, draft.as_deref(), output);
+            let _guard = InFlight(&self.store, task);
+            let mut measured = Measurement {
+                task,
+                started,
+                agent: step.agent,
+                provider: step.model.provider,
+                model: step.model.id.clone(),
+                key: step.model.key.clone(),
+                duration: 0,
+                status: Status::Running,
+                usage: Usage::default(),
+            };
+            let _ = self.store.record(&measured);
             emit(Event::Start {
                 index,
                 step: step.clone(),
@@ -216,17 +236,10 @@ impl Agents {
                 Some(Err(error)) => (Status::Error, Usage::default(), Some(error.to_string())),
             };
             let duration = clock.elapsed().as_millis() as u64;
-            let measured = Measurement {
-                task,
-                started,
-                agent: step.agent,
-                provider: step.model.provider,
-                model: model.clone(),
-                key: step.model.key,
-                duration,
-                status,
-                usage,
-            };
+            measured.model = model.clone();
+            measured.duration = duration;
+            measured.status = status;
+            measured.usage = usage;
             let saved = self.store.record(&measured).is_ok();
             if !saved {
                 emit(Event::Notice {

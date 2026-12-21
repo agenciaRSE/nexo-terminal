@@ -51,18 +51,20 @@ export type AgentEvent =
   | { kind: 'notice'; message: string }
   | { kind: 'end' }
 export type Recent = {
+  origin: 'local' | 'terminal' | 'nexo'
   started: number
   agent: Agent
   provider: Provider
   model: string
   duration: number
-  status: Status
+  status: Status | 'running'
   usage: Usage
 }
 export type Stats = {
   rated: number
   helpful: number
   calls: number
+  running: number
   ok: number
   errors: number
   cancelled: number
@@ -79,6 +81,7 @@ export type Stats = {
 }
 export type Group = { name: string; provider: Provider | ''; stats: Stats }
 export type Report = {
+  external: number
   tasks: number
   summary: Stats
   models: Group[]
@@ -100,6 +103,7 @@ export type Settings = {
   welcome: boolean
   cursor: 'block' | 'bar' | 'underline'
   confirmClose: boolean
+  copyOnSelect: boolean
 }
 export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
 export type Page = 'terminal' | 'agents' | 'compare' | 'analytics' | 'settings'

@@ -1,6 +1,6 @@
 [package]
 name = "nexo-terminal"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Terminal de Windows con agentes especializados y analíticas locales"
@@ -24,7 +24,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 portable-pty = "0.9"
 tokio = { version = "1", features = ["process", "io-util", "time", "sync", "rt-multi-thread", "macros", "net"] }
 tauri = { version = "2", optional = true }
-time = "0.3"
+time = { version = "0.3", features = ["parsing"] }
 anyhow = "1"
 tempfile = "3"
 crossbeam-channel = "0.5"
@@ -34,7 +34,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading","Win32_System_Diagnostics_ToolHelp","Win32_System_IO","Wdk_Storage_FileSystem", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange"] }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true }

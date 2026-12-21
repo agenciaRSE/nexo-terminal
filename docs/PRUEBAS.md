@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Actividad de terminal y avisos en la versión 0.4.0 · 21 de diciembre de 2026
+
+- **Historial**. Se contrastaron los intervalos de 7, 30 y 90 días con los archivos del perfil local en una base de pruebas vacía. Cambiar a **Solo Nexo** y volver mantuvo el recuento. La prueba opcional `cargo test --locked --features desktop --lib local_history_preview -- --ignored --nocapture` consulta esos registros en modo de lectura e imprime solo cifras agregadas. La batería habitual usa datos sintéticos.
+- **Terminal**. Tras preparar el perfil de prueba descrito más abajo, compila `cargo build --locked --features desktop --example terminal_agent`. Copia el ejemplo en la carpeta temporal `NEXO_QA_HOME` con los nombres `codex.exe` y `claude.exe`. Ejecuta cada copia por su ruta completa en una pestaña distinta. Comprueba los títulos, su texto completo al pasar el puntero, la copia al seleccionar y la revisión del pegado multilínea.
+- **En directo**. Abre Analíticas mientras los dos procesos siguen activos. Escribe `more` en cada terminal y luego `finish`. El resultado debe ser dos tareas, dos llamadas correctas y 129 tokens. Repite con las dos opciones de origen. El simulador de Codex también admite `rename` y `next`. Termina cada simulador con `quit`.
+- **DeskWidgets**. El perfil de depuración dirige los avisos a un receptor de prueba independiente. Se comprobaron seis avisos con dos terminales, una consulta, una comparación A/B y un reintento de B. El nombre del agente, la sesión y el resultado deben coincidir. La reconstrucción del historial permanece silenciosa.
+- **Diseño**. Se midieron el área principal y la navegación en las cinco vistas de WebView2 a 320, 390, 768, 1024 y 1320 píxeles. La revisión de 390 píxeles simula una ventana estrecha en Windows.
+
 ## Comparar en la versión 0.3.0 · 20 de diciembre de 2026
 
 En Windows 11 ARM64 pasaron 40 pruebas de Rust, tanto en ARM64 como en x64 bajo emulación, y 12 de la interfaz. Se comprobó el formato, la compilación, el tipado y Clippy. Sigue pendiente la ejecución en un equipo x64 físico.

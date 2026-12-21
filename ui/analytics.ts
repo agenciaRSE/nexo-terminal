@@ -97,7 +97,8 @@ function timeline(days: Group[]) {
   chart.role = 'group'
   chart.setAttribute('aria-label', 'Actividad por día. Usa las flechas para cambiar de fecha.')
   const tag = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' })
-  const values = days.map((day) => tag.format(new Date(day.name + 'T12:00:00')))
+  const dayLabels = () => days.map((day) => tag.format(new Date(day.name + 'T12:00:00')))
+  let values = dayLabels()
   let measure: Measure = 'calls'
   let selected = days.length - 1
   function display(day: Group) {
@@ -165,13 +166,24 @@ function timeline(days: Group[]) {
   }
   draw()
   panel.append(head, chart)
-  return panel
+  return {
+    panel,
+    update(next: Group[]) {
+      const focused = chart.contains(document.activeElement)
+      days = next
+      values = dayLabels()
+      draw()
+      if (focused)
+        chart.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+    },
+  }
 }
 
 function detail(g: Group, title: string, days: number) {
   const { dialog, body } = modal('Detalle de uso', 'stats-detail')
   const s = g.stats
   const lines = [
+    ['En curso', formatTokens(s.running)],
     ['Llamadas completadas', formatTokens(s.ok) + ' de ' + formatTokens(s.calls)],
     ['Errores y cancelaciones', s.errors + ' / ' + s.cancelled],
     ['Tiempo medio', s.ok ? formatTime(s.meanMs) : '—'],
@@ -279,7 +291,7 @@ function ranking(groups: Group[], by: By, total: Stats, days: number, order: Ran
   return table
 }
 
-function recent(report: Report) {
+function recent(report: Report, expanded: boolean, expand: () => void) {
   const box = el('section', 'report-section recent')
   const summary = el(
     'div',
@@ -297,18 +309,27 @@ function recent(report: Report) {
       'div',
       'recent-line',
       el('time', '', stamp.format(new Date(r.started))),
-      el('span', 'ellipsis', roles[r.agent].name),
-      el('span', 'ellipsis', modelName(r.model)),
-      el('span', 'result ' + r.status, statusLabel[r.status]),
-      el('span', 'elapsed', formatTime(r.duration)),
+      el(
+        'span',
+        'ellipsis',
+        r.origin === 'local'
+          ? 'Historial local'
+          : r.origin === 'terminal'
+            ? 'Terminal Nexo'
+            : roles[r.agent].name,
+      ),
+      el('span', 'ellipsis', r.model === 'default' ? providers[r.provider] : modelName(r.model)),
+      el('span', 'result ' + r.status, r.status === 'running' ? 'En curso' : statusLabel[r.status]),
+      elapsed(r.started, r.duration, r.status === 'running'),
     ),
   )
-  list.append(...rows.slice(0, 6))
+  list.append(...(expanded ? rows : rows.slice(0, 6)))
   box.append(summary, list)
-  if (rows.length > 6) {
+  if (!expanded && rows.length > 6) {
     const show = button(
       'Ver más llamadas',
       () => {
+        expand()
         list.append(...rows.slice(6))
         show.remove()
       },
@@ -319,22 +340,86 @@ function recent(report: Report) {
   }
   return box
 }
+function elapsed(started: number, duration: number, running: boolean) {
+  const item = el('span', 'elapsed', formatTime(duration))
+  if (running) item.dataset.started = String(started)
+  return item
+}
+
 export class Analytics {
   private panel = $('#analytics')
   private days = 7
+  private device = true
+  private poll = 0
+  private fingerprint = ''
   private by: By = 'models'
   private order: RankBy = 'calls'
   private seq = 0
+  private clock = 0
+  private render?: (data: Report) => void
   private launch: () => void
+
   constructor(state: State, launch: () => void) {
     this.launch = launch
     state.addEventListener('usage', () => {
-      if (state.page === 'analytics') void this.show()
+      if (state.page === 'analytics') void this.refresh()
+    })
+    state.addEventListener('page', () => {
+      if (state.page !== 'analytics') {
+        this.seq++
+        window.clearTimeout(this.poll)
+        window.clearInterval(this.clock)
+      }
     })
   }
-  async show() {
+  private async refresh() {
     const seq = ++this.seq
+    window.clearTimeout(this.poll)
+    try {
+      const data = await invoke<Report>('report', { days: this.days, device: this.device })
+      if (seq !== this.seq) return
+      this.poll = window.setTimeout(() => void this.refresh(), 3000)
+      const fingerprint = JSON.stringify(data, (key, value) => (key === 'duration' ? undefined : value))
+      if (this.fingerprint === fingerprint) return
+      this.fingerprint = fingerprint
+      this.render?.(data)
+      window.clearInterval(this.clock)
+      if (data.summary.running)
+        this.clock = window.setInterval(() => {
+          for (const span of this.panel.querySelectorAll<HTMLElement>('[data-started]'))
+            span.textContent = formatTime(Math.max(0, Date.now() - Number(span.dataset.started)))
+        }, 1000)
+    } catch (error) {
+      if (seq !== this.seq) return
+      window.clearInterval(this.clock)
+      this.fingerprint = ''
+      this.panel.replaceChildren(
+        empty(
+          'No se pudieron leer las métricas',
+          String(error),
+          Activity,
+          button('Reintentar', () => this.show(), 'secondary', RefreshCw),
+        ),
+      )
+    }
+  }
+
+  show() {
+    this.fingerprint = ''
     const holder = el('div', 'page-body')
+    const scope = select(
+      'Origen de actividad',
+      [
+        ['device', 'Todo el equipo'],
+        ['nexo', 'Solo Nexo'],
+      ],
+      this.device ? 'device' : 'nexo',
+      (v) => {
+        this.device = v === 'device'
+        this.show()
+        this.panel.querySelector<HTMLSelectElement>('[aria-label="Origen de actividad"]')?.focus()
+      },
+    )
     const period = select(
       'Periodo',
       [
@@ -345,106 +430,168 @@ export class Analytics {
       String(this.days),
       (v) => {
         this.days = Number(v)
-        void this.show()
+        this.show()
+        this.panel.querySelector<HTMLSelectElement>('[aria-label="Periodo"]')?.focus()
       },
     )
     const download = button(
       'Exportar CSV',
       async () => {
-        const path = await invoke<string>('export_csv', { days: this.days })
+        const path = await invoke<string>('export_csv', { days: this.days, device: this.device })
         note('Informe guardado en ' + path)
       },
       'secondary',
       Download,
     )
     download.disabled = true
-    holder.append(
-      heading(
-        'Analíticas',
-        'Uso de los agentes y modelos en este equipo.',
-        el('div', 'row-actions', period, download),
-      ),
+    const headingRow = heading(
+      'Analíticas',
+      this.device
+        ? 'Nexo e historial local de Codex y Claude Code.'
+        : 'Terminal, asistente y comparaciones de Nexo.',
+      el('div', 'row-actions activity-filters', scope, period, download),
     )
-    const loading = el('div', 'loading', icon(LoaderCircle), 'Leyendo actividad…')
-    holder.append(loading)
+    const live = el('span', 'live-usage')
+    live.role = 'status'
+    live.hidden = true
+    headingRow.querySelector('h1')!.append(live)
+    const loading = el(
+      'div',
+      'loading',
+      icon(LoaderCircle),
+      this.device ? 'Leyendo el historial local de Codex y Claude Code…' : 'Leyendo actividad…',
+    )
+    holder.append(headingRow, loading)
     this.panel.replaceChildren(holder)
-    try {
-      const data = await invoke<Report>('report', { days: this.days })
-      if (seq !== this.seq) return
-      loading.remove()
-      holder.append(statsHeader(data))
-      if (!data.summary.calls) {
-        holder.append(
-          empty(
-            'Todavía no hay actividad en este periodo',
-            'Cuando consultes a un agente, aquí podrás comparar modelos, tiempos y consumo.',
-            ChartNoAxesColumn,
-            button('Abrir el asistente', this.launch, 'primary', ArrowRight),
-          ),
-        )
-      } else {
-        download.disabled = false
-        const title = el('div', 'segmented')
-        const order = select<RankBy>(
-          'Orden de la clasificación',
-          [
-            ['calls', 'Más llamadas'],
-            ['tokens', 'Más tokens'],
-            ['meanMs', 'Menor tiempo medio'],
-            ['errors', 'Más errores'],
-            ['usd', 'Mayor coste comunicado'],
-            ['helpful', 'Mejor valoración'],
-          ],
-          this.order,
-          (key) => {
-            this.order = key
-            draw()
-          },
-        )
-        const sort = el('label', 'rank-order', el('span', '', 'Ordenar por'), order)
-        const ranks = el('section', 'report-section ranks', el('div', 'ranks-head', title, sort))
-        const rows = el('div', 'rank-rows')
-        ranks.append(rows)
-        const draw = () => {
-          for (const tab of title.querySelectorAll('button'))
-            tab.setAttribute('aria-pressed', String(tab.dataset.by === this.by))
-          rows.replaceChildren(ranking(data[this.by], this.by, data.summary, this.days, this.order))
-          if (!data[this.by].some((g) => rankValue(g.stats, this.order) !== null)) {
-            const text =
-              this.order === 'helpful'
-                ? 'Todavía no hay valoraciones en este periodo.'
-                : 'No se ha comunicado esta métrica en el periodo elegido.'
-            rows.prepend(el('p', 'footnote', text))
-          }
-        }
-        for (const key of ['models', 'agents', 'providers'] as const) {
-          const b = button(groupTitle[key], () => {
-            this.by = key
-            draw()
-          })
-          b.dataset.by = key
-          title.append(b)
-        }
+    const noteText = el(
+      'p',
+      'footnote usage-note',
+      icon(ShieldCheck, 16),
+      this.device
+        ? 'Incluye sesiones interactivas de otras terminales y editores. Cada turno se cuenta una vez. Los datos se quedan en el equipo.'
+        : 'Incluye solo tareas registradas por Nexo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas.',
+    )
+    let metrics: HTMLElement = loading
+    let report: Report
+    let chart: ReturnType<typeof timeline> | undefined
+    let expanded = false
+    let last: HTMLElement | undefined
+    const title = el('div', 'segmented')
+    const order = select<RankBy>(
+      'Orden de la clasificación',
+      [
+        ['calls', 'Más llamadas'],
+        ['tokens', 'Más tokens'],
+        ['meanMs', 'Menor tiempo medio'],
+        ['errors', 'Más errores'],
+        ['usd', 'Mayor coste comunicado'],
+        ['helpful', 'Mejor valoración'],
+      ],
+      this.order,
+      (key) => {
+        this.order = key
         draw()
-        holder.append(timeline(data.days), ranks, recent(data))
+      },
+    )
+    const sort = el('label', 'rank-order', el('span', '', 'Ordenar por'), order)
+    const ranks = el('section', 'report-section ranks', el('div', 'ranks-head', title, sort))
+    const rows = el('div', 'rank-rows')
+    ranks.append(rows)
+    const draw = () => {
+      for (const tab of title.querySelectorAll('button'))
+        tab.setAttribute('aria-pressed', String(tab.dataset.by === this.by))
+      const focused = rows.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).title
+        : null
+      rows.replaceChildren(ranking(report[this.by], this.by, report.summary, this.days, this.order))
+      if (focused)
+        Array.from(rows.querySelectorAll('button'))
+          .find((b) => b.title === focused)
+          ?.focus({ preventScroll: true })
+      if (!report[this.by].some((g) => rankValue(g.stats, this.order) !== null)) {
+        const text =
+          this.order === 'helpful'
+            ? 'Todavía no hay valoraciones en este periodo.'
+            : 'No se ha comunicado esta métrica en el periodo elegido.'
+        rows.prepend(el('p', 'footnote', text))
       }
-      holder.append(
-        el(
-          'p',
-          'footnote usage-note',
-          icon(ShieldCheck, 16),
-          'Los datos quedan en el equipo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas en una tarea. Los tokens en caché se cuentan una sola vez.',
-        ),
-      )
-    } catch (error) {
-      loading.replaceWith(
-        empty(
-          'No se pudieron leer las métricas',
-          String(error),
-          Activity,
-          button('Reintentar', () => this.show(), 'secondary', RefreshCw),
-        ),
-      )
     }
+    for (const key of ['models', 'agents', 'providers'] as const) {
+      const b = button(groupTitle[key], () => {
+        this.by = key
+        draw()
+      })
+      b.dataset.by = key
+      title.append(b)
+    }
+
+    this.render = (data) => {
+      report = data
+      if (this.device && data.external) {
+        const times =
+          data.external === 1
+            ? '1 turno del historial local'
+            : formatTokens(data.external) + ' turnos del historial local'
+        headingRow.querySelector('p')!.textContent = 'Incluye ' + times + ' de Codex y Claude Code.'
+      } else if (this.device)
+        headingRow.querySelector('p')!.textContent = 'Nexo e historial local de Codex y Claude Code.'
+      if (!holder.isConnected) this.panel.replaceChildren(holder)
+      const next = statsHeader(data)
+      metrics.replaceWith(next)
+      metrics = next
+      const n = data.summary.running
+      live.hidden = false
+      const status = n ? n + ' en curso' : 'En directo'
+      if (live.textContent !== status) live.textContent = status
+      download.disabled = !data.summary.calls
+      if (!data.summary.calls) {
+        chart = undefined
+        last = undefined
+        holder.replaceChildren(
+          headingRow,
+          metrics,
+          empty(
+            this.device
+              ? 'Todavía no hay actividad en este periodo'
+              : 'Nexo no ha registrado tareas en este periodo',
+            this.device
+              ? 'Inicia una tarea con Codex o Claude Code en una pestaña de Nexo o consulta al asistente.'
+              : 'Las versiones anteriores no registraban los turnos de la terminal. Puedes consultarlos en el historial del equipo.',
+            ChartNoAxesColumn,
+            this.device
+              ? button('Abrir el asistente', this.launch, 'primary', ArrowRight)
+              : button(
+                  'Ver historial del equipo',
+                  () => {
+                    this.device = true
+                    this.show()
+                    this.panel
+                      .querySelector<HTMLSelectElement>('[aria-label="Origen de actividad"]')
+                      ?.focus()
+                  },
+                  'primary',
+                  ArrowRight,
+                ),
+          ),
+          noteText,
+        )
+        return
+      }
+      const newList = recent(data, expanded, () => {
+        expanded = true
+      })
+      const focused = last?.contains(document.activeElement)
+      if (!chart || !last) {
+        chart = timeline(data.days)
+        holder.replaceChildren(headingRow, metrics, chart.panel, ranks, newList, noteText)
+      } else {
+        chart.update(data.days)
+        last.replaceWith(newList)
+      }
+      last = newList
+      if (focused) last.querySelector('button')?.focus({ preventScroll: true })
+      draw()
+    }
+    void this.refresh()
   }
 }

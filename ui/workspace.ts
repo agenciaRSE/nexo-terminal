@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
-import { formatTime } from './logic.ts'
+import { formatTime, tabCaption } from './logic.ts'
 import { Pane } from './pane.ts'
 import type { State } from './state.ts'
 import type { Settings, Shell } from './types.ts'
@@ -77,6 +77,9 @@ export class Workspace {
       }
     })
   }
+  titles(names: Record<number, string>) {
+    for (const tab of this.tabs) for (const p of tab.panes) p.setAgentTitle(names[p.id] ?? '')
+  }
   get active() {
     return this.tab?.active
   }
@@ -101,6 +104,20 @@ export class Workspace {
           this.add(shell.id, folder)
         },
         close: () => void this.close(tab, p),
+        rename: () => {
+          if (tab.active !== p) return
+          const index = this.tabs.indexOf(tab)
+          const b = $('#tabs').querySelector<HTMLButtonElement>('[data-index="' + (index + 1) + '"]')
+          if (b) {
+            this.label(b, p, index)
+            if (this.active === p && this.state.page === 'terminal')
+              b.parentElement?.scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
+                behavior: 'instant',
+              })
+          }
+        },
         update: () => {
           if (this.active === p) this.refresh()
         },
@@ -158,14 +175,19 @@ export class Workspace {
     this.active?.term.focus()
     for (const p of this.tab?.panes ?? []) p.scheduleFit()
   }
+  private label(button: HTMLButtonElement, pane: Pane, index: number) {
+    const name = pane.title
+    button.querySelector('span')!.textContent = tabCaption(name)
+    button.title = name
+    button.setAttribute('aria-label', 'Pestaña ' + (index + 1) + ' · ' + name)
+  }
   private drawTabs() {
     const tabs = $('#tabs')
     tabs.replaceChildren(
       ...this.tabs.map((t, i) => {
-        const label = t.active.shell.name
-        const select = button(label, () => this.focusTab(t), 'tab-name', Terminal, `${i + 1} · ${label}`)
+        const select = button(t.active.title, () => this.focusTab(t), 'tab-name', Terminal)
+        this.label(select, t.active, i)
         select.setAttribute('aria-pressed', String(t === this.tab))
-        select.setAttribute('aria-label', 'Pestaña ' + (i + 1) + ' · ' + label)
         select.dataset.index = String(i + 1)
         if (t.panes.length === 2) select.append(icon(Columns2, 14))
         const close = ib(X, 'Cerrar pestaña ' + (i + 1), () => this.close(t))

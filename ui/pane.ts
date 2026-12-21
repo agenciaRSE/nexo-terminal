@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
-import { formatTime, hasBreaks, readRows, parsePrompt, safeCommand } from './logic.ts'
+import { paneTitle, formatTime, hasBreaks, readRows, parsePrompt, safeCommand } from './logic.ts'
 import type { State } from './state.ts'
 import type { CommandBlock, Shell } from './types.ts'
 import { welcome } from './welcome.ts'
@@ -13,6 +13,7 @@ export type Block = CommandBlock & { output: string; partial: boolean; marker?: 
 type Actions = {
   activate: () => void
   update: () => void
+  rename: () => void
   close: () => void
   again: () => void
   run: (id: string) => void
@@ -60,6 +61,11 @@ export class Pane {
   renderer = 'DOM'
   private initialFolder: string
   private heading = el('div', 'pane-head')
+  private caption = el('span', 'ellipsis')
+  private agentTitle = ''
+  private oscTitle = ''
+  private selection = new AbortController()
+  private dragging = false
   private observer: ResizeObserver
   private intro?: HTMLElement
   private marker?: IMarker
@@ -98,9 +104,10 @@ export class Pane {
     })
     this.heading.append(
       icon(SquareTerminal, 15),
-      el('span', '', shell.name),
+      this.caption,
       ib(X, 'Cerrar panel', () => actions.close()),
     )
+    this.refreshTitle()
     this.root.append(this.heading)
     if (withIntro && prefs.welcome) {
       this.intro = welcome(state.data.version, shell.name, state.data.arch, actions.run)
@@ -110,6 +117,62 @@ export class Pane {
     this.root.addEventListener('pointerdown', () => actions.activate())
     this.root.addEventListener('focusin', () => actions.activate())
     this.observer = new ResizeObserver(() => this.scheduleFit())
+  }
+
+  get title() {
+    return paneTitle(
+      this.agentTitle,
+      this.oscTitle,
+      this.cwd,
+      this.state.data.home,
+      this.shell.name,
+      this.id,
+    )
+  }
+  setAgentTitle(title: string) {
+    if (this.agentTitle === title) return
+    this.agentTitle = title
+    this.refreshTitle()
+  }
+  private refreshTitle() {
+    const title = this.title
+    if (this.caption.textContent === title) return
+    this.caption.textContent = title
+    this.caption.title = title
+    if (this.root.isConnected) this.actions.rename()
+  }
+
+  private copySelection() {
+    // Programmatic selections (e.g. search matches) must never touch the clipboard.
+    const options = { signal: this.selection.signal }
+    this.host.addEventListener(
+      'mousedown',
+      (e) => {
+        this.dragging = e.isTrusted && e.button === 0 && this.state.prefs.copyOnSelect
+      },
+      options,
+    )
+    window.addEventListener(
+      'blur',
+      () => {
+        this.dragging = false
+      },
+      options,
+    )
+    window.addEventListener(
+      'mouseup',
+      (e) => {
+        if (!this.dragging || !e.isTrusted || e.button !== 0) return
+        this.dragging = false
+        if (this.disposed || !this.term.hasSelection() || !this.state.prefs.copyOnSelect) return
+        const text = this.term.getSelection()
+        if (text)
+          void navigator.clipboard
+            .writeText(text)
+            .catch(() => note('No se pudo copiar la selección. Usa Ctrl + C.'))
+      },
+      options,
+    )
   }
 
   mount() {
@@ -127,6 +190,11 @@ export class Pane {
       this.write(s)
     })
     term.onBinary((s) => this.write(s))
+    term.onTitleChange((title) => {
+      this.oscTitle = title
+      this.refreshTitle()
+    })
+    this.copySelection()
     term.parser.registerOscHandler(52, () => true)
     term.parser.registerOscHandler(633, (raw) => this.onPrompt(raw))
     // Capture paste before xterm turns newlines into Enter.
@@ -254,6 +322,8 @@ export class Pane {
     }
     this.marker = marker
     this.cwd = block.cwd
+    this.oscTitle = ''
+    this.refreshTitle()
     this.actions.update()
     return true
   }
@@ -366,6 +436,7 @@ export class Pane {
   }
   dispose() {
     this.disposed = true
+    this.selection.abort()
     this.observer.disconnect()
     window.clearTimeout(this.ackTimer)
     cancelAnimationFrame(this.resizeFrame)

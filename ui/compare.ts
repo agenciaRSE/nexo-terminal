@@ -131,7 +131,10 @@ export class Compare {
     try {
       await collectEvents<SessionEvent>(
         'compare',
-        { comparison: { ...brief, provider, sessions, retry: retry !== undefined } },
+        {
+          comparison: { ...brief, provider, sessions, retry: retry !== undefined },
+          retrySlot: retry ?? null,
+        },
         ({ id, event }) => {
           const card = pending.get(id)
           if (card && event.kind === 'end') {

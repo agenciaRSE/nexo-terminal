@@ -191,3 +191,70 @@ fn survives_a_restart_and_erases_history() {
         .any(|key| schema.contains(key))
     );
 }
+
+#[test]
+fn live_snapshots_replace_one_another_without_polluting_history_or_losing_reviews() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("live.db");
+    let db = Store::open(&path).unwrap();
+    let mut m = event(55, 0, Status::Running);
+    m.key = String::new();
+    m.usage = Usage::default();
+    db.record(&m).unwrap();
+    assert!(db.clear().is_err());
+    let r = db.report(7, NOW).unwrap();
+    assert_eq!(
+        (
+            r.tasks,
+            r.summary.calls,
+            r.summary.running,
+            r.summary.ok,
+            r.summary.measured
+        ),
+        (1, 1, 1, 0, 0)
+    );
+    assert_eq!(r.recent[0].duration, 10000);
+    assert_eq!(Store::open(&path).unwrap().report(7, NOW).unwrap().tasks, 0);
+    for n in [12, 12, 30] {
+        m.usage = Usage {
+            input: Some(50),
+            output: Some(n),
+            cached: Some(30),
+            usd: None,
+        };
+        db.record(&m).unwrap();
+    }
+    let r = db.report(7, NOW).unwrap();
+    assert_eq!(
+        (
+            r.summary.tokens,
+            r.summary.cached,
+            r.summary.mean_ms,
+            r.summary.p95_ms
+        ),
+        (80, 30, 0, 0)
+    );
+    assert_eq!(r.summary.calls, 1);
+    assert!(db.history(NOW).unwrap().is_empty());
+    assert!(r.csv().contains("En curso"));
+    m.duration = 14000;
+    m.status = Status::Ok;
+    db.record(&m).unwrap();
+    assert!(db.history(NOW).unwrap().is_empty());
+    db.record(&event(56, 200, Status::Ok)).unwrap();
+    let mut review = event(56, 0, Status::Running);
+    review.agent = Agent::Review;
+    db.record(&review).unwrap();
+    let r = db.report(7, NOW).unwrap();
+    assert_eq!(
+        (r.tasks, r.summary.calls, r.summary.running, r.summary.ok),
+        (2, 3, 1, 2)
+    );
+    assert_eq!(r.summary.mean_ms, 7100);
+    drop(db);
+    let r = Store::open(&path).unwrap().report(7, NOW).unwrap();
+    assert_eq!(
+        (r.tasks, r.summary.calls, r.summary.running, r.summary.ok),
+        (2, 2, 0, 2)
+    );
+}

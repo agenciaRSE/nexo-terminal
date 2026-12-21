@@ -217,6 +217,6 @@ export async function clipboardIn(pane: Pane) {
   try {
     await pane.paste(await navigator.clipboard.readText())
   } catch {
-    note('No se pudo leer el portapapeles. Usa Ctrl + V en la terminal.')
+    note('No se pudo leer el portapapeles. Prueba con Mayús + Insert.')
   }
 }

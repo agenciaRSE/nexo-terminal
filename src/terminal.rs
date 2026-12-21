@@ -218,6 +218,7 @@ impl Pending {
 
 type Master = Arc<Mutex<Option<Box<dyn MasterPty + Send>>>>;
 struct Session {
+    pid: Option<u32>,
     master: Master,
     input: Sender<Vec<u8>>,
     killer: Option<Box<dyn ChildKiller + Send + Sync>>,
@@ -270,6 +271,7 @@ impl Terminals {
             map.insert(
                 id,
                 Session {
+                    pid: None,
                     master: master.clone(),
                     input,
                     killer: None,
@@ -308,6 +310,7 @@ impl Terminals {
                 bail!("Se cerró la sesión durante el inicio.")
             };
             *master.lock().unwrap() = Some(handle);
+            session.pid = child.process_id();
             session.killer = Some(child.clone_killer());
             (reader, writer, child)
         };
@@ -385,6 +388,15 @@ impl Terminals {
         if let Some(s) = self.inner.lock().unwrap().get(&id) {
             s.flow.release(n)
         }
+    }
+    #[cfg(all(windows, feature = "desktop"))]
+    pub(crate) fn roots(&self) -> HashMap<u32, u32> {
+        self.inner
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(&id, session)| Some((session.pid?, id)))
+            .collect()
     }
     pub fn close(&self, id: u32) {
         let closed = self.inner.lock().unwrap().remove(&id);

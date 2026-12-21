@@ -16,6 +16,8 @@ import {
   orderGroups,
   rankValue,
   formatModel,
+  paneTitle,
+  tabCaption,
 } from '../ui/logic.ts'
 
 test('parses only valid Nexo shell markers with Unicode paths and commands', () => {
@@ -201,4 +203,32 @@ test('Ctrl+C stays with the terminal, shortcuts match only explicit combinations
   assert.equal(shortcut({ ctrlKey: true, shiftKey: true, key: 'F' }), 'find')
   assert.equal(shortcut({ altKey: true, ctrlKey: true, key: 'k' }), null)
   assert.equal(queryMatch('Analíticas de modelos', 'analiticas'), true)
+})
+
+test('plain Ctrl copies only actual selections, paste works and AltGr is left alone', () => {
+  const ctrl = (key, extra) => ({ key, ctrlKey: true, ...extra })
+  assert.equal(shortcut(ctrl('c'), true), 'copy')
+  assert.equal(shortcut(ctrl('C'), false), null)
+  assert.equal(shortcut(ctrl('V')), 'paste')
+  assert.equal(shortcut(ctrl('v', { shiftKey: true })), 'paste')
+  assert.equal(shortcut(ctrl('c', { shiftKey: true })), 'copy')
+  for (const key of ['v', 'c']) {
+    assert.equal(shortcut(ctrl(key, { altKey: true }), true), null)
+    assert.equal(shortcut({ key, altKey: true }, true), null)
+  }
+  assert.equal(readSettings(null).copyOnSelect, true)
+  assert.equal(readSettings('{"copyOnSelect":false}').copyOnSelect, false)
+})
+test('agent names, terminal titles, folders and numbered shells remain distinguishable', () => {
+  const title = (name, osc, cwd = 'C:\\dev\\nexo') =>
+    paneTitle(name, osc, cwd, 'C:\\Users\\tester', 'PowerShell', 3)
+  assert.equal(title('  Mi  proyecto  ', 'Codex'), 'Mi proyecto')
+  assert.equal(title('', 'Corregir \u202eun error\x07'), 'Corregir un error')
+  assert.equal(
+    title('', 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'),
+    'nexo · PowerShell',
+  )
+  assert.equal(title('', 'Windows PowerShell', 'C:\\Users\\tester'), 'PowerShell 3')
+  assert.equal(tabCaption('Una tarea breve'), 'Una tarea breve')
+  assert.equal(tabCaption('🧑‍💻'.repeat(30)), '🧑‍💻'.repeat(26) + '…')
 })

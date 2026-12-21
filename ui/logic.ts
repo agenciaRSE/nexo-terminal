@@ -142,6 +142,7 @@ export function readSettings(raw: string | null): Settings {
     panel: val.panel !== false,
     welcome: val.welcome !== false,
     confirmClose: val.confirmClose !== false,
+    copyOnSelect: val.copyOnSelect !== false,
     renderer: val.renderer === 'dom' ? 'dom' : 'auto',
     fontSize: int('fontSize', 11, 24, 14),
     scrollback: int('scrollback', 1000, 50000, 10000),
@@ -153,11 +154,57 @@ export function readSettings(raw: string | null): Settings {
         : null,
   }
 }
+// OSC titles are untrusted terminal output. Display them as plain text only.
+export function paneTitle(
+  agent: string,
+  osc: string,
+  cwd: string,
+  home: string,
+  shell: string,
+  index: number,
+) {
+  function clean(raw: string) {
+    return raw
+      .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+  const name = clean(agent)
+  if (name) return name
+  const title = clean(osc)
+  const simple = title.replace(/^(?:administrator|administrador):\s*/i, '')
+  if (
+    simple &&
+    !/^(?:.*[\\/])?(?:windows powershell|powershell(?: 7)?|pwsh|cmd|bash|wsl|git bash)(?:\.exe)?$/i.test(
+      simple,
+    )
+  )
+    return title
+  const folder = cwd
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop()
+  if (folder && cwd.toLowerCase() !== home.toLowerCase()) return clean(folder) + ' · ' + shell
+  return shell + ' ' + index
+}
+
+const clusters = new Intl.Segmenter('es', { granularity: 'grapheme' })
+export function tabCaption(title: string) {
+  let n = 0
+  for (const part of clusters.segment(title)) {
+    if (++n > 26) return title.slice(0, part.index) + '…'
+  }
+  return title
+}
+
 export function shortcut(
   e: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKey' | 'key'>,
+  selected = false,
 ): string | null {
   if (!e.ctrlKey || e.altKey) return null
   const k = e.key.toLowerCase()
+  if (k === 'c' && (selected || e.shiftKey)) return 'copy'
+  if (k === 'v') return 'paste'
   const keys: Record<string, string> = e.shiftKey
     ? {
         t: 'new',
@@ -167,8 +214,6 @@ export function shortcut(
         p: 'palette',
         a: 'assistant',
         h: 'history',
-        c: 'copy',
-        v: 'paste',
         l: 'clear',
         '+': 'bigger',
       }
