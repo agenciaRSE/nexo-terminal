@@ -18,6 +18,7 @@ import {
   formatModel,
   inactiveProviders,
   paneTitle,
+  terminalSpacing,
   tabCaption,
 } from '../ui/logic.ts'
 
@@ -261,4 +262,45 @@ test('agent names, terminal titles, folders and numbered shells remain distingui
   assert.equal(title('', 'Windows PowerShell', 'C:\\Users\\tester'), 'PowerShell 3')
   assert.equal(tabCaption('Una tarea breve'), 'Una tarea breve')
   assert.equal(tabCaption('🧑‍💻'.repeat(30)), '🧑‍💻'.repeat(26) + '…')
+})
+
+test('any foreground client has a tab label, while session names and meaningful OSC titles win', () => {
+  const caption = (client, osc = '', name = '', cwd = 'C:\\Users\\tester') =>
+    paneTitle(name, osc, cwd, 'C:\\Users\\tester', 'PowerShell', 5, client)
+  assert.equal(caption('Antigravity', 'Windows PowerShell'), 'Antigravity 5')
+  assert.equal(caption('Antigravity', 'agy', 'Revisar el catálogo'), 'Revisar el catálogo')
+  assert.equal(caption('OpenCode', 'Inspeccionar cambios'), 'Inspeccionar cambios')
+  assert.equal(caption('Kimi Code', '', '', 'C:\\dev\\nexo'), 'Kimi Code · nexo')
+  assert.equal(caption('Mi\u202eCLI', 'C:\\Windows\\System32\\cmd.exe'), 'MiCLI 5')
+  assert.equal(caption('MiCLI', 'tester'), 'MiCLI 5')
+  assert.equal(caption(''), 'PowerShell 5')
+})
+
+test('Windows Insert shortcuts preserve clipboard review and AltGr', () => {
+  const key = { key: 'Insert', ctrlKey: false, shiftKey: false, altKey: false }
+  assert.equal(shortcut({ ...key, ctrlKey: true }, true), 'copy')
+  assert.equal(shortcut({ ...key, ctrlKey: true }, false), null)
+  assert.equal(shortcut({ ...key, shiftKey: true }), 'paste')
+  assert.equal(shortcut({ ...key, shiftKey: true, altKey: true }), null)
+  assert.equal(shortcut({ ...key, shiftKey: true, ctrlKey: true }), null)
+})
+
+test('terminal cells keep the block-art ratio across fonts, zoom and repeated fits', () => {
+  // Native glyph widths in device pixels. xterm rounds WebGL down and renders
+  // fallback DOM glyphs with fractional widths.
+  for (const [w, h, correction] of [
+    [8, 16, 0],
+    [8.205, 16, 0],
+    [8, 18, 1],
+    [9, 20, 1],
+    [10, 21, 0],
+    [8.4, 18, 1],
+    [16, 34, 1],
+    [14, 28, 0],
+    [0, 0, 0],
+  ]) {
+    assert.equal(terminalSpacing(w, h, 0), correction)
+    assert.equal(terminalSpacing(w + correction, h, correction), correction)
+  }
+  assert.equal(terminalSpacing(9, 16, 1), 0)
 })

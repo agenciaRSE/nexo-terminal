@@ -78,7 +78,16 @@ export class CompareForm {
     this.prompt.oninput = () => this.check()
     this.prompt.onkeydown = (event) => {
       this.prompts.handle(event, this.prompt)
-      if (event.ctrlKey && event.key === 'Enter' && !event.repeat && !event.isComposing) {
+      if (
+        event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.metaKey &&
+        event.key === 'Enter' &&
+        !event.repeat &&
+        !event.isComposing &&
+        event.keyCode !== 229
+      ) {
         event.preventDefault()
         this.launch.click()
       }

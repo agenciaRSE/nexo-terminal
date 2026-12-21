@@ -170,9 +170,11 @@ export function paneTitle(
   home: string,
   shell: string,
   index: number,
+  program = '',
 ) {
   function clean(raw: string) {
     return raw
+      .slice(0, 2048)
       .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
       .replace(/\s+/g, ' ')
       .trim()
@@ -181,19 +183,28 @@ export function paneTitle(
   if (name) return name
   const title = clean(osc)
   const simple = title.replace(/^(?:administrator|administrador):\s*/i, '')
+  const folder = clean(
+    cwd
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() ?? '',
+  )
+  const client = clean(program)
+  const generic =
+    /^(?:.*[\\/])?(?:windows powershell|powershell(?: 7)?|pwsh|cmd|bash|wsl|git bash)(?:\.exe)?$/i
+  const same = (v: string) => v.toLowerCase() === simple.toLowerCase()
   if (
     simple &&
-    !/^(?:.*[\\/])?(?:windows powershell|powershell(?: 7)?|pwsh|cmd|bash|wsl|git bash)(?:\.exe)?$/i.test(
-      simple,
+    !generic.test(simple) &&
+    !(
+      client &&
+      (same(folder) || same(cwd) || same(client) || /^(?:MINGW\w*|CLANG\w*|MSYS):\//i.test(simple))
     )
   )
     return title
-  const folder = cwd
-    .replace(/[\\/]+$/, '')
-    .split(/[\\/]/)
-    .pop()
-  if (folder && cwd.toLowerCase() !== home.toLowerCase()) return clean(folder) + ' · ' + shell
-  return shell + ' ' + index
+  if (folder && cwd.toLowerCase() !== home.toLowerCase())
+    return client ? client + ' · ' + folder : folder + ' · ' + shell
+  return (client || shell) + ' ' + index
 }
 
 const clusters = new Intl.Segmenter('es', { granularity: 'grapheme' })
@@ -205,11 +216,22 @@ export function tabCaption(title: string) {
   return title
 }
 
+// xterm rounds WebGL glyphs down to device pixels. Compensate only
+// when the gap exceeds half a pixel, and don't accumulate it on refit.
+export function terminalSpacing(width: number, height: number, current: number) {
+  if (width <= 0 || height <= 0) return 0
+  const gap = Math.round(height) / 2 - (width - current)
+  return Math.max(0, Math.ceil(gap - 0.5))
+}
+
 export function shortcut(
   e: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKey' | 'key'>,
   selected = false,
 ): string | null {
-  if (!e.ctrlKey || e.altKey) return null
+  if (e.altKey) return null
+  if (e.key === 'Insert' && e.ctrlKey !== e.shiftKey)
+    return e.shiftKey ? 'paste' : e.ctrlKey && selected ? 'copy' : null
+  if (!e.ctrlKey) return null
   const k = e.key.toLowerCase()
   if (k === 'c' && (selected || e.shiftKey)) return 'copy'
   if (k === 'v') return 'paste'

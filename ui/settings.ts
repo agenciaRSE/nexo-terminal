@@ -147,7 +147,7 @@ export function settings(state: State) {
     'group',
     row('Intérprete', 'Para nuevas pestañas. PowerShell incluye bloques de comandos.', shell),
     row('Carpeta inicial', 'Deja el campo en blanco para abrir tu carpeta personal.', startup),
-    row('Tamaño de letra', 'JetBrains Mono · Ctrl + y Ctrl −', font),
+    row('Tamaño de letra', 'Aumenta con Ctrl + y reduce con Ctrl −', font),
     row('Cursor', 'Forma del cursor en el panel activo.', cursor),
     row('Renderizado', 'Si WebGL no está disponible, se utiliza el DOM.', renderer),
     row('Líneas de historial', 'Límite de desplazamiento de cada sesión.', lines),

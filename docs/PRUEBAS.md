@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Terminal, teclado y títulos en la versión 0.9.0 · 21 de diciembre de 2026
+
+1. Abre Codex y Claude Code en pestañas distintas. Revisa los dibujos al arrancar con WebGL y con DOM. Cambia el tamaño de letra entre 11 y 24 px y vuelve a 14. A 1410 × 930, sin bienvenida ni asistente, la celda de WebGL pasó de 8 × 23 a 8 × 16 px y la terminal de 33 a 48 filas. La celda de DOM midió 8,2 × 16 px. A 14 px se comprobó la proporción de WebGL con escalas del 100 %, 125 %, 150 %, 175 % y 200 %.
+2. En un borrador de Codex y otro de Claude Code, escribe tres líneas usando primero Mayús + Intro y después Alt + Intro. Comprueba que ambas quedan en el mismo borrador. Selecciona la última palabra con Ctrl + Mayús + ←, cópiala con Ctrl + Insert y sustitúyela por un salto de línea. Con Mayús + Insert y Ctrl + V, verifica que el pegado de varias líneas se puede revisar y cancelar. Se usaron perfiles aislados y datos de prueba para el portapapeles.
+3. En PowerShell alterna Mayús + Intro, Retroceso y Esc. La siguiente letra debe aparecer sin Alt. Ctrl + Intro y Ctrl + Mayús + Intro insertan una línea arriba y abajo respectivamente. En Git Bash escribe tres líneas seguidas con Mayús + Intro y cancela con Ctrl + C. WSL se cubrió con pruebas unitarias del prompt. En Asistente y Comparar, Mayús + Intro añade una línea y Alt + Intro deja el texto sin enviar.
+4. Abre dos sesiones de Antigravity en la misma carpeta. Renombra una sin enviar otro turno. Solo su pestaña debe cambiar y las métricas deben mantenerse. Al terminar el proceso debe reaparecer el intérprete. La prueba automática usa marcadores abiertos por otro proceso y una base temporal en modo WAL. La prueba opcional `local_agy_titles` acepta en `NEXO_TEST_AGY_ROOTS` los PID de los intérpretes separados por comas. Verifica los vínculos en modo de solo lectura y solo imprime el número de paneles comprobados. Se validaron dos sesiones reales.
+5. Con un perfil temporal se probaron dos procesos de Antigravity, Kimi Code, DeepSeek Harness y un programa sin integración. Se comprobaron la actualización de los nombres, la prioridad de los títulos OSC sobre el nombre del ejecutable y la salida de los cinco programas. También se probaron títulos ausentes o ambiguos, procesos anidados y sesiones de otros paneles.
+
+Pasaron 41 pruebas de interfaz y 78 pruebas de Rust en cada arquitectura, además del tipado, el formato y Clippy. Se revisaron las cinco vistas por tramos a 390 × 844 y en escritorio. El contenido y la navegación conservaron su posición y anchura sin desbordamiento horizontal a 320, 390, 768, 1024, 1320 y 1440 px.
+
+Se verificaron los dos ZIP, sus SHA-256, la arquitectura del ejecutable y la ausencia de opciones de depuración. Se abrieron las copias extraídas en Windows ARM64, una de forma nativa y la x64 bajo emulación. Se comprobaron el selector de carpeta, Comparar, Ajustes y los nueve proveedores de Analíticas.
+
 ## Carpetas y teclado en la versión 0.8.0 · 21 de diciembre de 2026
 
 1. Pulsa la carpeta de la barra inferior con una sesión abierta. Cancela y comprueba que conservas la vista, el intérprete y el texto en curso. Repite desde Ajustes, elige una carpeta llamada `Diseño de pruebas & García [2]` y confirma **Abrir en Terminal**. La pestaña nueva debe empezar en esa ruta con el mismo intérprete. Repite con PowerShell, CMD y Git Bash. Al cerrar todas las pestañas, **Abrir carpeta** inicia una con el intérprete predeterminado.

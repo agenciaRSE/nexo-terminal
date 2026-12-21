@@ -108,10 +108,25 @@ impl Journal {
     }
 }
 
+// The executable is only a display fallback. An OSC title or an arbitrary
+// runtime name never enables an editor's keyboard shortcuts or journal reader.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+enum Client {
+    Provider(Provider),
+    Program(String),
+}
+
+#[derive(Default)]
+struct Discovery {
+    agents: Vec<AgentProcess>,
+    clients: BTreeMap<u32, Client>,
+}
+
 #[derive(Clone, Serialize, Default, PartialEq, Eq)]
 pub(crate) struct Snapshot {
     titles: BTreeMap<u32, String>,
-    editors: BTreeMap<u32, Provider>,
+    clients: BTreeMap<u32, Client>,
     failed: bool,
 }
 
@@ -123,16 +138,13 @@ struct Monitor {
 }
 
 impl Monitor {
-    fn poll(&mut self, processes: &[AgentProcess], db: &Store) -> Option<Snapshot> {
-        let mut snapshot = Snapshot::default();
-        // Keyboard behavior depends on the interactive client, not the title
-        // printed by the PTY or the availability of its conversation journal.
-        for p in processes {
-            if matches!(p.provider, Provider::Claude | Provider::Codex) {
-                snapshot.editors.insert(p.pane, p.provider);
-            }
-        }
-        let (mut changed, failed) = self.observed.poll(processes, db);
+    fn poll(&mut self, found: Discovery, db: &Store) -> Option<Snapshot> {
+        let processes = found.agents.as_slice();
+        let mut snapshot = Snapshot {
+            clients: found.clients,
+            ..Default::default()
+        };
+        let (mut changed, failed) = self.observed.poll(processes, db, &mut snapshot);
         snapshot.failed = failed;
         let mut present = HashMap::new();
         for src in sources::find(processes) {
@@ -200,12 +212,12 @@ impl Worker {
             let mut monitor = Monitor::default();
             while let Err(RecvTimeoutError::Timeout) = rx.recv_timeout(Duration::from_secs(1)) {
                 if let Some(processes) = win::agents(&terminals.roots())
-                    && let Some(s) = monitor.poll(&processes, &db)
+                    && let Some(s) = monitor.poll(processes, &db)
                 {
                     emit(s)
                 }
             }
-            monitor.poll(&[], &db);
+            monitor.poll(Discovery::default(), &db);
         });
         Self {
             stop,

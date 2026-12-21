@@ -17,7 +17,7 @@ import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom
 import { formatTime, tabCaption } from './logic.ts'
 import { Pane } from './pane.ts'
 import type { State } from './state.ts'
-import type { Settings, Shell } from './types.ts'
+import type { Settings, Shell, TerminalClient } from './types.ts'
 import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
 
 type Tab = { root: HTMLElement; panes: Pane[]; active: Pane }
@@ -85,12 +85,9 @@ export class Workspace {
       }
     })
   }
-  updateSessions(names: Record<number, string>, editors: Record<number, 'claude' | 'codex'>) {
+  updateSessions(names: Record<number, string>, clients: Record<number, TerminalClient>) {
     for (const tab of this.tabs)
-      for (const p of tab.panes) {
-        p.setAgentTitle(names[p.id] ?? '')
-        p.editor = editors[p.id]
-      }
+      for (const p of tab.panes) p.setSession(names[p.id] ?? '', clients[p.id])
   }
   get active() {
     return this.tab?.active

@@ -81,6 +81,60 @@ struct State {
     cwd: Option<String>,
     #[serde(rename = "parentId")]
     parent: Option<String>,
+    // Some releases store a flag or null instead of a custom name. An
+    // unexpected title type must not disable subagent filtering for metrics.
+    #[serde(default)]
+    title: serde_json::Value,
+    #[serde(default, rename = "customTitle")]
+    custom: serde_json::Value,
+}
+
+impl State {
+    fn read(dir: &Path) -> Option<Self> {
+        let bytes = read_file(&dir.join("state.json"), 1024 * 1024).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+    fn excluded(&self) -> bool {
+        self.parent.is_some() || self.cwd.as_deref().is_some_and(nexo)
+    }
+}
+
+pub(super) fn title(path: &Path, kind: Kind) -> Option<String> {
+    let dir = session_dir(path);
+    let id = dir
+        .file_name()?
+        .to_str()
+        .filter(|id| valid(id) && id.len() <= 112)?;
+    let state = State::read(dir);
+    if state.as_ref().is_some_and(State::excluded) {
+        return None;
+    }
+    let value = match kind {
+        Kind::Kimi => {
+            let state = state?;
+            state
+                .custom
+                .as_str()
+                .filter(|v| !v.trim().is_empty())
+                .or_else(|| state.title.as_str())?
+                .to_owned()
+        }
+        Kind::DeepSeek => {
+            let root = dir.ancestors().nth(3)?;
+            let cache = root
+                .join("storages/session_projcache/sessions")
+                .join(format!("{id}.json"));
+            let bytes = read_file(&cache, 1024 * 1024).ok()?;
+            let meta: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+            let title = meta.pointer("/record/rows/title/val")?;
+            title
+                .as_str()
+                .or_else(|| title.get("title")?.as_str())?
+                .to_owned()
+        }
+        _ => return None,
+    };
+    Some(value.chars().take(1024).collect())
 }
 
 fn read_log(path: &Path) -> Result<Vec<u8>> {
@@ -122,10 +176,7 @@ pub(super) fn turns(path: &Path, kind: Kind) -> Result<Vec<Measurement>> {
         .and_then(|n| n.to_str())
         .unwrap_or_default();
     ensure!(valid(id) && id.len() <= 112);
-    if let Ok(bytes) = read_file(&session.join("state.json"), 1024 * 1024)
-        && let Ok(state) = serde_json::from_slice::<State>(&bytes)
-        && (state.parent.is_some() || state.cwd.as_deref().is_some_and(nexo))
-    {
+    if State::read(session).as_ref().is_some_and(State::excluded) {
         return Ok(vec![]);
     }
     let provider = if kind == Kind::Kimi {

@@ -106,6 +106,26 @@ fn state(path: &Path, id: &str) -> (bool, bool) {
         .unwrap_or_default()
 }
 
+// The session title may be written or renamed after the last turn, without
+// touching its steps database. Do not select preview or infer a match by cwd.
+pub(super) fn title(path: &Path) -> Option<String> {
+    let id = path.file_stem()?.to_str().filter(|id| uuid(id))?;
+    let summary = path.parent()?.parent()?.join("conversation_summaries.db");
+    if !regular(&summary) {
+        return None;
+    }
+    let db = database(&summary).ok()?;
+    db.query_row(
+        "SELECT substr(title,1,1024) FROM conversation_summaries
+         WHERE conversation_id=? AND coalesce(nesting_depth,0)=0
+         AND coalesce(parent_conversation_id,'')=''
+         AND instr(lower(coalesce(workspace_uris,'')),'nexo-agent-')=0",
+        [id],
+        |r| r.get(0),
+    )
+    .ok()
+}
+
 pub(super) fn turns(path: &Path, since: i64) -> Result<Vec<Measurement>> {
     let id = path
         .file_stem()

@@ -2,7 +2,7 @@
 //! to a process in a Nexo pane. A shared database, executable name, timestamp
 //! or matching working directory alone cannot prove this.
 use super::*;
-use crate::live::{AgentProcess, win};
+use crate::live::{AgentProcess, Client, Snapshot as LiveSnapshot, win};
 use serde::Deserialize;
 
 pub(super) struct Binding {
@@ -131,17 +131,61 @@ fn bindings(processes: &[AgentProcess]) -> Vec<Binding> {
     }
     if has(Provider::DeepSeek) {
         for session in discover::sessions(&profile("DSH_HOME", ".dsh")) {
-            let path = session.join("session.v4.jsonl.zstd");
-            let owners = uses(&path);
-            bind(Provider::DeepSeek, Kind::DeepSeek, path, &owners);
+            for name in [
+                "session.v4.jsonl.zstd",
+                "session.v4.jsonl",
+                "session.v3.jsonl",
+            ] {
+                let path = session.join(name);
+                if regular(&path) {
+                    let owners = uses(&path);
+                    bind(Provider::DeepSeek, Kind::DeepSeek, path, &owners);
+                    break;
+                }
+            }
         }
     }
     list
 }
 
+pub(super) fn labels(sources: &[Binding], snapshot: &mut LiveSnapshot) {
+    // Refresh labels independently of metric stamps. A client with two
+    // main journals open cannot be assigned a title unambiguously.
+    let mut named = HashSet::new();
+    for src in sources {
+        let p = src.process;
+        if matches!(snapshot.clients.get(&p.pane), Some(Client::Provider(owner)) if *owner != p.provider)
+        {
+            continue;
+        }
+        snapshot
+            .clients
+            .insert(p.pane, Client::Provider(p.provider));
+        let title = match src.kind {
+            Kind::Agy => agy::title(&src.path),
+            Kind::Kimi | Kind::DeepSeek => journals::title(&src.path, src.kind),
+            _ => None,
+        };
+        if let Some(title) = title.filter(|t| !t.trim().is_empty()) {
+            if named.insert(p.pane) {
+                snapshot.titles.insert(p.pane, title);
+            } else {
+                snapshot.titles.remove(&p.pane);
+            }
+        }
+    }
+}
+
 impl Observed {
-    pub(in crate::live) fn poll(&mut self, processes: &[AgentProcess], db: &Store) -> (bool, bool) {
-        self.update(bindings(processes), processes, db)
+    pub(in crate::live) fn poll(
+        &mut self,
+        processes: &[AgentProcess],
+        db: &Store,
+        snapshot: &mut LiveSnapshot,
+    ) -> (bool, bool) {
+        let sources = bindings(processes);
+        labels(&sources, snapshot);
+        self.update(sources, processes, db)
     }
     pub(super) fn update(
         &mut self,
@@ -237,4 +281,36 @@ impl Observed {
         });
         (changed, failed)
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "read only, set NEXO_TEST_AGY_ROOTS to the shell PIDs of named agy sessions"]
+fn local_agy_titles() -> Result<()> {
+    // Use real process ancestry and open file markers, without reading any
+    // conversation steps or printing names, file paths or identifiers.
+    let mut roots = HashMap::new();
+    for pid in std::env::var("NEXO_TEST_AGY_ROOTS")?.split(',') {
+        let pane = roots.len() as u32 + 1;
+        roots.insert(pid.trim().parse::<u32>()?, pane);
+    }
+    let found = win::agents(&roots).expect("process snapshot");
+    let sources = bindings(&found.agents);
+    let mut snapshot = LiveSnapshot {
+        clients: found.clients,
+        ..Default::default()
+    };
+    labels(&sources, &mut snapshot);
+    for pane in roots.values() {
+        ensure!(matches!(
+            snapshot.clients.get(pane),
+            Some(Client::Provider(Provider::Antigravity))
+        ));
+        ensure!(snapshot.titles.contains_key(pane));
+        ensure!(sources.iter().any(|b| b.kind == Kind::Agy
+            && b.process.pane == *pane
+            && agy::title(&b.path).as_ref() == snapshot.titles.get(pane)));
+    }
+    println!("Verified {} named Antigravity panes", roots.len());
+    Ok(())
 }

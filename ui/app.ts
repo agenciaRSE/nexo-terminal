@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide'
 import { $, button, confirmDialog, el, empty, ib, icon, keycap, note } from './dom.ts'
-import type { Boot, Page } from './types.ts'
+import type { Boot, Page, TerminalClient } from './types.ts'
 import { State } from './state.ts'
 import { Workspace } from './workspace.ts'
 import { Assistant } from './assistant.ts'
@@ -66,11 +66,11 @@ async function start() {
   })
   type Sessions = {
     titles: Record<number, string>
-    editors: Record<number, 'claude' | 'codex'>
+    clients: Record<number, TerminalClient>
     failed: boolean
   }
   await listen<Sessions>('terminal-usage', ({ payload }) => {
-    workspace.updateSessions(payload.titles, payload.editors)
+    workspace.updateSessions(payload.titles, payload.clients)
     if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
     state.dispatchEvent(new Event('usage'))
   })
@@ -162,7 +162,14 @@ async function start() {
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.metaKey ||
+        document.querySelector('dialog[open]')
+      )
+        return
       const inConsole = e.target instanceof Element && Boolean(e.target.closest('.xterm'))
       const cmd = shortcut(e, inConsole && workspace.active?.term.hasSelection())
       // Keep native clipboard shortcuts in forms and selectable answers.
@@ -170,7 +177,7 @@ async function start() {
       // Keep WebView2's native paste gesture. Block xterm's key handler,
       // but leave the browser default enabled so Pane can review the paste
       // event without requesting permission to read the clipboard.
-      if (cmd === 'paste' && !e.shiftKey) {
+      if (cmd === 'paste' && (!e.shiftKey || e.key === 'Insert')) {
         e.stopImmediatePropagation()
         return
       }

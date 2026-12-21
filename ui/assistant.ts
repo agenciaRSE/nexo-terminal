@@ -85,7 +85,14 @@ export class Assistant {
     }
     this.prompt.onkeydown = (e) => {
       this.prompts.handle(e, this.prompt)
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      if (
+        e.key === 'Enter' &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.isComposing &&
+        e.keyCode !== 229
+      ) {
         e.preventDefault()
         this.send.click()
       }

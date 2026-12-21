@@ -11,6 +11,9 @@ export const providers = {
   ollama: 'Ollama',
 } as const
 export type Provider = keyof typeof providers
+export type TerminalClient =
+  | { provider: Provider; program?: never }
+  | { program: string; provider?: never }
 export type Tier = 'quick' | 'standard' | 'deep'
 export type Strategy = 'fast' | 'balanced' | 'quality'
 export type Status = 'ok' | 'error' | 'cancelled'

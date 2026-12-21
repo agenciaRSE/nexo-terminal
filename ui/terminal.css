@@ -204,7 +204,7 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  transform: translate(-11px, 8px);
+  transform: translateX(-11px);
 }
 .command-mark::after {
   content: '';

@@ -4,11 +4,19 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
-import { paneTitle, formatTime, hasBreaks, readRows, parsePrompt, safeCommand } from './logic.ts'
+import {
+  terminalSpacing,
+  paneTitle,
+  formatTime,
+  hasBreaks,
+  readRows,
+  parsePrompt,
+  safeCommand,
+} from './logic.ts'
 import type { State } from './state.ts'
-import type { CommandBlock, Shell } from './types.ts'
+import { providers, type CommandBlock, type Shell, type TerminalClient } from './types.ts'
 import { welcome } from './welcome.ts'
-import { TerminalWords } from './terminal-words.ts'
+import { TerminalWords, conptyInput } from './terminal-words.ts'
 
 export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
 type Actions = {
@@ -49,7 +57,10 @@ export class Pane {
   root = el('div', 'pane')
   host = el('div', 'term-host')
   term: Terminal
-  editor?: 'claude' | 'codex'
+  private client?: TerminalClient
+  private get editor() {
+    return this.client?.provider ?? (this.client ? 'program' : this.shell.id)
+  }
   shell: Shell
   state: State
   actions: Actions
@@ -93,9 +104,10 @@ export class Pane {
       allowTransparency: false,
       scrollback: prefs.scrollback,
       screenReaderMode: prefs.screenReader,
-      fontFamily: '"JetBrains Mono", Consolas, monospace',
+      // Block and Braille art expects two columns to span the height of one row.
+      fontFamily: '"Cascadia Mono", "JetBrains Mono", Consolas, monospace',
       fontSize: prefs.fontSize,
-      lineHeight: 1.28,
+      lineHeight: 1,
       theme,
       cursorStyle: prefs.cursor,
       cursorBlink: false,
@@ -132,10 +144,16 @@ export class Pane {
       this.state.data.home,
       this.shell.name,
       this.id,
+      this.client?.provider ? providers[this.client.provider] : this.client?.program,
     )
   }
-  setAgentTitle(title: string) {
-    if (this.agentTitle === title) return
+  setSession(title: string, client?: TerminalClient) {
+    if (this.ended || this.disposed) return
+    if (this.client?.provider !== client?.provider || this.client?.program !== client?.program) {
+      this.words.reset()
+      if (this.client && !client) this.oscTitle = ''
+    }
+    this.client = client
     this.agentTitle = title
     this.refreshTitle()
   }
@@ -189,7 +207,7 @@ export class Pane {
     term.element?.querySelector('textarea')?.setAttribute('aria-label', 'Entrada de ' + this.shell.name)
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown' || !this.ready || this.ended) return true
-      const data = this.words.key(event, this.editor ?? this.shell.id)
+      const data = this.words.key(event, this.editor)
       if (data === undefined) return true
       event.preventDefault()
       event.stopPropagation()
@@ -203,7 +221,8 @@ export class Pane {
           if (!term.hasSelection()) this.words.reset()
         })
     })
-    term.onData((s) => {
+    term.onData((data) => {
+      const s = conptyInput(data)
       // The confirmation belongs to this pane. A temporary focus report
       // makes Claude hide its caret before the replacement can be checked.
       if (s === '\x1b[I' || s === '\x1b[O') {
@@ -211,7 +230,7 @@ export class Pane {
         return
       }
       if (s.startsWith('\x1b[200~') || (s && s.charCodeAt(0) >= 32 && s !== '\x7f')) {
-        const erase = this.words.replace(this.editor ?? this.shell.id)
+        const erase = this.words.replace(this.editor)
         if (erase) this.write(erase)
       } else this.words.reset()
       if (s.includes('\r') && !['powershell', 'pwsh'].includes(this.shell.id)) this.intro?.remove()
@@ -241,6 +260,7 @@ export class Pane {
       true,
     )
     this.observer.observe(this.host)
+    window.addEventListener('resize', () => this.scheduleFit(), { signal: this.selection.signal })
     this.configureRenderer()
     void this.start().catch((e) => this.end(String(e)))
   }
@@ -254,18 +274,32 @@ export class Pane {
         addon.dispose()
         this.gl = undefined
         this.renderer = 'DOM'
+        this.scheduleFit()
         this.actions.update()
       })
       this.term.loadAddon(addon)
       this.gl = addon
       this.renderer = 'WebGL'
+      this.scheduleFit()
       this.actions.update()
     } catch {
       this.renderer = 'DOM'
     }
   }
-  private async start() {
+  private fitTerminal() {
+    const screen = this.host.querySelector<HTMLElement>('.xterm-screen')
+    if (screen?.clientWidth && screen.clientHeight) {
+      const { cols, rows, options } = this.term
+      const canvas = this.gl ? screen.querySelector('canvas') : null
+      const w = (canvas?.width ?? screen.clientWidth * devicePixelRatio) / cols
+      const h = (canvas?.height ?? screen.clientHeight * devicePixelRatio) / rows
+      const spacing = terminalSpacing(w, h, options.letterSpacing ?? 0)
+      if (spacing !== options.letterSpacing) options.letterSpacing = spacing
+    }
     this.fit.fit()
+  }
+  private async start() {
+    this.fitTerminal()
     const { cols, rows } = this.term
     this.lastSize = cols + 'x' + rows
     const stream = new Channel<ArrayBuffer | { exit: number }>()
@@ -353,7 +387,8 @@ export class Pane {
       this.marker?.dispose()
     }
     this.marker = marker
-    this.editor = undefined
+    this.client = undefined
+    this.agentTitle = ''
     this.words.reset()
     this.cwd = block.cwd
     this.oscTitle = ''
@@ -389,7 +424,7 @@ export class Pane {
     cancelAnimationFrame(this.resizeFrame)
     this.resizeFrame = requestAnimationFrame(() => {
       if (this.disposed || this.host.clientWidth < 40 || this.host.clientHeight < 30) return
-      this.fit.fit()
+      this.fitTerminal()
       const { cols, rows } = this.term
       const current = cols + 'x' + rows
       if (this.ready && !this.ended && current !== this.lastSize) {

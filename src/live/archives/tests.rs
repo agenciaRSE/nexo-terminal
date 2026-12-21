@@ -382,3 +382,91 @@ fn owner_proof_promotes_a_turn_not_a_whole_session() {
     live.update(vec![owner()], &[proc], &db);
     assert_eq!(db.report(7, now_ms()).unwrap().tasks, 0);
 }
+
+#[test]
+fn journal_titles_use_only_explicit_main_session_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let kimi = fixture(
+        root,
+        "sessions/test/k1/agents/main/wire.jsonl",
+        r#"{"input":"private"}"#,
+    );
+    let set = |state: serde_json::Value| {
+        fixture(root, "sessions/test/k1/state.json", &state.to_string());
+        journals::title(&kimi, Kind::Kimi)
+    };
+    assert_eq!(
+        set(json!({"title":"initial","customTitle":"Nuevo título"})).as_deref(),
+        Some("Nuevo título")
+    );
+    assert_eq!(
+        set(json!({"customTitle":" ","title":"actual"})).as_deref(),
+        Some("actual")
+    );
+    assert_eq!(
+        set(json!({"customTitle":false,"title":"actual"})).as_deref(),
+        Some("actual")
+    );
+    for state in [
+        json!({"title":"child","parentId":"p"}),
+        json!({"title":"internal","cwd":r"C:\Temp\nexo-agent-1223"}),
+        json!({"input":"private","preview":"private"}),
+    ] {
+        assert!(set(state).is_none());
+    }
+    assert_eq!(
+        set(json!({"title":"ñ".repeat(4096)}))
+            .unwrap()
+            .chars()
+            .count(),
+        1024
+    );
+
+    let dsh = fixture(root, "sessions/test/d1/session.v4.jsonl", "");
+    let dlabel = |val: serde_json::Value| {
+        let data = json!({"record":{"rows":{"title":{"val":val},"titleInput":{"val":"private"}}}});
+        fixture(
+            root,
+            "storages/session_projcache/sessions/d1.json",
+            &data.to_string(),
+        );
+        journals::title(&dsh, Kind::DeepSeek)
+    };
+    assert!(dlabel(json!(null)).is_none());
+    assert_eq!(dlabel(json!("uno")).as_deref(), Some("uno"));
+    assert_eq!(dlabel(json!({"title":"dos"})).as_deref(), Some("dos"));
+    fixture(root, "sessions/test/d1/state.json", r#"{"parentId":"p"}"#);
+    assert!(dlabel(json!("child")).is_none());
+}
+
+#[test]
+fn conflicting_journals_do_not_rename_the_same_pane() {
+    use crate::live::{AgentProcess, Client, Snapshot};
+    use observed::Binding;
+    let dir = tempfile::tempdir().unwrap();
+    let make = |id: &str| {
+        let root = dir.path().join(id);
+        fixture(&root, "state.json", &json!({"title":id}).to_string());
+        Binding {
+            kind: Kind::Kimi,
+            process: AgentProcess {
+                pid: 77,
+                provider: Provider::Kimi,
+                pane: 4,
+                since: 123,
+            },
+            path: fixture(&root, "agents/main/wire.jsonl", ""),
+        }
+    };
+    let sources = [make("a"), make("b"), make("c")];
+    let mut snap = Snapshot::default();
+    observed::labels(&sources, &mut snap);
+    assert_eq!(snap.clients[&4], Client::Provider(Provider::Kimi));
+    assert!(snap.titles.is_empty());
+    let mut snap = Snapshot::default();
+    snap.clients.insert(4, Client::Provider(Provider::Codex));
+    observed::labels(&sources[..1], &mut snap);
+    assert!(snap.titles.is_empty());
+    assert_eq!(snap.clients[&4], Client::Provider(Provider::Codex));
+}

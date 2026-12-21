@@ -121,7 +121,11 @@ Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar.
 
 ## Terminal y atajos
 
-Las pestañas usan el nombre que publica el agente y muestran hasta 26 caracteres, con el nombre completo al pasar el puntero. Si falta, usan el título de la terminal, la carpeta o el intérprete con un número. Un nombre comunicado por el agente puede tardar unos segundos en llegar.
+Cada pestaña muestra el nombre de la sesión activa. Pasa el puntero para leerlo completo si supera los 26 caracteres. En Claude Code, Codex, Antigravity (`agy`), Kimi Code y DeepSeek Harness, Nexo comprueba qué proceso tiene abierta la sesión antes de leer su título. Dos sesiones en la misma carpeta pueden tener nombres distintos y los cambios de nombre aparecen aunque no envíes otro mensaje.
+
+Cualquier programa puede dar un título a su pestaña con las secuencias de terminal OSC 0 o 2. Cuando falta un nombre de sesión, Nexo usa ese título o, en su defecto, el nombre del programa con la carpeta o el número de pestaña. Al salir del programa vuelve a aparecer el intérprete. La identificación del programa por sí sola no atribuye actividad en Analíticas.
+
+La terminal utiliza Cascadia Mono cuando está instalada y lleva JetBrains Mono como alternativa. Al cambiar el tamaño de letra ajusta la separación de las columnas para que el ancho de dos celdas se aproxime a la altura de una fila. Así se conservan las proporciones de los dibujos de bloques y puntos.
 
 Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos de sesiones en Preferencias. Cada turno registrado en una pestaña genera un aviso con el agente y el título o identificador de sesión. El asistente identifica la consulta y Comparar conserva la letra A–D incluso al reintentar. Nexo envía solo etiquetas de sesión y estado mediante un mensaje local de Windows. Los avisos esperan al desbloqueo del escritorio y están sujetos a la configuración de notificaciones del sistema.
 
@@ -147,17 +151,23 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Ctrl + Retroceso o Ctrl + Supr | Borrar la palabra anterior o la siguiente |
 | Flechas, Intro y Esc | Cambiar la opción, confirmar o cancelar en la revisión de pegado |
 | Ctrl + Mayús + C o V | Copiar o pegar con el atajo alternativo |
+| Ctrl + Insert o Mayús + Insert | Copiar la selección o pegar con revisión de varias líneas |
 | Ctrl + Mayús + L | Limpiar consola y bloques |
 | Ctrl + Mayús + A | Mostrar u ocultar el asistente |
 | Ctrl + coma | Ajustes |
 | Ctrl + signo más, menos o cero | Ampliar, reducir o restaurar el tamaño de letra |
 | ↑ / ↓ | Recuperar mensajes anteriores o volver al borrador en el Asistente y en Comparar |
-| Mayús + Intro | Nueva línea en el asistente |
+| Mayús + Intro | Nueva línea en PowerShell, Git Bash, los agentes compatibles, el asistente y Comparar |
+| Alt + Intro | Mantener el atajo del programa en la terminal |
+| Ctrl + Intro o Ctrl + Mayús + Intro en PowerShell | Insertar una línea encima o debajo del cursor |
+| Mayús + Re Pág o Av Pág | Desplazar el historial de la terminal o enviar el atajo al programa a pantalla completa |
 | Ctrl + Intro | Revisar los envíos desde la tarea común de Comparar |
 
 En un cuadro vacío, pulsa **↑** para recuperar el último mensaje. Cada pulsación retrocede un mensaje. **↓** avanza hasta tu borrador y recupera la posición del cursor. Puedes editar lo recuperado antes de enviarlo. Si estás escribiendo varias líneas, las flechas mueven el cursor hasta llegar a la primera o última línea. En la terminal, PowerShell, Codex y las demás aplicaciones reciben las flechas directamente.
 
 El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria, también si falla la respuesta. Las repeticiones consecutivas se agrupan. Las flechas no recuperan adjuntos ni envían nada al modelo. **Nueva conversación** y **Nueva comparación** borran el historial de su propio cuadro al confirmar. Cerrar la ventana borra ambos.
+
+En la terminal, **Intro** conserva su función normal. Para los agentes que admiten **Alt + Intro** como salto de línea, Nexo también reconoce **Mayús + Intro**. En Git Bash y WSL, la inserción de un salto literal requiere un prompt reconocible de Readline. En CMD y en otros programas la acción depende del editor en uso.
 
 La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
 
