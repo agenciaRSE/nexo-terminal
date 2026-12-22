@@ -1,4 +1,4 @@
-import type { CommandBlock, Exchange, Group, Settings, Stats } from './types.ts'
+import type { Activity, CommandBlock, Exchange, Group, Mark, Settings, Stats } from './types.ts'
 import { providers, type Provider } from './types.ts'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -151,6 +151,8 @@ export function readSettings(raw: string | null): Settings {
     welcome: val.welcome !== false,
     confirmClose: val.confirmClose !== false,
     copyOnSelect: val.copyOnSelect !== false,
+    tabs: val.tabs === 'side' ? 'side' : 'top',
+    notify: val.notify !== false,
     renderer: val.renderer === 'dom' ? 'dom' : 'auto',
     fontSize: int('fontSize', 11, 24, 14),
     scrollback: int('scrollback', 1000, 50000, 10000),
@@ -162,6 +164,29 @@ export function readSettings(raw: string | null): Settings {
         : null,
   }
 }
+// Codex reports a pending question only in its title, blinking between both signs.
+const asking = /^\[ [!.] \] Action Required(?:\s*[|·:-]\s*)?/
+export function asksInTitle(provider: string | undefined, title: string) {
+  return provider === 'codex' && asking.test(title)
+}
+const rank: Mark[] = ['', 'working', 'done', 'error', 'waiting']
+// A question outranks an unread result, and both outrank work in progress.
+export function tabMark(panes: { activity: Activity; unread: '' | 'done' | 'error' }[]): Mark {
+  return panes
+    .map(
+      (p): Mark =>
+        p.activity === 'waiting' ? 'waiting' : p.unread || (p.activity === 'working' ? 'working' : ''),
+    )
+    .reduce((a, b) => (rank.indexOf(b) > rank.indexOf(a) ? b : a), '')
+}
+export const markText: Record<Mark, string> = {
+  '': '',
+  working: 'Trabajando…',
+  done: 'Ha terminado',
+  error: 'Ha fallado',
+  waiting: 'Espera respuesta',
+}
+
 // OSC titles are untrusted terminal output. Display them as plain text only.
 export function paneTitle(
   agent: string,
@@ -181,7 +206,7 @@ export function paneTitle(
   }
   const name = clean(agent)
   if (name) return name
-  const title = clean(osc)
+  const title = clean(osc).replace(asking, '')
   const simple = title.replace(/^(?:administrator|administrador):\s*/i, '')
   const folder = clean(
     cwd
@@ -292,6 +317,7 @@ export function shortcut(
         p: 'palette',
         a: 'assistant',
         h: 'history',
+        b: 'sidebar',
         l: 'clear',
         pageup: 'move-left',
         pagedown: 'move-right',

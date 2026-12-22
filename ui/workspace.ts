@@ -6,7 +6,9 @@ import {
   Columns2,
   Folder,
   History,
+  PanelLeft,
   PanelRightOpen,
+  PanelTop,
   Plus,
   Search,
   SquareTerminal,
@@ -14,10 +16,11 @@ import {
   X,
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
-import { formatTime, moveItem, tabCaption } from './logic.ts'
-import { Pane } from './pane.ts'
+import { hideAlert, showAlert } from './alerts.ts'
+import { formatTime, markText, moveItem, tabCaption, tabMark } from './logic.ts'
+import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
-import type { Settings, Shell, TerminalClient } from './types.ts'
+import type { Activity, Ended, Settings, Shell, TerminalClient } from './types.ts'
 import { dragTabs } from './tab-drag.ts'
 import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
 
@@ -34,13 +37,19 @@ export class Workspace {
   private tabs: Tab[] = []
   private tab?: Tab
   private finder = new Finder()
+  private alerted = new Set<number>()
   private host = $('#panes')
-  private cancelDrag = dragTabs($('#tabs'), (from, to) => this.move(from, to))
+  private cancelDrag = dragTabs(
+    $('#tabs'),
+    (from, to) => this.move(from, to),
+    () => this.state.prefs.tabs === 'side',
+  )
   private last = el('div', 'last-action')
   private status = el('span', 'session-details')
   private parent = el('span', 'ellipsis')
   private leaf = el('span', 'ellipsis')
   private path = el('span', 'location', this.parent, this.leaf)
+  private layout = ib(PanelLeft, '', () => this.execute('sidebar'), 'tabs-layout')
   private folder = button('', () => this.openFolder(), 'folder-picker')
   constructor(state: State, events: Callbacks) {
     this.state = state
@@ -54,12 +63,28 @@ export class Workspace {
         .querySelector('.selected')
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     }).observe(tabs)
+    // A mouse wheel only moves vertically, and the strip has no scrollbar.
+    tabs.addEventListener(
+      'wheel',
+      (e) => {
+        if (e.ctrlKey || this.state.prefs.tabs === 'side') return
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+        if (!delta || tabs.scrollWidth <= tabs.clientWidth) return
+        e.preventDefault()
+        const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? tabs.clientWidth : 1
+        tabs.scrollBy({ left: delta * unit, behavior: 'instant' })
+      },
+      { passive: false },
+    )
     const add = ib(Plus, 'Nueva pestaña · Ctrl + Mayús + T', () => this.add())
     add.id = 'new-tab'
     $('#add-tab').append(
+      el('span', 'tabs-label', 'Sesiones'),
       add,
       ib(ChevronDown, 'Elegir intérprete y carpeta', () => this.execute('shell')),
+      this.layout,
     )
+    this.place()
     const split = ib(Columns2, 'Dividir panel · Ctrl + Mayús + D', () => this.execute('split'))
     split.id = 'split'
     const panel = ib(
@@ -75,8 +100,11 @@ export class Workspace {
       split,
       panel,
     )
+    window.addEventListener('focus', () => this.seen())
+    state.addEventListener('page', () => this.seen())
     state.addEventListener('prefs', (event) => {
       const changes = (event as CustomEvent<Partial<Settings>>).detail
+      if ('tabs' in changes) this.place()
       if (
         ['renderer', 'fontSize', 'scrollback', 'cursor', 'welcome', 'screenReader'].some(
           (k) => k in changes,
@@ -87,9 +115,86 @@ export class Workspace {
       }
     })
   }
-  updateSessions(names: Record<number, string>, clients: Record<number, TerminalClient>) {
+  private place() {
+    const side = this.state.prefs.tabs === 'side'
+    $('#workspace').classList.toggle('side', side)
+    const label = (side ? 'Pestañas arriba' : 'Pestañas en la barra lateral') + ' · Ctrl + Mayús + B'
+    this.layout.title = label
+    this.layout.setAttribute('aria-label', label)
+    this.layout.replaceChildren(icon(side ? PanelTop : PanelLeft))
+    this.cancelDrag()
+  }
+  updateSessions(
+    names: Record<number, string>,
+    clients: Record<number, TerminalClient>,
+    activity: Record<number, Activity>,
+    ended: Ended[],
+  ) {
     for (const tab of this.tabs)
-      for (const p of tab.panes) p.setSession(names[p.id] ?? '', clients[p.id])
+      for (const p of tab.panes) {
+        p.setSession(names[p.id] ?? '', clients[p.id])
+        p.setActivity(
+          activity[p.id] ?? 'idle',
+          ended.filter((e) => e.pane === p.id),
+        )
+      }
+  }
+  private visible(tab: Tab) {
+    return this.tab === tab && this.state.page === 'terminal' && document.hasFocus()
+  }
+  // Opening a session reads its result. A pending question stays marked.
+  private seen() {
+    if (!this.tab || !this.visible(this.tab)) return
+    for (const p of this.tab.panes) {
+      p.unread = ''
+      this.dismiss(p)
+    }
+    this.mark(this.tab)
+  }
+  private dismiss(p: Pane) {
+    hideAlert(p.id)
+    if (this.alerted.delete(p.id)) void invoke('dismiss_alert', { pane: p.id })
+  }
+  private signal(tab: Tab, p: Pane, kind: Signal, delivered: boolean) {
+    if (this.visible(tab)) return
+    if (kind !== 'waiting') p.unread = kind === 'error' ? 'error' : 'done'
+    this.mark(tab)
+    if (!this.state.prefs.notify) return
+    const heading =
+      p.agent +
+      {
+        waiting: ' espera tu respuesta',
+        done: ' ha terminado',
+        error: ' ha fallado',
+        bell: ' te avisa',
+      }[kind]
+    showAlert(p.id, kind, heading, p.title, () => this.reveal(p.id))
+    if (document.hasFocus()) return
+    this.alerted.add(p.id)
+    // DeskWidgets already shows the turns it has accepted.
+    void invoke('agent_alert', {
+      pane: p.id,
+      heading,
+      title: p.title,
+      waiting: kind === 'waiting',
+      toast: !delivered,
+    }).catch(note)
+  }
+  reveal(id: number) {
+    const tab = this.tabs.find((t) => t.panes.some((p) => p.id === id))
+    if (!tab) return
+    tab.active = tab.panes.find((p) => p.id === id)!
+    if (this.state.page !== 'terminal') this.state.show('terminal')
+    this.focusTab(tab)
+  }
+  private mark(tab: Tab) {
+    const row = $('#tabs').children[this.tabs.indexOf(tab)] as HTMLElement | undefined
+    if (!row) return
+    const mark = tabMark(tab.panes)
+    if (row.dataset.mark === mark) return
+    row.dataset.mark = mark
+    row.querySelector('.tab-state')!.textContent = markText[mark]
+    this.label(row.querySelector<HTMLButtonElement>('.tab-name')!, tab.active, this.tabs.indexOf(tab))
   }
   get active() {
     return this.tab?.active
@@ -143,8 +248,12 @@ export class Workspace {
           const index = this.tabs.indexOf(tab)
           const b = $('#tabs').querySelector<HTMLButtonElement>('[data-index="' + (index + 1) + '"]')
           if (b) {
+            // Do not bring the tab back if the user has scrolled away from it.
+            const strip = $('#tabs').getBoundingClientRect()
+            const box = b.getBoundingClientRect()
+            const shown = box.left < strip.right && box.right > strip.left
             this.label(b, p, index)
-            if (this.active === p && this.state.page === 'terminal')
+            if (shown && this.active === p && this.state.page === 'terminal')
               b.parentElement?.scrollIntoView({
                 block: 'nearest',
                 inline: 'nearest',
@@ -152,6 +261,12 @@ export class Workspace {
               })
           }
         },
+        marked: () => {
+          if (p.activity !== 'waiting' && !p.unread) this.dismiss(p)
+          p.root.dataset.mark = tabMark([p])
+          this.mark(tab)
+        },
+        signal: (kind, delivered) => this.signal(tab, p, kind, delivered),
         update: () => {
           if (this.active === p) this.refresh()
         },
@@ -198,6 +313,7 @@ export class Workspace {
       p.scheduleFit()
     }
     this.drawTabs()
+    this.seen()
     if (focus) tab.active.term.focus()
     this.refresh()
     this.events.changed()
@@ -208,9 +324,13 @@ export class Workspace {
   }
   private label(button: HTMLButtonElement, pane: Pane, index: number) {
     const name = pane.title
-    button.querySelector('span')!.textContent = tabCaption(name)
-    button.title = name
-    button.setAttribute('aria-label', 'Pestaña ' + (index + 1) + ' · ' + name)
+    const state = markText[tabMark(this.tabs[index].panes)]
+    button.querySelector('.tab-title')!.textContent = tabCaption(name)
+    button.title = state ? name + '\n' + state : name
+    button.setAttribute(
+      'aria-label',
+      'Pestaña ' + (index + 1) + ' · ' + name + (state ? ' · ' + state : ''),
+    )
   }
   private move(from: number, to: number) {
     const tab = this.tabs[from]
@@ -223,13 +343,18 @@ export class Workspace {
     const tabs = $('#tabs')
     tabs.replaceChildren(
       ...this.tabs.map((t, i) => {
-        const select = button(t.active.title, () => this.focusTab(t), 'tab-name', Terminal)
+        const select = button('', () => this.focusTab(t), 'tab-name', Terminal)
+        const mark = tabMark(t.panes)
+        select.append(
+          el('span', 'tab-text', el('span', 'tab-title'), el('small', 'tab-state', markText[mark])),
+        )
         this.label(select, t.active, i)
         select.setAttribute('aria-pressed', String(t === this.tab))
         select.dataset.index = String(i + 1)
         if (t.panes.length === 2) select.append(icon(Columns2, 14))
         const close = ib(X, 'Cerrar pestaña ' + (i + 1), () => this.close(t))
         const row = el('div', 'tab' + (this.tab === t ? ' selected' : ''), select, close)
+        row.dataset.mark = mark
         row.onauxclick = (e) => {
           if (e.button === 1) void this.close(t)
         }
@@ -301,7 +426,10 @@ export class Workspace {
     if (index < 0) return
     this.finder.close(false)
     const targets = pane ? [pane] : t.panes
-    targets.forEach((p) => p.dispose())
+    targets.forEach((p) => {
+      p.dispose()
+      this.dismiss(p)
+    })
     t.panes = t.panes.filter((p) => !targets.includes(p))
     if (!t.panes.length) {
       t.root.remove()
@@ -341,6 +469,10 @@ export class Workspace {
         break
       case 'close':
         if (this.tab) void this.close(this.tab, p)
+        break
+      case 'sidebar':
+        this.state.save({ tabs: this.state.prefs.tabs === 'side' ? 'top' : 'side' })
+        this.focus()
         break
       case 'history':
         if (p) history(p, this.events.attach)

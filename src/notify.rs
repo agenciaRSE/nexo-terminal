@@ -38,7 +38,7 @@ pub(crate) fn integrated(
         slot: slot.unwrap_or_default(),
         state,
         at: now_ms(),
-    })
+    });
 }
 
 #[cfg(windows)]
@@ -49,7 +49,7 @@ pub(crate) fn terminal(
     provider: Provider,
     state: Status,
     at: i64,
-) {
+) -> bool {
     send(&Notice {
         kind: "terminal",
         id,
@@ -62,8 +62,9 @@ pub(crate) fn terminal(
     })
 }
 
+// True only when the widget accepted the notice and will show it itself.
 #[cfg(windows)]
-fn send(notice: &Notice<'_>) {
+fn send(notice: &Notice<'_>) -> bool {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::{
         System::DataExchange::COPYDATASTRUCT,
@@ -84,19 +85,20 @@ fn send(notice: &Notice<'_>) {
     // window in the current interactive desktop.
     let target = unsafe { FindWindowExW(HWND_MESSAGE, null_mut(), null(), name.as_ptr()) };
     if target.is_null() {
-        return;
+        return false;
     }
     let Ok(data) = serde_json::to_vec(notice) else {
-        return;
+        return false;
     };
     if data.len() > 2048 {
-        return;
+        return false;
     }
     let packet = COPYDATASTRUCT {
         dwData: 0x4e584f31, // NXO1
         cbData: data.len() as u32,
         lpData: data.as_ptr().cast_mut().cast(),
     };
+    let mut accepted = 0;
     // SAFETY: WM_COPYDATA copies the bytes for synchronous delivery. Both the
     // descriptor and the JSON buffer live through the bounded send.
     unsafe {
@@ -107,13 +109,16 @@ fn send(notice: &Notice<'_>) {
             (&raw const packet) as isize,
             SMTO_ABORTIFHUNG,
             200,
-            null_mut(),
-        );
+            &raw mut accepted,
+        ) != 0
+            && accepted == 1
     }
 }
 
 #[cfg(not(windows))]
-fn send(_notice: &Notice<'_>) {}
+fn send(_notice: &Notice<'_>) -> bool {
+    false
+}
 
 #[cfg(test)]
 mod tests {

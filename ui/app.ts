@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide'
 import { $, button, confirmDialog, el, empty, ib, icon, keycap, note } from './dom.ts'
-import type { Boot, Page, TerminalClient } from './types.ts'
+import type { Activity, Boot, Ended, Page, TerminalClient } from './types.ts'
 import { State } from './state.ts'
 import { Workspace } from './workspace.ts'
 import { Assistant } from './assistant.ts'
@@ -67,13 +67,16 @@ async function start() {
   type Sessions = {
     titles: Record<number, string>
     clients: Record<number, TerminalClient>
+    activity: Record<number, Activity>
+    ended: Ended[]
     failed: boolean
   }
   await listen<Sessions>('terminal-usage', ({ payload }) => {
-    workspace.updateSessions(payload.titles, payload.clients)
+    workspace.updateSessions(payload.titles, payload.clients, payload.activity, payload.ended)
     if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
     state.dispatchEvent(new Event('usage'))
   })
+  await listen<number>('focus-pane', ({ payload }) => workspace.reveal(payload))
   let confirming = false
   async function closeApp() {
     if (confirming) return

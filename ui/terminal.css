@@ -146,6 +146,204 @@
     display: none;
   }
 }
+/* Marks: a finished turn is green and still, a question is amber, filled and pulses. */
+.tab-text {
+  display: grid;
+  text-align: left;
+}
+.tab-state,
+.tabs-label {
+  display: none;
+}
+.tab[data-mark='done'],
+.tab[data-mark='error'],
+.tab[data-mark='waiting'] {
+  --signal: var(--mint);
+  color: var(--ink);
+}
+.tab[data-mark='error'] {
+  --signal: var(--error);
+}
+.tab[data-mark='waiting'] {
+  --signal: #ffb845;
+}
+.tab[data-mark='done']:not(.selected),
+.tab[data-mark='error']:not(.selected) {
+  background: color-mix(in srgb, var(--signal) 13%, var(--bg));
+}
+.tab[data-mark='waiting'] {
+  background: color-mix(in srgb, var(--signal) 26%, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--signal);
+}
+.tab[data-mark='waiting'] .tab-title {
+  font-weight: 650;
+}
+.tab[data-mark='waiting'].selected::after {
+  background: var(--signal);
+}
+.tab[data-mark='done'] .tab-name > svg:first-child,
+.tab[data-mark='error'] .tab-name > svg:first-child,
+.tab[data-mark='waiting'] .tab-name > svg:first-child {
+  color: var(--signal);
+}
+.tab[data-mark='done']::before,
+.tab[data-mark='error']::before,
+.tab[data-mark='waiting']::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--signal);
+  pointer-events: none;
+}
+.tab[data-mark='waiting']::before {
+  width: 9px;
+  height: 9px;
+  animation: ask 1.4s ease-out infinite;
+}
+@keyframes ask {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 75%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.split .pane[data-mark='waiting'] .pane-head {
+  color: #ffb845;
+  box-shadow: inset 3px 0 #ffb845;
+}
+#workspace.side {
+  --tabs: clamp(214px, 18vw, 260px);
+  grid-template-columns: var(--tabs) minmax(0, 1fr);
+}
+.side .session-bar {
+  display: contents;
+}
+.side #add-tab,
+.side #session-actions {
+  background: var(--bg);
+  border-bottom: 1px solid var(--edge);
+  margin: 0;
+}
+.side #add-tab {
+  grid-area: 1 / 1;
+  border-right: 1px solid var(--edge);
+  padding: 0 8px 0 16px;
+}
+.side .tabs-label {
+  display: block;
+  margin-right: auto;
+  color: var(--sub);
+  font-size: 12px;
+}
+.side #session-actions {
+  grid-area: 1 / 2;
+  justify-content: flex-end;
+  padding-right: 10px;
+}
+.side #tabs {
+  grid-area: 2 / 1;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--edge);
+}
+.side #panes {
+  grid-area: 2 / 2;
+}
+.side .tab {
+  height: 50px;
+  border-right: 0;
+  border-bottom: 1px solid var(--edge);
+}
+.side .tab.selected::after {
+  inset: 0 auto 0 0;
+  width: 2px;
+  height: auto;
+}
+.side .tab-name {
+  flex: 1;
+  justify-content: flex-start;
+}
+.side .tab-text {
+  flex: 1;
+}
+.side .tab-name span {
+  max-width: 100%;
+}
+
+.side .tab-state:not(:empty) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.side .tab[data-mark='done'] .tab-state,
+.side .tab[data-mark='error'] .tab-state,
+.side .tab[data-mark='waiting'] .tab-state {
+  color: var(--signal);
+}
+#alerts {
+  position: fixed;
+  top: calc(var(--head) + var(--bar) + 10px);
+  right: 12px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(330px, calc(100% - 24px));
+  pointer-events: none;
+}
+.alert {
+  --signal: var(--mint);
+  display: flex;
+  align-items: center;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--signal);
+  border-radius: var(--round);
+  box-shadow: var(--shadow);
+  padding-right: 6px;
+  pointer-events: auto;
+}
+.alert[data-kind='error'] {
+  --signal: var(--error);
+}
+.alert[data-kind='waiting'] {
+  --signal: #ffb845;
+  border-color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 14%, var(--raised));
+}
+.alert-open {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 10px 8px 10px 12px;
+  text-align: left;
+}
+.alert-open:not(:disabled):hover {
+  background: none;
+}
+.alert-open > svg {
+  color: var(--signal);
+}
+.alert-text {
+  display: grid;
+  min-width: 0;
+}
+.alert-text > span {
+  color: var(--sub);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab[data-mark='waiting']::before {
+    animation: none;
+  }
+}
 #panes,
 .tab-panes,
 .pane {

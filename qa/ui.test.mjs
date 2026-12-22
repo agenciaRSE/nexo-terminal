@@ -22,6 +22,8 @@ import {
   tabCaption,
   moveItem,
   dropIndex,
+  asksInTitle,
+  tabMark,
   imagePasteKey,
   terminalMessage,
 } from '../ui/logic.ts'
@@ -267,6 +269,36 @@ test('tabs move in both directions and swap past the middle of a neighbor', () =
   assert.equal(shortcut({ ...ctrlShift, key: 'PageUp' }), 'move-left')
   assert.equal(shortcut({ ...ctrlShift, key: 'PageDown' }), 'move-right')
   assert.equal(shortcut({ shiftKey: true, key: 'PageUp' }), null)
+})
+
+test('a question outranks an unread result and work in progress in split tabs', () => {
+  const pane = (activity, unread = '') => ({ activity, unread })
+  assert.equal(tabMark([pane('idle')]), '')
+  assert.equal(tabMark([pane('working')]), 'working')
+  assert.equal(tabMark([pane('working', 'done')]), 'done')
+  assert.equal(tabMark([pane('idle', 'done'), pane('idle', 'error')]), 'error')
+  assert.equal(tabMark([pane('idle', 'error'), pane('waiting')]), 'waiting')
+  assert.equal(tabMark([pane('waiting', 'done')]), 'waiting')
+})
+
+test('only Codex can ask for an answer through its title, which is not a session name', () => {
+  assert.equal(asksInTitle('codex', '[ ! ] Action Required | web'), true)
+  assert.equal(asksInTitle('codex', '[ . ] Action Required'), true)
+  assert.equal(asksInTitle('codex', 'Fix Action Required banner'), false)
+  assert.equal(asksInTitle('claude', '[ ! ] Action Required'), false)
+  assert.equal(asksInTitle(undefined, '[ ! ] Action Required'), false)
+  const title = (osc) => paneTitle('', osc, 'C:\\dev\\web', 'C:\\Users\\t', 'PowerShell', 1, 'Codex')
+  assert.equal(title('[ ! ] Action Required | Portada'), 'Portada')
+  assert.equal(title('[ ! ] Action Required'), 'Codex · web')
+})
+
+test('tabs start on top with notices, and a corrupt position is ignored', () => {
+  assert.deepEqual([readSettings(null).tabs, readSettings(null).notify], ['top', true])
+  assert.equal(readSettings('{"tabs":"side","notify":false}').tabs, 'side')
+  assert.equal(readSettings('{"tabs":"side","notify":false}').notify, false)
+  assert.equal(readSettings('{"tabs":"left"}').tabs, 'top')
+  assert.equal(shortcut({ ctrlKey: true, shiftKey: true, key: 'B' }), 'sidebar')
+  assert.equal(shortcut({ ctrlKey: true, key: 'b' }), null)
 })
 
 test('terminal output survives both IPC transports and only a numeric code ends it', () => {

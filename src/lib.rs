@@ -1,5 +1,7 @@
 //! Motor de Nexo. La interfaz se compila con la característica desktop.
 pub mod agents;
+#[cfg(all(windows, feature = "desktop"))]
+mod alerts;
 pub mod analytics;
 #[cfg(feature = "desktop")]
 mod desktop;

@@ -296,3 +296,28 @@ fn agy_renames_only_the_owned_pane() -> anyhow::Result<()> {
     assert_eq!(serde_json::to_string(&db.report(7, START + 3000)?)?, before);
     Ok(())
 }
+
+#[test]
+fn a_finished_turn_is_reported_once_and_open_turns_are_active() {
+    let db = Store::memory().unwrap();
+    let mut e = Events::new(Provider::Codex, START);
+    feed(&mut e, &db, event("task_started"));
+    assert!(e.active() && e.notify("", 4).is_empty());
+    let mut named = Events::session(Provider::Codex, START, "test", false);
+    for kind in ["task_complete", "turn_failed", "turn_aborted"] {
+        feed(&mut named, &db, event("task_started"));
+        feed(&mut named, &db, event(kind));
+    }
+    let ended = named.notify("", 4);
+    assert_eq!(
+        ended.iter().map(|e| (e.pane, e.status)).collect::<Vec<_>>(),
+        [(4, Status::Ok), (4, Status::Error), (4, Status::Cancelled)]
+    );
+    assert!(!named.active() && named.notify("", 4).is_empty());
+    // A split pane with two journals shows the most urgent state.
+    let mut s = Snapshot::default();
+    for a in [Activity::Waiting, Activity::Working, Activity::Idle] {
+        s.observe(4, a);
+    }
+    assert_eq!(s.activity[&4], Activity::Waiting);
+}

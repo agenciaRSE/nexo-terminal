@@ -1,5 +1,6 @@
 //! Only deserialize the fields used for accounting. Never copy CLI messages,
 //! command text, attachments, or prompt previews into the UI or SQLite.
+use super::Ended;
 use crate::{
     analytics::{Measurement, Status, Store, Usage, now_ms, task_id},
     router::{Agent, Provider},
@@ -246,11 +247,23 @@ impl Events {
         self.changed = true;
     }
     // Only observed pane events may notify. Rebuilding history must be silent.
-    pub fn notify(&mut self, title: &str, pane: u32) {
+    pub fn notify(&mut self, title: &str, pane: u32) -> Vec<Ended> {
         let name = if title.is_empty() { &self.name } else { title };
-        for (status, at) in self.ended.drain(..) {
-            crate::notify::terminal(&self.session, name, pane, self.provider, status, at);
-        }
+        self.ended
+            .drain(..)
+            .map(|(status, at)| Ended {
+                pane,
+                status,
+                delivered: crate::notify::terminal(
+                    &self.session,
+                    name,
+                    pane,
+                    self.provider,
+                    status,
+                    at,
+                ),
+            })
+            .collect()
     }
     pub fn close(&mut self, db: &Store) {
         self.finish(Status::Cancelled, now_ms(), None, db);

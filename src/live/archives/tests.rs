@@ -351,6 +351,8 @@ fn owner_proof_promotes_a_turn_not_a_whole_session() {
     let read = |ext: &mut Archives| ext.refresh(&db, vec![(Kind::Kimi, journal.clone())]);
     read(&mut external);
     live.update(vec![owner()], &[proc], &db);
+    // The turn that ended before the first read is history, not news.
+    assert!(live.ended.is_empty());
     assert_eq!(db.report(7, now_ms()).unwrap().summary.running, 1);
     let mut file = fs::OpenOptions::new().append(true).open(&journal).unwrap();
     writeln!(file,"{}",json!({"type":"usage.record","model":"test","time":at+500,"usage":{"inputOther":8,"output":2}})).unwrap();
@@ -364,6 +366,8 @@ fn owner_proof_promotes_a_turn_not_a_whole_session() {
     for _ in 0..2 {
         live.update(vec![owner()], &[proc], &db);
     }
+    assert_eq!(live.ended.len(), 1);
+    assert_eq!((live.ended[0].pane, live.ended[0].status), (9, Status::Ok));
     live.update(vec![], &[], &db);
     let all = db.scoped_report(7, now_ms(), true).unwrap();
     let ours = db.report(7, now_ms()).unwrap();

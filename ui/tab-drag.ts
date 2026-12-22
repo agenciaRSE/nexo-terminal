@@ -5,7 +5,11 @@ const EDGE = 36
 
 // Reorder tabs with the pointer. The DOM stays untouched until the drop, so a
 // click, the close button and touch scrolling keep their native behavior.
-export function dragTabs(strip: HTMLElement, drop: (from: number, to: number) => void) {
+export function dragTabs(
+  strip: HTMLElement,
+  drop: (from: number, to: number) => void,
+  vertical: () => boolean,
+) {
   let stop: (() => void) | undefined
   strip.addEventListener('pointerdown', (down) => {
     if (down.button !== 0 || down.pointerType === 'touch' || !(down.target instanceof Element)) return
@@ -15,19 +19,25 @@ export function dragTabs(strip: HTMLElement, drop: (from: number, to: number) =>
     if (!row || from < 0 || rows.length < 2) return
     stop?.()
     const focused = document.activeElement
-    const boxes = rows.map((r) => ({ left: r.offsetLeft, width: r.offsetWidth }))
+    // In the sidebar the same math runs along the vertical axis.
+    const side = vertical()
+    const at = (e: PointerEvent) => (side ? e.clientY : e.clientX)
+    const scrolled = () => (side ? strip.scrollTop : strip.scrollLeft)
+    const boxes = rows.map((r) =>
+      side ? { left: r.offsetTop, width: r.offsetHeight } : { left: r.offsetLeft, width: r.offsetWidth },
+    )
     const last = boxes[boxes.length - 1]
     const min = boxes[0].left - boxes[from].left
     const max = last.left + last.width - boxes[from].left - boxes[from].width
-    const scroll = strip.scrollLeft
+    const scroll = scrolled()
     const listeners = new AbortController()
-    let x = down.clientX
+    let x = at(down)
     let to = from
     let dragging = false
     let frame = 0
 
     const place = () => {
-      const dx = Math.min(max, Math.max(min, x - down.clientX + strip.scrollLeft - scroll))
+      const dx = Math.min(max, Math.max(min, x - at(down) + scrolled() - scroll))
       to = dropIndex(boxes, from, dx)
       rows.forEach((r, i) => {
         const shift =
@@ -38,16 +48,17 @@ export function dragTabs(strip: HTMLElement, drop: (from: number, to: number) =>
               : i < from && i >= to
                 ? boxes[from].width
                 : 0
-        r.style.transform = shift ? `translateX(${shift}px)` : ''
+        r.style.transform = shift ? `translate${side ? 'Y' : 'X'}(${shift}px)` : ''
       })
     }
     const autoScroll = () => {
       const view = strip.getBoundingClientRect()
-      const step = x < view.left + EDGE ? -8 : x > view.right - EDGE ? 8 : 0
+      const [start, end] = side ? [view.top, view.bottom] : [view.left, view.right]
+      const step = x < start + EDGE ? -8 : x > end - EDGE ? 8 : 0
       if (step) {
-        const before = strip.scrollLeft
-        strip.scrollBy({ left: step, behavior: 'instant' })
-        if (strip.scrollLeft !== before) place()
+        const before = scrolled()
+        strip.scrollBy({ [side ? 'top' : 'left']: step, behavior: 'instant' })
+        if (scrolled() !== before) place()
       }
       frame = requestAnimationFrame(autoScroll)
     }
@@ -66,9 +77,9 @@ export function dragTabs(strip: HTMLElement, drop: (from: number, to: number) =>
       'pointermove',
       (e) => {
         if (e.pointerId !== down.pointerId) return
-        x = e.clientX
+        x = at(e)
         if (!dragging) {
-          if (Math.abs(x - down.clientX) < THRESHOLD) return
+          if (Math.abs(x - at(down)) < THRESHOLD) return
           dragging = true
           // Capture also retargets the final click, so it can't select another tab.
           strip.setPointerCapture(down.pointerId)

@@ -1,5 +1,15 @@
 # Pruebas de Nexo
 
+## Marcas, avisos y barra lateral en la versión 0.13.0 · 22 de diciembre de 2026
+
+1. Con el perfil de prueba, ejecuta las copias de `terminal_agent` como `claude.exe` y `codex.exe` en dos pestañas. `ask` simula una pregunta, `answer` la contesta, `finish` termina el turno, `next` empieza otro y `menu` abre un menú propio, que no debe marcarse.
+2. Cambia de pestaña antes de cada orden. La espera se marca en ámbar y el final en verde. La tarjeta abre su sesión. En la sesión a la vista no aparece ninguna tarjeta. Al abrir la pestaña se borra la marca verde y se mantiene la ámbar.
+3. Con otra aplicación delante, el aviso también sale para la pestaña activa. En depuración con `NEXO_QA_HOME`, las notificaciones de Windows se escriben en `alerts.jsonl` y no se muestran.
+4. Pulsa Ctrl + Mayús + B. Arrastra una pestaña en vertical, divide el panel y recarga la interfaz. La posición se conserva y al volver arriba la terminal recupera su tamaño.
+5. Abre más pestañas de las que caben y usa la rueda en ambos sentidos.
+
+La secuencia se probó en WebView2 a 1320, 1024, 768, 390 y 320 px, sin desbordamiento horizontal. También con Claude Code 2.1.355 y Codex 0.179 reales, con una pregunta y un permiso. Las preguntas de confianza en la carpeta que muestran al arrancar no publican estado y quedan sin marcar. La prueba opcional `cargo test --locked --features desktop --lib alerts:: -- --ignored` entrega a Windows una notificación oculta y la retira. El clic en una notificación real y el parpadeo de la barra de tareas quedan pendientes de comprobar a mano.
+
 ## Imágenes con Ctrl + V en la versión 0.12.0 · 22 de diciembre de 2026
 
 1. Copia una imagen sin texto y pulsa Ctrl + V en PowerShell. Debe aparecer un aviso y no escribirse nada.

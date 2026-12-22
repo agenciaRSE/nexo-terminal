@@ -94,6 +94,21 @@ fn main() {
         );
         f
     };
+    // Same status that Claude Code publishes, and the title that Codex uses.
+    let status = |value: &str, reason: Option<&str>| {
+        if !codex {
+            fs::write(
+                profile.join(format!("sessions/{pid}.json")),
+                json!({"pid":pid,"sessionId":id,"cwd":"C:\\nexo","kind":"interactive","name":name,"status":value,"waitingFor":reason}).to_string(),
+            )
+            .unwrap();
+        } else if value == "waiting" {
+            print!("\x1b]0;[ ! ] Action Required | nexo\x07");
+        } else {
+            print!("\x1b]0;nexo\x07");
+        }
+    };
+    status("busy", None);
     println!("NEXOCOPY123");
     println!("READY");
     let mut n = 0;
@@ -101,6 +116,23 @@ fn main() {
         let cmd = line.trim();
         if cmd == "quit" {
             break;
+        }
+        match cmd {
+            "ask" => status("waiting", Some("permission prompt")),
+            "menu" => status("waiting", Some("dialog open")),
+            "finish" => status("idle", None),
+            _ => status("busy", None),
+        }
+        if matches!(cmd, "ask" | "menu" | "answer") {
+            println!("OK {cmd}");
+            continue;
+        }
+        if cmd == "next" && !codex {
+            send(
+                &log,
+                json!({"type":"user","message":{"content":"private test input"}}),
+            );
+            continue;
         }
         if cmd == "rename" && codex {
             send(

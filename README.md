@@ -127,6 +127,21 @@ Cualquier programa puede dar un título a su pestaña con las secuencias de term
 
 La terminal utiliza Cascadia Mono cuando está instalada y lleva JetBrains Mono como alternativa. Al cambiar el tamaño de letra ajusta la separación de las columnas para que el ancho de dos celdas se aproxime a la altura de una fila. Así se conservan las proporciones de los dibujos de bloques y puntos.
 
+### Marcas y avisos de los agentes
+
+| Estado | Pestaña |
+|---|---|
+| Ha terminado | Marca verde hasta que abres la pestaña. Roja si el turno falla |
+| Espera respuesta | Fondo y borde ámbar, con un punto que pulsa, hasta que respondes |
+
+Si la sesión no está a la vista, aparece además una tarjeta que la abre con un clic. Si estás en otra aplicación, Nexo parpadea en la barra de tareas y envía una notificación de Windows. Al pulsarla se abre su pestaña. Los turnos que DeskWidgets ya muestra no se repiten como notificación de Windows. Puedes desactivar las tarjetas y las notificaciones en **Ajustes → Avisos de agentes**. Las marcas se mantienen.
+
+El estado de espera se lee del archivo de sesión de Claude Code y del título de la terminal en Codex. Antigravity, Kimi Code y DeepSeek Harness solo indican el final de cada turno. OpenCode y Warp avisan cuando envían una campana o una notificación de terminal. Los turnos que interrumpes no generan avisos. Para que Windows muestre el nombre y el icono, Nexo se registra en `HKCU\Software\Classes\AppUserModelId\com.agenciarse.nexo`.
+
+### Pestañas en la barra lateral
+
+**Ctrl + Mayús + B**, el botón junto a **+** o **Ajustes → Pestañas** cambian las pestañas entre la parte superior y una barra lateral, que muestra también el estado de cada sesión. En ventanas estrechas la barra se reduce a los números. La rueda del ratón desplaza las pestañas que no caben en cualquiera de las dos posiciones.
+
 Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos de sesiones en Preferencias. Cada turno registrado en una pestaña genera un aviso con el agente y el título o identificador de sesión. El asistente identifica la consulta y Comparar conserva la letra A–D incluso al reintentar. Nexo envía solo etiquetas de sesión y estado mediante un mensaje local de Windows. Los avisos esperan al desbloqueo del escritorio y están sujetos a la configuración de notificaciones del sistema.
 
 PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
@@ -141,6 +156,8 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Ctrl + Mayús + T | Abrir pestaña |
 | Ctrl + Tab o Ctrl + Mayús + Tab | Cambiar de pestaña |
 | Arrastrar la pestaña o Ctrl + Mayús + Re Pág / Av Pág | Cambiar el orden de las pestañas. Esc cancela el arrastre |
+| Rueda del ratón sobre las pestañas | Desplazar las que no caben |
+| Ctrl + Mayús + B | Pestañas arriba o en la barra lateral |
 | Ctrl + Mayús + D | Dividir el panel |
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |

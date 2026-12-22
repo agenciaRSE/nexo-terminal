@@ -17,6 +17,9 @@ export type TerminalClient =
 export type Tier = 'quick' | 'standard' | 'deep'
 export type Strategy = 'fast' | 'balanced' | 'quality'
 export type Status = 'ok' | 'error' | 'cancelled'
+export type Activity = 'idle' | 'working' | 'waiting'
+export type Ended = { pane: number; status: Status; delivered: boolean }
+export type Mark = '' | 'working' | 'done' | 'error' | 'waiting'
 export type Shell = { id: string; name: string }
 export type Model = {
   provider: Provider
@@ -127,6 +130,8 @@ export type Settings = {
   cursor: 'block' | 'bar' | 'underline'
   confirmClose: boolean
   copyOnSelect: boolean
+  tabs: 'top' | 'side'
+  notify: boolean
 }
 export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
 export type Page = 'terminal' | 'agents' | 'compare' | 'analytics' | 'settings'

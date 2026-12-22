@@ -21,6 +21,8 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 19. Pasa el ratón por un enlace de la terminal para comprobar el dominio. Con Ctrl + clic izquierdo lo abres en el navegador predeterminado. Funciona con enlaces HTTP y HTTPS, incluso si el programa muestra una dirección abreviada. Puedes arrastrar para seleccionar texto sin abrirlo.
 20. Arrastra una pestaña por su nombre para cambiarla de sitio. Esc cancela el arrastre. Con el teclado, Ctrl + Mayús + Re Pág la mueve a la izquierda y Ctrl + Mayús + Av Pág a la derecha. Las sesiones siguen en marcha.
 21. Con una imagen copiada, Ctrl + V la adjunta en Claude Code, Codex, Antigravity, OpenCode y Kimi Code. Si el portapapeles también tiene texto, se pega el texto.
+22. Cuando un agente termina, su pestaña se marca en verde hasta que la abres. Si espera tu respuesta, se marca en ámbar hasta que contestas. Si no estás viendo esa sesión aparece un aviso, dentro de Nexo o como notificación de Windows. Púlsalo para abrirla. Puedes desactivar los avisos en Ajustes.
+23. Ctrl + Mayús + B lleva las pestañas a una barra lateral o las devuelve arriba. La rueda del ratón desplaza las que no caben.
 
 Modelos locales
 

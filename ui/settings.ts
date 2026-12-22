@@ -142,11 +142,26 @@ export function settings(state: State) {
     prefs.cursor,
     (v) => state.save({ cursor: v }),
   )
+  const tabs = select<Settings['tabs']>(
+    'Posición de las pestañas',
+    [
+      ['top', 'Arriba'],
+      ['side', 'Barra lateral'],
+    ],
+    prefs.tabs,
+    (v) => state.save({ tabs: v }),
+  )
   const terminal = el(
     'div',
     'group',
     row('Intérprete', 'Para nuevas pestañas. PowerShell incluye bloques de comandos.', shell),
     row('Carpeta inicial', 'Deja el campo en blanco para abrir tu carpeta personal.', startup),
+    row('Pestañas', 'Cambia entre ambas posiciones con Ctrl + Mayús + B.', tabs),
+    row(
+      'Avisos de agentes',
+      'Avisa cuando un agente termina o espera tu respuesta en una sesión que no estás viendo. La pestaña se marca siempre.',
+      toggle('Avisos de agentes', prefs.notify, (v) => state.save({ notify: v })),
+    ),
     row('Tamaño de letra', 'Aumenta con Ctrl + y reduce con Ctrl −', font),
     row('Cursor', 'Forma del cursor en el panel activo.', cursor),
     row('Renderizado', 'Si WebGL no está disponible, se utiliza el DOM.', renderer),

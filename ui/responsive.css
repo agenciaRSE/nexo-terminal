@@ -257,6 +257,37 @@
   #add-tab {
     margin-inline: 2px;
   }
+  .tabs-layout,
+  .side #add-tab .tabs-label,
+  .side #add-tab .ico:not(#new-tab) {
+    display: none;
+  }
+  .tab[data-mark]::before {
+    top: 4px;
+    left: 4px;
+  }
+  #workspace.side {
+    --tabs: 46px;
+  }
+  .side #add-tab {
+    justify-content: center;
+    padding: 0;
+  }
+  .side .tab.selected {
+    padding: 0;
+  }
+  .side .tab .tab-name {
+    justify-content: center;
+    padding: 0;
+  }
+  .side .tab .tab-name::before {
+    content: attr(data-index);
+    font: 12px var(--mono);
+  }
+  .side .tab .tab-name > *,
+  .side .tab .ico {
+    display: none;
+  }
   #add-tab .ico,
   #session-actions .ico {
     width: 29px;

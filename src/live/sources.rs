@@ -1,4 +1,4 @@
-use super::{AgentProcess, Provider, win};
+use super::{Activity, AgentProcess, Provider, win};
 use crate::paths;
 use serde::Deserialize;
 use std::{
@@ -15,6 +15,8 @@ pub(super) struct Source {
     pub path: PathBuf,
     pub id: String,
     pub name: String,
+    // Only for clients that publish it. None falls back to the open turn.
+    pub activity: Option<Activity>,
 }
 
 pub(super) fn profile(key: &str, default: &str) -> PathBuf {
@@ -131,6 +133,7 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
                         path,
                         id: id.to_owned(),
                         name: String::new(),
+                        activity: None,
                     },
                 );
             }
@@ -170,6 +173,7 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
                             path: entry.path(),
                             id: id.to_owned(),
                             name: String::new(),
+                            activity: None,
                         },
                     );
                 }
@@ -190,6 +194,18 @@ struct ClaudeSession {
     cwd: String,
     name: Option<String>,
     kind: Option<String>,
+    status: Option<String>,
+    waiting_for: Option<String>,
+}
+fn claude_activity(status: Option<&str>, waiting_for: Option<&str>) -> Option<Activity> {
+    match status? {
+        "busy" => Some(Activity::Working),
+        // A menu such as /model is opened by the user, not a question.
+        "waiting" if waiting_for == Some("dialog open") => Some(Activity::Idle),
+        "waiting" => Some(Activity::Waiting),
+        "idle" => Some(Activity::Idle),
+        _ => None,
+    }
 }
 fn claude(home: &Path, process: AgentProcess) -> Option<Source> {
     let marker = home.join("sessions").join(format!("{}.json", process.pid));
@@ -215,6 +231,7 @@ fn claude(home: &Path, process: AgentProcess) -> Option<Source> {
     Some(Source {
         process,
         path,
+        activity: claude_activity(s.status.as_deref(), s.waiting_for.as_deref()),
         id: s.session_id,
         name: s.name.unwrap_or_default().chars().take(1024).collect(),
     })
@@ -263,4 +280,30 @@ pub(super) fn claude_live(home: &Path) -> std::collections::HashSet<String> {
             Some(info.session_id)
         })
         .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn claude_status_separates_questions_from_menus_and_unknown_values() {
+    let read = |json: &str| {
+        let s: ClaudeSession = serde_json::from_str(json).unwrap();
+        claude_activity(s.status.as_deref(), s.waiting_for.as_deref())
+    };
+    let row = |extra: &str| format!(r#"{{"pid":1,"sessionId":"a","cwd":"C:"{extra}}}"#);
+    assert_eq!(read(&row("")), None);
+    assert_eq!(read(&row(r#","status":"other""#)), None);
+    assert_eq!(read(&row(r#","status":"busy""#)), Some(Activity::Working));
+    assert_eq!(read(&row(r#","status":"idle""#)), Some(Activity::Idle));
+    for reason in ["permission prompt", "input needed"] {
+        assert_eq!(
+            read(&row(&format!(
+                r#","status":"waiting","waitingFor":"{reason}""#
+            ))),
+            Some(Activity::Waiting)
+        );
+    }
+    assert_eq!(
+        read(&row(r#","status":"waiting","waitingFor":"dialog open""#)),
+        Some(Activity::Idle)
+    );
 }

@@ -2,7 +2,7 @@
 //! to a process in a Nexo pane. A shared database, executable name, timestamp
 //! or matching working directory alone cannot prove this.
 use super::*;
-use crate::live::{AgentProcess, Client, Snapshot as LiveSnapshot, win};
+use crate::live::{Activity, AgentProcess, Client, Ended, Snapshot as LiveSnapshot, win};
 use serde::Deserialize;
 
 pub(super) struct Binding {
@@ -13,9 +13,11 @@ pub(super) struct Binding {
 #[derive(Default)]
 pub(in crate::live) struct Observed {
     sessions: HashMap<(u32, PathBuf), Session>,
+    pub(super) ended: Vec<Ended>,
 }
 struct Session {
     kind: Kind,
+    pane: u32,
     since: i64,
     last: Option<Stamp>,
     active: Option<Measurement>,
@@ -185,7 +187,12 @@ impl Observed {
     ) -> (bool, bool) {
         let sources = bindings(processes);
         labels(&sources, snapshot);
-        self.update(sources, processes, db)
+        let result = self.update(sources, processes, db);
+        snapshot.ended.append(&mut self.ended);
+        for session in self.sessions.values().filter(|s| s.active.is_some()) {
+            snapshot.observe(session.pane, Activity::Working);
+        }
+        result
     }
     pub(super) fn update(
         &mut self,
@@ -209,6 +216,7 @@ impl Observed {
                 .entry((process.pid, path.clone()))
                 .or_insert_with(|| Session {
                     kind,
+                    pane: process.pane,
                     since: process.since,
                     last: None,
                     active: None,
@@ -222,6 +230,8 @@ impl Observed {
             let Ok(turns) = kind.read(&path, process.since) else {
                 continue;
             };
+            // The first read may contain turns that ended before Nexo saw them.
+            let followed = state.last.is_some();
             state.last = Some(sig);
             let latest = turns.last().map(|m| m.started);
             for mut m in turns {
@@ -248,6 +258,13 @@ impl Observed {
                 if m.status == Status::Running {
                     state.active = Some(m)
                 } else {
+                    if followed {
+                        self.ended.push(Ended {
+                            pane: process.pane,
+                            status: m.status,
+                            delivered: false,
+                        });
+                    }
                     state.saved.insert(m.key);
                 }
             }

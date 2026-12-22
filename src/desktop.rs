@@ -34,7 +34,7 @@ struct Boot {
     arch: &'static str,
 }
 
-fn public(error: impl std::fmt::Display) -> String {
+pub(crate) fn public(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
@@ -287,6 +287,8 @@ pub fn run() {
                 .and_then(|_| Store::open(&folder.join("usage.sqlite3")));
             let persistent = result.is_ok();
             let store = Arc::new(result.or_else(|_| Store::memory())?);
+            #[cfg(windows)]
+            app.manage(crate::alerts::Alerts::default());
             let agents = Agents::new(store.clone(), Catalog::installed());
             let terminals: Arc<Terminals> = Arc::default();
             #[cfg(windows)]
@@ -316,7 +318,10 @@ pub fn run() {
                 state.agents.stop_all();
                 state.terminals.close_all();
                 #[cfg(windows)]
-                state.worker.stop();
+                {
+                    state.worker.stop();
+                    crate::alerts::clear(&window.state::<crate::alerts::Alerts>());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -326,6 +331,10 @@ pub fn run() {
             crate::folder_picker::pick_folder,
             #[cfg(windows)]
             crate::terminal_links::open_terminal_link,
+            #[cfg(windows)]
+            crate::alerts::agent_alert,
+            #[cfg(windows)]
+            crate::alerts::dismiss_alert,
             open_terminal,
             terminal_write,
             terminal_resize,

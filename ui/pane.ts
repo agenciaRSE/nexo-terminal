@@ -5,6 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
 import {
+  asksInTitle,
   imagePasteKey,
   terminalMessage,
   terminalSpacing,
@@ -16,16 +17,26 @@ import {
   safeCommand,
 } from './logic.ts'
 import type { State } from './state.ts'
-import { providers, type CommandBlock, type Shell, type TerminalClient } from './types.ts'
+import {
+  providers,
+  type Activity,
+  type CommandBlock,
+  type Shell,
+  type Status,
+  type TerminalClient,
+} from './types.ts'
 import { welcome } from './welcome.ts'
 import { installTerminalLinks } from './terminal-links.ts'
 import { TerminalWords, conptyInput } from './terminal-words.ts'
 
 export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
+export type Signal = 'waiting' | 'done' | 'error' | 'bell'
 type Actions = {
   activate: () => void
   update: () => void
   rename: () => void
+  marked: () => void
+  signal: (kind: Signal, delivered: boolean) => void
   close: () => void
   again: () => void
   run: (id: string) => void
@@ -61,6 +72,9 @@ export class Pane {
   host = el('div', 'term-host')
   term: Terminal
   private client?: TerminalClient
+  private reported: Activity = 'idle'
+  activity: Activity = 'idle'
+  unread: '' | 'done' | 'error' = ''
   private get editor() {
     return this.client?.provider ?? (this.client ? 'program' : this.shell.id)
   }
@@ -159,6 +173,35 @@ export class Pane {
     this.agentTitle = title
     this.refreshTitle()
   }
+  get agent() {
+    return this.client?.provider ? providers[this.client.provider] : 'El agente'
+  }
+  setActivity(reported: Activity, ended: { status: Status; delivered: boolean }[]) {
+    if (this.ended || this.disposed) return
+    // A new turn makes the previous result old, even if nobody opened the tab.
+    if (reported === 'working' && this.reported === 'idle') this.unread = ''
+    this.reported = reported
+    const last = ended.at(-1)
+    if (last) this.actions.signal(last.status === 'error' ? 'error' : 'done', last.delivered)
+    this.refreshActivity()
+  }
+  private refreshActivity() {
+    const next = asksInTitle(this.client?.provider, this.oscTitle) ? 'waiting' : this.reported
+    const asked = next === 'waiting' && this.activity !== 'waiting'
+    this.activity = next
+    if (asked) this.actions.signal('waiting', false)
+    this.actions.marked()
+  }
+  private resetActivity() {
+    this.reported = 'idle'
+    this.refreshActivity()
+  }
+  // Codex, Claude Code and the clients with a session file report their turns.
+  // For the rest, a bell or a terminal notification is the only signal.
+  private bell() {
+    if (this.client?.provider && ['opencode', 'warp'].includes(this.client.provider))
+      this.actions.signal('bell', false)
+  }
   private refreshTitle() {
     const title = this.title
     if (this.caption.textContent === title) return
@@ -249,6 +292,14 @@ export class Pane {
     term.onTitleChange((title) => {
       this.oscTitle = title
       this.refreshTitle()
+      if (asksInTitle(this.client?.provider, title) !== (this.activity === 'waiting'))
+        this.refreshActivity()
+    })
+    term.onBell(() => this.bell())
+    term.parser.registerOscHandler(9, (data) => {
+      // OSC 9;4 reports progress.
+      if (!data.startsWith('4;')) this.bell()
+      return true
     })
     this.copySelection()
     term.parser.registerOscHandler(52, () => true)
@@ -400,6 +451,7 @@ export class Pane {
     this.cwd = block.cwd
     this.oscTitle = ''
     this.refreshTitle()
+    this.resetActivity()
     this.actions.update()
     return true
   }
@@ -416,6 +468,8 @@ export class Pane {
   end(message: string) {
     if (this.ended || this.disposed) return
     this.ended = true
+    this.oscTitle = ''
+    this.resetActivity()
     this.root.append(
       el(
         'div',

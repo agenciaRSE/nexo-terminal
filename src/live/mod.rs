@@ -9,7 +9,11 @@ mod sources;
 mod tests;
 mod win;
 
-use crate::{analytics::Store, router::Provider, terminal::Terminals};
+use crate::{
+    analytics::{Status, Store},
+    router::Provider,
+    terminal::Terminals,
+};
 use events::Events;
 use serde::Serialize;
 use std::{
@@ -97,6 +101,7 @@ struct Journal {
     events: Events,
     pane: u32,
     title: String,
+    activity: Activity,
 }
 impl Journal {
     fn take(&mut self, path: &PathBuf, db: &Store) -> bool {
@@ -117,6 +122,23 @@ enum Client {
     Program(String),
 }
 
+#[derive(Clone, Copy, Debug, Default, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
+enum Activity {
+    #[default]
+    Idle,
+    Working,
+    Waiting,
+}
+
+// One finished turn. `delivered` means that DeskWidgets already shows it.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+struct Ended {
+    pane: u32,
+    status: Status,
+    delivered: bool,
+}
+
 #[derive(Default)]
 struct Discovery {
     agents: Vec<AgentProcess>,
@@ -127,7 +149,17 @@ struct Discovery {
 pub(crate) struct Snapshot {
     titles: BTreeMap<u32, String>,
     clients: BTreeMap<u32, Client>,
+    activity: BTreeMap<u32, Activity>,
+    ended: Vec<Ended>,
     failed: bool,
+}
+impl Snapshot {
+    fn observe(&mut self, pane: u32, activity: Activity) {
+        if activity != Activity::Idle {
+            let current = self.activity.entry(pane).or_default();
+            *current = activity.max(*current);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -147,6 +179,7 @@ impl Monitor {
         let (mut changed, failed) = self.observed.poll(processes, db, &mut snapshot);
         snapshot.failed = failed;
         let mut present = HashMap::new();
+        let mut seen = std::collections::HashSet::new();
         for src in sources::find(processes) {
             let p = src.process;
             let key = (p.pid, src.path);
@@ -155,14 +188,22 @@ impl Monitor {
                 events: Events::session(p.provider, p.since, &src.id, false),
                 pane: p.pane,
                 title: String::new(),
+                activity: Activity::Idle,
             });
             if !src.name.is_empty() {
                 j.title = src.name
             }
             changed |= j.take(&key.1, db);
-            j.events.notify(&j.title, j.pane);
+            snapshot.ended.extend(j.events.notify(&j.title, j.pane));
+            seen.insert(p.pid);
+            j.activity = src.activity.unwrap_or(if j.events.active() {
+                Activity::Working
+            } else {
+                Activity::Idle
+            });
             snapshot.failed |= j.events.failed;
             if !j.events.ignored {
+                snapshot.observe(j.pane, j.activity);
                 let name = if j.title.is_empty() {
                     &j.events.name
                 } else {
@@ -178,18 +219,27 @@ impl Monitor {
             if processes.iter().any(|p| p.pid == key.0 && p.pane == j.pane) {
                 // A writer marker can disappear briefly during an atomic save.
                 // Keep the offset, but do not read again without ownership proof.
+                // Keep the state too, or a pending question would be announced twice.
+                if !seen.contains(&key.0) && !j.events.ignored {
+                    snapshot.observe(j.pane, j.activity);
+                }
                 present.insert(key, j);
             } else {
                 changed |= j.take(&key.1, db);
                 j.events.close(db);
-                j.events.notify(&j.title, j.pane);
+                snapshot.ended.extend(j.events.notify(&j.title, j.pane));
                 changed |= j.events.changed;
                 snapshot.failed |= j.events.failed;
             }
         }
         self.journals = present;
+        // An interrupted turn was stopped by the user, who needs no notice.
+        snapshot.ended.retain(|e| e.status != Status::Cancelled);
         if snapshot != self.last || changed {
-            self.last = snapshot.clone();
+            self.last = Snapshot {
+                ended: Vec::new(),
+                ..snapshot.clone()
+            };
             Some(snapshot)
         } else {
             None
