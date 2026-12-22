@@ -12,6 +12,7 @@ import {
   historyFor,
   readSettings,
   resumeCommand,
+  orderCommand,
   shortcut,
   queryMatch,
   orderGroups,
@@ -407,6 +408,23 @@ test('resumes only a known client with a plain conversation id', () => {
   assert.equal(resumeCommand(undefined), null)
   assert.equal(readSettings(null).restore, true)
   assert.equal(readSettings('{"restore":false}').restore, false)
+})
+
+test('an order starts a known agent and never puts its text in the command line', () => {
+  const file = "C:\\Users\\O'Neil\\encargos\\a.txt"
+  const claude = orderCommand({ agent: 'claude', file })
+  assert.match(claude, /-LiteralPath 'C:\\Users\\O''Neil\\encargos\\a\.txt'; Remove-Item/)
+  assert.match(claude, /; claude --permission-mode manual .* -- \$encargo$/)
+  assert.match(
+    orderCommand({ agent: 'codex', file }),
+    /; codex --sandbox workspace-write .* -- \$encargo$/,
+  )
+  assert.match(
+    orderCommand({ agent: 'antigravity', file }),
+    /; agy --sandbox --prompt-interactive \$encargo$/,
+  )
+  assert.equal(orderCommand({ agent: 'kimi', file }), null)
+  assert.equal(orderCommand({ agent: 'claude', file: 'a\rdir' }), null)
 })
 
 test('faults keep the cause and leave out text typed or read by the user', () => {

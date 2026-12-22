@@ -2,6 +2,7 @@ use crate::{
     agents::{Agents, Comparison, Event},
     analytics::{Report, Status, Store, now_ms},
     journal::{Fault, Journal},
+    orders::{Order, Orders},
     outbox::{Delivery, Outbox},
     paths,
     projects::{self, Export},
@@ -31,6 +32,7 @@ struct Desktop {
     store: Arc<Store>,
     persistent: bool,
     sessions: Arc<Sessions>,
+    orders: Arc<Orders>,
     journal: Arc<Journal>,
     started: AtomicBool,
     #[cfg(windows)]
@@ -113,6 +115,20 @@ async fn saved_sessions(state: State<'_, Desktop>) -> Result<Option<Saved>, Stri
 #[tauri::command]
 fn save_sessions(state: State<'_, Desktop>, saved: Saved) -> Result<(), String> {
     state.sessions.save(&saved).map_err(public)
+}
+
+#[tauri::command]
+fn take_orders(window: tauri::WebviewWindow, state: State<'_, Desktop>, room: usize) -> Vec<Order> {
+    let (orders, new) = state.orders.take(room);
+    if new {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    orders
+}
+#[tauri::command]
+fn order_opened(state: State<'_, Desktop>, id: String) {
+    state.orders.opened(&id);
 }
 
 #[tauri::command]
@@ -409,7 +425,21 @@ pub fn run() {
                     let _ = handle.emit("terminal-usage", event);
                 })
             };
+            let orders = Arc::new(Orders::open(&folder));
+            {
+                use tauri::Emitter;
+                let (handle, orders) = (app.handle().clone(), orders.clone());
+                std::thread::spawn(move || {
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(700));
+                        if orders.waiting() {
+                            let _ = handle.emit("orders", ());
+                        }
+                    }
+                });
+            }
             app.manage(Desktop {
+                orders,
                 terminals,
                 outboxes: Mutex::default(),
                 journal,
@@ -457,6 +487,8 @@ pub fn run() {
             open_new_version,
             saved_sessions,
             save_sessions,
+            take_orders,
+            order_opened,
             open_terminal,
             terminal_read,
             terminal_write,

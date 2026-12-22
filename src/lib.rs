@@ -14,6 +14,8 @@ mod live;
 #[cfg(feature = "desktop")]
 mod notify;
 #[cfg(feature = "desktop")]
+mod orders;
+#[cfg(feature = "desktop")]
 mod outbox;
 pub mod paths;
 pub mod projects;

@@ -17,13 +17,14 @@ import {
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
 import { hideAlert, showAlert } from './alerts.ts'
-import { formatTime, markText, moveItem, tabCaption, tabMark } from './logic.ts'
+import { formatTime, markText, moveItem, orderCommand, tabCaption, tabMark } from './logic.ts'
 import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
 import type {
   Activity,
   Conversation,
   Ended,
+  Order,
   Saved,
   SavedPane,
   Settings,
@@ -34,6 +35,7 @@ import { dragTabs } from './tab-drag.ts'
 import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
 
 type Tab = { root: HTMLElement; panes: Pane[]; active: Pane }
+type Start = Pick<SavedPane, 'session'> & { command?: string; delay: number }
 type Callbacks = {
   run: (cmd: string) => void
   attach: (text: string, diagnose?: boolean) => void
@@ -278,6 +280,9 @@ export class Workspace {
   get liveCount() {
     return this.tabs.flatMap((t) => t.panes).filter((p) => !p.ended).length
   }
+  get room() {
+    return 16 - this.liveCount
+  }
   private hasRoom() {
     if (this.liveCount < 16) return true
     note('Se permiten hasta 16 sesiones abiertas.')
@@ -301,13 +306,7 @@ export class Workspace {
       else this.folder.focus()
     }
   }
-  private create(
-    tab: Tab,
-    shell: Shell,
-    folder: string,
-    show: boolean,
-    restored?: Pick<SavedPane, 'session'> & { delay: number },
-  ) {
+  private create(tab: Tab, shell: Shell, folder: string, show: boolean, restored?: Start) {
     const p: Pane = new Pane(
       this.state,
       shell,
@@ -369,7 +368,7 @@ export class Workspace {
     id = this.state.prefs.shell,
     folder = this.state.prefs.startupFolder,
     split = false,
-    restored?: Pick<SavedPane, 'session'> & { delay: number },
+    restored?: Start,
   ) {
     const shell = this.state.data.shells.find((s) => s.id === id)
     if (!shell) {
@@ -392,6 +391,15 @@ export class Workspace {
     const tab = { root, panes: [] } as unknown as Tab
     this.tabs.push(tab)
     this.create(tab, shell, folder, !restored, restored)
+  }
+  // Windows PowerShell is always present, and the text is prepared for it.
+  order(order: Order) {
+    const command = orderCommand(order)
+    if (!command || !this.hasRoom()) return false
+    if (this.state.page !== 'terminal') this.state.show('terminal')
+    if ($('#workspace').inert) this.events.run('assistant')
+    this.add('powershell', order.folder, false, { command, delay: 0 })
+    return true
   }
   private focusTab(tab: Tab, focus = true) {
     this.finder.close(false)

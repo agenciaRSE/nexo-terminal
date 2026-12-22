@@ -26,6 +26,7 @@ import { settings } from './settings.ts'
 import { palette } from './palette.ts'
 import { shortcut } from './logic.ts'
 import { watchFaults } from './faults.ts'
+import { watchOrders } from './orders.ts'
 
 watchFaults()
 
@@ -244,6 +245,10 @@ async function start() {
   window.setInterval(() => void checkVersion(), 60_000)
   await Promise.all([document.fonts.load('14px "JetBrains Mono"'), document.fonts.ready])
   await workspace.restore()
+  await watchOrders(
+    () => workspace.room,
+    (order) => workspace.order(order),
+  )
 }
 
 start().catch((e) => {

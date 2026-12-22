@@ -140,3 +140,4 @@ export type Settings = {
 }
 export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
 export type Page = 'terminal' | 'agents' | 'compare' | 'analytics' | 'settings'
+export type Order = { id: string; agent: string; folder: string; file: string }

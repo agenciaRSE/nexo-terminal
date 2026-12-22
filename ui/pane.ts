@@ -125,13 +125,15 @@ export class Pane {
     folder: string,
     actions: Actions,
     withIntro: boolean,
-    restored?: { session?: Conversation; delay: number },
+    restored?: { session?: Conversation; command?: string; delay: number },
   ) {
     const command = resumeCommand(restored?.session)
     if (restored && command) {
       this.session = restored.session
       this.resuming = true
       this.resume = { command, delay: restored.delay }
+    } else if (restored?.command) {
+      this.resume = { command: restored.command, delay: restored.delay }
     }
     this.shell = shell
     this.state = state

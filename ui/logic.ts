@@ -5,6 +5,7 @@ import type {
   Exchange,
   Group,
   Mark,
+  Order,
   Settings,
   Stats,
 } from './types.ts'
@@ -292,6 +293,19 @@ export function resumeCommand(session?: Conversation): string | null {
     default:
       return null
   }
+}
+
+// The text is read into a variable, so nothing in it is parsed as a command.
+export function orderCommand({ agent, file }: Pick<Order, 'agent' | 'file'>): string | null {
+  const agents: Record<string, string> = {
+    claude: "claude --permission-mode manual --name 'Encargo de Aura' -- $encargo",
+    codex: 'codex --sandbox workspace-write --ask-for-approval on-request -- $encargo',
+    antigravity: 'agy --sandbox --prompt-interactive $encargo',
+  }
+  const start = agents[agent]
+  if (!start || /[\r\n\0]/.test(file)) return null
+  const path = "'" + file.replace(/['‘’‚‛]/g, '$&$&') + "'"
+  return `$encargo = Get-Content -Raw -Encoding UTF8 -LiteralPath ${path}; Remove-Item -LiteralPath ${path}; ${start}`
 }
 
 export function moveItem<T>(items: readonly T[], from: number, to: number) {
