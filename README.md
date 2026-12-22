@@ -141,6 +141,14 @@ Al abrir Nexo vuelven las pestañas de la última vez, con su orden, la divisió
 
 Puedes desactivarlo en **Ajustes → Reabrir al iniciar**. Al hacerlo se vacía la lista guardada.
 
+### Encargos de Aura
+
+Aura puede dejar un encargo para Claude Code, Codex o Antigravity. Nexo lo abre en una pestaña nueva de PowerShell, en la carpeta indicada, e inicia el agente con el texto y con los permisos en modo manual (en Codex y Antigravity, además, con su sandbox).
+
+- El encargo es un archivo JSON en `%LOCALAPPDATA%\com.agenciarse.nexo\encargos` con tres datos: agente, carpeta y texto. No admite órdenes. Nexo descarta los agentes desconocidos, las carpetas de red o inexistentes, los textos de más de 16.000 caracteres y los archivos con más de dos minutos.
+- El texto se borra del disco al iniciar el agente. Queda en el historial del propio agente.
+- Con 16 terminales abiertas el encargo espera y Aura lo retira a los pocos segundos.
+
 ### Versión nueva pendiente
 
 Si se instala una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior muestra **«0.15.0 lista · Reiniciar»** con el número que corresponda. Se comprueba cada minuto en el propio equipo, sin conexión. Al pulsarlo se pide confirmación, se guardan las pestañas, se cierra la ventana y se abre la versión nueva. Nexo nunca se reinicia solo.

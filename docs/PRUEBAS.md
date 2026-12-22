@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Encargos de Aura en la versión 0.17.0 · 22 de diciembre de 2026
+
+1. Con un perfil de prueba, deja en `encargos` un JSON con `agent`, `folder` y `text` para cada agente. Se abre una pestaña por encargo en su carpeta, aunque el nombre lleve corchetes, apóstrofo, ñ o `&`. Repite cortando por CDP la respuesta de `take_orders`: no se abre ninguna pestaña dos veces.
+2. Un agente desconocido o una carpeta inexistente no abren nada. Un campo `command` se ignora.
+3. En PowerShell 5.1, un simulador recibe el texto en un solo argumento, idéntico, con comillas, barras finales, saltos de línea, `$( )`, `%PATH%` y emojis. El archivo de texto se borra.
+
+ConPTY toma el `Path` del registro, así que los simuladores antepuestos en el entorno no se usan y arrancan los agentes reales. Para el punto 3, copia el archivo que prepara Nexo y ejecuta aparte la orden de `orderCommand`.
+
 ## Respuestas perdidas en la versión 0.16.0 · 22 de diciembre de 2026
 
 Cuando falla una petición, Tauri la envía otra vez aunque el motor ya la hubiera atendido. Los bloques de 1 KiB o más se anuncian con su posición y la interfaz los pide con `terminal_read`. El motor los conserva hasta que se confirman como pintados. Las escrituras van numeradas, las confirmaciones llevan el total acumulado y abrir dos veces el mismo identificador no crea otra sesión.
