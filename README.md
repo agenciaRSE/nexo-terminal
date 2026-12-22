@@ -91,6 +91,7 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 - Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
 - Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
 - La lista de pestañas abiertas está en `sessions.json`, en la misma carpeta. Contiene el intérprete, la carpeta y el identificador de cada conversación, sin órdenes, títulos ni mensajes.
+- Los arranques, los cierres y los fallos internos se anotan en `nexo.log`, en la misma carpeta, con la hora UTC y la versión. No incluye órdenes, salida de la consola, títulos ni carpetas. Al llegar a 256 KiB pasa a `nexo.old.log`, que sustituye al anterior.
 - El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
 
 ### Analíticas
@@ -139,6 +140,10 @@ Al abrir Nexo vuelven las pestañas de la última vez, con su orden, la divisió
 - Una segunda ventana de Nexo abierta a la vez empieza con una pestaña nueva y no modifica la lista.
 
 Puedes desactivarlo en **Ajustes → Reabrir al iniciar**. Al hacerlo se vacía la lista guardada.
+
+### Versión nueva pendiente
+
+Si se instala una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior muestra **«0.15.0 lista · Reiniciar»** con el número que corresponda. Se comprueba cada minuto en el propio equipo, sin conexión. Al pulsarlo se pide confirmación, se guardan las pestañas, se cierra la ventana y se abre la versión nueva. Nexo nunca se reinicia solo.
 
 ### Marcas y avisos de los agentes
 

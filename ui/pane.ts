@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
+import { fault } from './faults.ts'
 import {
   asksInTitle,
   imagePasteKey,
@@ -411,6 +412,8 @@ export class Pane {
       } else if (data) {
         this.end('Sesión finalizada · código ' + data.exit)
         void invoke('terminal_close', { id: this.id })
+      } else {
+        fault('message', 'formato ' + Object.prototype.toString.call(message))
       }
     }
     try {

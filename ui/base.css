@@ -491,9 +491,17 @@ footer > div {
   padding: 3px 6px;
   font-size: 11px;
 }
-.model-count svg {
+.model-count svg,
+.new-version svg {
   width: 14px;
   height: 14px;
+}
+.new-version {
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
 }
 dialog {
   width: min(520px, calc(100vw - 32px));

@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Versión pendiente y registro de fallos en la versión 0.15.0 · 22 de diciembre de 2026
+
+1. Abre una copia de depuración compilada como 0.14.0 con este mismo código. Mueve su ejecutable y deja en su lugar uno de la 0.15.0. En un minuto aparece el aviso en la barra inferior. Cancelar no cierra nada. Reiniciar cierra la antigua y abre la nueva con las mismas pestañas.
+2. Con tres pestañas, corta por CDP (`Fetch.failRequest`, fase Request) una petición a `ipc.localhost` e imprime 600 KB en cada una. Las tres terminan, ninguna se cierra y `nexo.log` anota `fallo-canal` con el comando, la duración y las peticiones en curso.
+3. Comprueba que `nexo.log` contiene `inicio` y `cierre` y ningún texto de la terminal.
+
+Windows responde con la versión cargada en memoria si se consulta la ruta de un módulo abierto. Por eso `src/update.rs` lee el archivo por su ruta literal.
+
+**Pendiente:** si se corta la respuesta de `plugin:__TAURI_CHANNEL__|fetch` (fase Response), Tauri ya ha retirado ese bloque y no puede repetirlo. La sesión sigue abierta, pero su pestaña deja de mostrar salida. Las demás continúan. El registro lo anota como `fallo-interfaz consola · data not found`. El comportamiento es anterior a 0.15.0.
+
+La prueba se hizo en WebView2 sobre un escritorio de Windows aparte. El aviso cabe en la barra a 1320, 768, 390 y 320 px, sin desbordamiento horizontal.
+
 ## Reabrir sesiones en la versión 0.14.0 · 22 de diciembre de 2026
 
 1. Con el perfil de prueba y las copias de `terminal_agent` en el `Path`, abre `claude` y `codex` en dos carpetas, una con corchetes en el nombre. Divide la segunda pestaña y añade una tercera sin agente. Cierra Nexo y ábrelo de nuevo. Deben volver las tres pestañas, con la misma a la vista, la división, las carpetas y los identificadores que muestra `READY`.

@@ -7,6 +7,8 @@ pub mod analytics;
 mod desktop;
 #[cfg(all(windows, feature = "desktop"))]
 mod folder_picker;
+#[cfg(feature = "desktop")]
+mod journal;
 #[cfg(all(windows, feature = "desktop"))]
 mod live;
 #[cfg(feature = "desktop")]
@@ -20,5 +22,7 @@ mod session;
 pub mod terminal;
 #[cfg(all(windows, feature = "desktop"))]
 mod terminal_links;
+#[cfg(all(windows, feature = "desktop"))]
+mod update;
 #[cfg(feature = "desktop")]
 pub use desktop::run;

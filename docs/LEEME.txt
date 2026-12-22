@@ -26,6 +26,7 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 24. Ctrl + W cierra la pestaña actual y Ctrl + Mayús + W solo el panel activo. Para borrar una palabra usa Ctrl + Retroceso.
 25. Al abrir Nexo vuelven las pestañas de la última vez, con su carpeta e intérprete. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes. Los demás programas y la salida anterior no se recuperan. Puedes desactivarlo en Ajustes, en Reabrir al iniciar.
 26. En Analíticas, pulsa la cabecera de una columna para ordenar la tabla. La flecha indica el orden activo.
+27. Si hay una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior lo indica. Pulsa Reiniciar y confirma para usarla. Si algo falla, los arranques y los fallos internos están en %LOCALAPPDATA%\com.agenciarse.nexo\nexo.log, sin órdenes ni salida de la consola.
 
 Modelos locales
 

@@ -1,6 +1,7 @@
 use crate::{
     agents::{Agents, Comparison, Event},
     analytics::{Report, Status, Store, now_ms},
+    journal::{Fault, Journal},
     paths,
     projects::{self, Export},
     providers::Catalog,
@@ -9,7 +10,13 @@ use crate::{
     terminal::{self, Packet, Terminals},
 };
 use serde::Serialize;
-use std::{io::Write, sync::Arc};
+use std::{
+    io::Write,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 use tauri::{
     Manager, State,
     ipc::{Channel, InvokeResponseBody},
@@ -21,6 +28,8 @@ struct Desktop {
     store: Arc<Store>,
     persistent: bool,
     sessions: Arc<Sessions>,
+    journal: Arc<Journal>,
+    started: AtomicBool,
     #[cfg(windows)]
     worker: crate::live::Worker,
     #[cfg(windows)]
@@ -45,6 +54,9 @@ fn bootstrap(state: State<'_, Desktop>) -> Boot {
     // The page starts with no tabs. After a reload, its former sessions have no
     // reader and would keep the ids that the new tabs are about to use.
     state.terminals.close_all();
+    if state.started.swap(true, Ordering::Relaxed) {
+        state.journal.write("recarga", "");
+    }
     Boot {
         shells: terminal::shells(),
         home: paths::home().to_string_lossy().into(),
@@ -57,6 +69,25 @@ fn bootstrap(state: State<'_, Desktop>) -> Boot {
 #[tauri::command]
 async fn refresh_models(state: State<'_, Desktop>) -> Result<Vec<Model>, String> {
     Ok(state.agents.refresh().await)
+}
+
+#[tauri::command]
+fn log_fault(state: State<'_, Desktop>, kind: Fault, detail: String) {
+    state.journal.fault(kind, &detail);
+}
+#[cfg(windows)]
+#[tauri::command]
+async fn pending_version() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(crate::update::pending)
+        .await
+        .ok()?
+}
+#[cfg(windows)]
+#[tauri::command]
+fn open_new_version(state: State<'_, Desktop>) -> Result<(), String> {
+    crate::update::relaunch().map_err(public)?;
+    state.journal.write("reinicio", "");
+    Ok(())
 }
 
 #[tauri::command]
@@ -291,6 +322,8 @@ async fn export_csv(
     .map_err(public)?
 }
 pub fn run() {
+    #[cfg(windows)]
+    crate::update::wait_for_previous();
     tauri::Builder::default()
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
@@ -298,9 +331,20 @@ pub fn run() {
             let folder = std::env::var_os("NEXO_QA_HOME")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(folder);
+            let journal = Arc::new(Journal::new(folder.join("nexo.log")));
             let result = std::fs::create_dir_all(&folder)
                 .map_err(anyhow::Error::from)
                 .and_then(|_| Store::open(&folder.join("usage.sqlite3")));
+            journal.write("inicio", std::env::consts::ARCH);
+            // The message may quote user text. The place is enough to find it.
+            let previous = std::panic::take_hook();
+            let record = journal.clone();
+            std::panic::set_hook(Box::new(move |info| {
+                if let Some(place) = info.location() {
+                    record.write("fallo-motor", &format!("{}:{}", place.file(), place.line()));
+                }
+                previous(info);
+            }));
             let persistent = result.is_ok();
             let store = Arc::new(result.or_else(|_| Store::memory())?);
             #[cfg(windows)]
@@ -317,6 +361,8 @@ pub fn run() {
             };
             app.manage(Desktop {
                 terminals,
+                journal,
+                started: AtomicBool::new(false),
                 sessions: Arc::new(Sessions::open(&folder)),
                 #[cfg(windows)]
                 worker,
@@ -334,6 +380,7 @@ pub fn run() {
             {
                 state.agents.stop_all();
                 state.terminals.close_all();
+                state.journal.write("cierre", "");
                 #[cfg(windows)]
                 {
                     state.worker.stop();
@@ -352,6 +399,11 @@ pub fn run() {
             crate::alerts::agent_alert,
             #[cfg(windows)]
             crate::alerts::dismiss_alert,
+            log_fault,
+            #[cfg(windows)]
+            pending_version,
+            #[cfg(windows)]
+            open_new_version,
             saved_sessions,
             save_sessions,
             open_terminal,

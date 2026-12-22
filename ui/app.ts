@@ -6,6 +6,7 @@ import {
   GitCompareArrows,
   Command,
   Minus,
+  RefreshCw,
   Settings2,
   Square,
   SquareTerminal,
@@ -24,6 +25,9 @@ import { team } from './team.ts'
 import { settings } from './settings.ts'
 import { palette } from './palette.ts'
 import { shortcut } from './logic.ts'
+import { watchFaults } from './faults.ts'
+
+watchFaults()
 
 async function start() {
   const win = getCurrentWindow()
@@ -85,21 +89,21 @@ async function start() {
   })
   await listen<number>('focus-pane', ({ payload }) => workspace.reveal(payload))
   let confirming = false
-  async function closeApp() {
+  async function closeApp(next = '') {
     if (confirming) return
     confirming = true
     try {
       const needsConfirm =
         (workspace.liveCount > 0 && state.prefs.confirmClose) || assistant.busy || compare.needsConfirm
       if (
-        needsConfirm &&
+        (needsConfirm || next) &&
         !(await confirmDialog(
-          'Cerrar Nexo',
+          next ? 'Reiniciar Nexo con la ' + next : 'Cerrar Nexo',
           'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán los bloques, las conversaciones del Asistente y los resultados que no hayas guardado.' +
             (state.prefs.restore
               ? ' Al volver a abrir Nexo se recuperarán las pestañas y las conversaciones de Claude Code, Codex y Antigravity.'
               : ''),
-          'Cerrar Nexo',
+          next ? 'Reiniciar' : 'Cerrar Nexo',
           undefined,
           true,
         ))
@@ -107,6 +111,8 @@ async function start() {
         return
       // A full disk must not keep the window open.
       await workspace.saveNow().catch(console.error)
+      // The new version waits until this one has closed.
+      if (next) await invoke('open_new_version')
       await win.destroy()
     } finally {
       confirming = false
@@ -150,7 +156,26 @@ async function start() {
     status.replaceChildren()
     if (!state.data.persistent)
       status.append(el('span', 'warn', icon(TriangleAlert, 14), 'Métricas temporales'))
+    if (installed) {
+      const restart = button(
+        installed + ' lista · Reiniciar',
+        () => closeApp(installed),
+        'new-version',
+        RefreshCw,
+        `Tienes abierta la ${state.data.version}. Reinicia Nexo para usar la ${installed}.`,
+      )
+      restart.setAttribute('aria-label', `Reiniciar Nexo con la versión ${installed}`)
+      status.append(restart)
+    }
     status.append(models)
+  }
+  // A new build replaces the executable while this window is open.
+  let installed = ''
+  async function checkVersion() {
+    const found = (await invoke<string | null>('pending_version').catch(() => null)) ?? ''
+    if (found === installed) return
+    installed = found
+    status()
   }
   state.addEventListener('detecting', status)
   state.addEventListener('models', () => {
@@ -215,6 +240,8 @@ async function start() {
   status()
   state.show('terminal')
   void state.refresh()
+  void checkVersion()
+  window.setInterval(() => void checkVersion(), 60_000)
   await Promise.all([document.fonts.load('14px "JetBrains Mono"'), document.fonts.ready])
   await workspace.restore()
 }

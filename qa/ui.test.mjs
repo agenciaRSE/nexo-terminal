@@ -28,6 +28,7 @@ import {
   imagePasteKey,
   terminalMessage,
 } from '../ui/logic.ts'
+import { describeFault } from '../ui/faults.ts'
 
 test('lists absent sources without inventing calls and skips unmeasured latency', () => {
   const active = [{ name: 'codex' }, { name: 'local' }, { name: 'antigravity' }]
@@ -405,4 +406,19 @@ test('resumes only a known client with a plain conversation id', () => {
   assert.equal(resumeCommand(undefined), null)
   assert.equal(readSettings(null).restore, true)
   assert.equal(readSettings('{"restore":false}').restore, false)
+})
+
+test('faults keep the cause and leave out text typed or read by the user', () => {
+  assert.match(describeFault(new TypeError('Failed to fetch')), /^TypeError: Failed to fetch/)
+  let parse
+  try {
+    JSON.parse('clave secreta')
+  } catch (e) {
+    parse = e
+  }
+  assert.match(describeFault(parse), /^SyntaxError(?: @ [\w.-]+:\d+:\d+)?$/)
+  assert.equal(describeFault('No existe C:\\cliente'), 'string')
+  assert.equal(describeFault('data not found'), 'data not found')
+  assert.equal(describeFault(undefined), 'undefined')
+  assert.equal(describeFault(null), 'null')
 })
