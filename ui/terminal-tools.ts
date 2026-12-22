@@ -215,7 +215,10 @@ export function history(pane: Pane, attach: (text: string, diagnose?: boolean) =
 
 export async function clipboardIn(pane: Pane) {
   try {
-    await pane.paste(await navigator.clipboard.readText())
+    const text = await navigator.clipboard.readText()
+    if (text) return await pane.paste(text)
+    const items = await navigator.clipboard.read()
+    if (items.some((item) => item.types.some((type) => type.startsWith('image/')))) pane.pasteImage()
   } catch {
     note('No se pudo leer el portapapeles. Prueba con Mayús + Insert.')
   }

@@ -22,6 +22,8 @@ import {
   tabCaption,
   moveItem,
   dropIndex,
+  imagePasteKey,
+  terminalMessage,
 } from '../ui/logic.ts'
 
 test('lists absent sources without inventing calls and skips unmeasured latency', () => {
@@ -265,6 +267,25 @@ test('tabs move in both directions and swap past the middle of a neighbor', () =
   assert.equal(shortcut({ ...ctrlShift, key: 'PageUp' }), 'move-left')
   assert.equal(shortcut({ ...ctrlShift, key: 'PageDown' }), 'move-right')
   assert.equal(shortcut({ shiftKey: true, key: 'PageUp' }), null)
+})
+
+test('terminal output survives both IPC transports and only a numeric code ends it', () => {
+  const bytes = [27, 91, 0, 255]
+  assert.deepEqual(terminalMessage(Uint8Array.from(bytes).buffer), Uint8Array.from(bytes))
+  assert.deepEqual(terminalMessage(bytes), Uint8Array.from(bytes))
+  assert.deepEqual(terminalMessage({ exit: 0 }), { exit: 0 })
+  for (const bad of [null, undefined, 'text', {}, { exit: '1' }])
+    assert.equal(terminalMessage(bad), null)
+})
+
+test('image paste sends each agent its own key and nothing to a plain shell', () => {
+  for (const provider of ['claude', 'antigravity', 'kimi'])
+    assert.equal(imagePasteKey({ provider }), '\x1bv')
+  for (const provider of ['codex', 'opencode']) assert.equal(imagePasteKey({ provider }), '\x16')
+  assert.equal(imagePasteKey({ program: 'otherCLI' }), '\x16')
+  assert.equal(imagePasteKey({ program: 'node' }), '\x1bv')
+  assert.equal(imagePasteKey({ provider: 'deepseek' }), null)
+  assert.equal(imagePasteKey(undefined), null)
 })
 
 test('plain Ctrl copies only actual selections, paste works and AltGr is left alone', () => {

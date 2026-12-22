@@ -147,7 +147,7 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Ctrl + Mayús + F | Buscar en la sesión |
 | Ctrl + clic izquierdo | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
 | Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
-| Ctrl + V | Pegar |
+| Ctrl + V | Pegar texto o, en los agentes compatibles, una imagen |
 | Ctrl + ← o → | Mover el cursor por palabras |
 | Ctrl + Mayús + ← o → | Ampliar o reducir la selección por palabras |
 | Ctrl + Retroceso o Ctrl + Supr | Borrar la palabra anterior o la siguiente |
@@ -174,6 +174,8 @@ En la terminal, **Intro** conserva su función normal. Para los agentes que admi
 Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** abre la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
 
 La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
+
+Con una imagen en el portapapeles, **Ctrl + V** envía al agente su propio atajo para adjuntarla. Funciona en Claude Code, Codex, Antigravity, OpenCode y Kimi Code cuando Nexo ha reconocido el programa. **Alt + V** sigue llegando directamente al agente. Si el portapapeles contiene texto e imagen, se pega el texto.
 
 Al pegar varias líneas o caracteres de control se abre una revisión con **Pegar texto** seleccionado. Comprueba el contenido antes de pulsar **Intro**. Según el programa activo, los saltos de línea pueden ejecutar comandos. Una flecha cambia a **Cancelar** y **Esc** vuelve a la terminal sin pegar.
 

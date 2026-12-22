@@ -5,6 +5,8 @@ import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
 import {
+  imagePasteKey,
+  terminalMessage,
   terminalSpacing,
   paneTitle,
   formatTime,
@@ -259,6 +261,8 @@ export class Pane {
         event.preventDefault()
         const s = event.clipboardData?.getData('text/plain')
         if (s) void this.paste(s)
+        else if ([...(event.clipboardData?.items ?? [])].some((i) => i.type.startsWith('image/')))
+          this.pasteImage()
       },
       true,
     )
@@ -305,14 +309,14 @@ export class Pane {
     this.fitTerminal()
     const { cols, rows } = this.term
     this.lastSize = cols + 'x' + rows
-    const stream = new Channel<ArrayBuffer | { exit: number }>()
+    const stream = new Channel<ArrayBuffer | number[] | { exit: number }>()
     stream.onmessage = (message) => {
       if (this.disposed) return
-      if (message instanceof ArrayBuffer) {
-        const size = message.byteLength
-        this.term.write(new Uint8Array(message), () => this.ack(size))
-      } else {
-        this.end('Sesión finalizada · código ' + message.exit)
+      const data = terminalMessage(message)
+      if (data instanceof Uint8Array) {
+        this.term.write(data, () => this.ack(data.length))
+      } else if (data) {
+        this.end('Sesión finalizada · código ' + data.exit)
         void invoke('terminal_close', { id: this.id })
       }
     }
@@ -480,6 +484,20 @@ export class Pane {
     }
     this.term.focus()
     this.term.paste(text)
+  }
+  pasteImage() {
+    if (this.ended || this.disposed || this.reviewingPaste) return
+    const key = this.ready && imagePasteKey(this.client)
+    if (!key) {
+      note(
+        this.client?.provider
+          ? providers[this.client.provider] + ' no admite pegar imágenes en la terminal.'
+          : 'El portapapeles tiene una imagen. Abre un agente en esta sesión para pegarla.',
+      )
+      return
+    }
+    this.term.focus()
+    this.write(key)
   }
   insert(text: string) {
     const line = safeCommand(text)

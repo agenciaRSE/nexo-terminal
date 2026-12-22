@@ -1,5 +1,19 @@
 # Pruebas de Nexo
 
+## Imágenes con Ctrl + V en la versión 0.12.0 · 22 de diciembre de 2026
+
+1. Copia una imagen sin texto y pulsa Ctrl + V en PowerShell. Debe aparecer un aviso y no escribirse nada.
+2. Repite en Claude Code, Codex, Antigravity y las dos generaciones de OpenCode. La imagen debe quedar adjunta en el borrador. OpenCode 1 puede tardar unos segundos. Alt + V sigue llegando directamente al agente.
+3. Copia varias líneas de texto. Ctrl + V debe abrir la revisión de siempre. Si el portapapeles contiene texto e imagen, se pega el texto.
+
+Los cinco clientes se probaron con una imagen real en WebView2. Kimi Code aparece como `node` hasta que guarda una sesión, por lo que Nexo envía Alt + V a los programas de Node. Se comprobó que un proceso de Node recibe esa tecla. Queda pendiente adjuntar una imagen real en Kimi Code. DeepSeek Harness muestra un aviso porque no se encontró un atajo de imagen en su cliente de terminal.
+
+Un fallo puntual del canal interno de Tauri cerraba todas las sesiones a la vez hasta 0.11.0. Tauri pasa entonces a `postMessage` y entrega los bloques de 1 KiB o más como listas de números, que Nexo tomaba por el final de la sesión. La prueba rechaza una petición `fetch`, imprime 3.000 líneas en varias pestañas y comprueba que siguen abiertas y completas.
+
+Si la interfaz se recarga, las sesiones anteriores se cierran y las nuevas funcionan. Hasta 0.11.0 cada pestaña nueva mostraba «La sesión ya existe» y había que reiniciar Nexo.
+
+Las pruebas con ventana se ejecutan en un escritorio de Windows aparte y con eventos de pegado sintéticos para no tapar el trabajo en curso ni modificar el portapapeles.
+
 ## Orden de las pestañas en la versión 0.11.0 · 22 de diciembre de 2026
 
 1. Abre cuatro pestañas. Arrastra la primera dos puestos a la derecha y la última más allá del principio. Las vecinas se apartan durante el arrastre. Al soltar, la pestaña movida queda activa, con su misma sesión y el teclado en la terminal.

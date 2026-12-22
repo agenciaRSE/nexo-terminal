@@ -40,6 +40,9 @@ fn public(error: impl std::fmt::Display) -> String {
 
 #[tauri::command]
 fn bootstrap(state: State<'_, Desktop>) -> Boot {
+    // The page starts with no tabs. After a reload, its former sessions have no
+    // reader and would keep the ids that the new tabs are about to use.
+    state.terminals.close_all();
     Boot {
         shells: terminal::shells(),
         home: paths::home().to_string_lossy().into(),

@@ -216,6 +216,34 @@ export function tabCaption(title: string) {
   return title
 }
 
+// One failed IPC request makes Tauri use postMessage for the rest of the page.
+// It then delivers binary chunks as arrays of numbers. Only an explicit exit
+// code may end a session, never a message in an unexpected format.
+export function terminalMessage(message: unknown): Uint8Array | { exit: number } | null {
+  if (message instanceof ArrayBuffer) return new Uint8Array(message)
+  if (Array.isArray(message)) return Uint8Array.from(message)
+  const exit = (message as { exit?: unknown } | null)?.exit
+  return typeof exit === 'number' ? { exit } : null
+}
+
+// Nexo owns Ctrl+V to review text. The agents read images from the Windows
+// clipboard themselves, so they only need the key they expect for that.
+export function imagePasteKey(client?: { provider?: string; program?: string }) {
+  // Kimi is only seen as Node until it saves a session. Node agents use Alt+V on Windows.
+  if (client?.program) return client.program.toLowerCase() === 'node' ? '\x1bv' : '\x16'
+  switch (client?.provider) {
+    case 'claude':
+    case 'antigravity':
+    case 'kimi':
+      return '\x1bv'
+    case 'codex':
+    case 'opencode':
+      return '\x16'
+    default:
+      return null
+  }
+}
+
 export function moveItem<T>(items: readonly T[], from: number, to: number) {
   const next = [...items]
   next.splice(to, 0, ...next.splice(from, 1))
