@@ -237,6 +237,20 @@ cargo clippy --locked --all-targets --features desktop -- -D warnings
 
 Las pruebas de Rust sin ventana se pueden ejecutar con `cargo test --locked --lib --tests`. El directorio `examples` contiene los ensayos de [rendimiento](RENDIMIENTO.md).
 
+## Cerrar lo que abre cada prueba
+
+Una prueba en un escritorio de Windows aparte no deja nada a la vista si se queda abierta. El 22 de diciembre de 2026 aparecieron dos `Nexo-0.11.exe` olvidados desde hacía casi diez horas, con ocho PowerShell y 1,2 GB de memoria entre los dos.
+
+1. Guarda el PID de cada Nexo de prueba al lanzarlo.
+2. Ciérralo siempre en un `finally`, también si la prueba falla o se interrumpe, con `taskkill /PID <pid> /T /F`. `/T` incluye las terminales y los procesos de WebView2.
+3. Antes de dar la prueba por terminada, comprueba que no queda ninguno:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Nexo%'" | Select-Object ProcessId, CreationDate, ExecutablePath
+```
+
+No cierres nunca por nombre (`taskkill /IM`, `Stop-Process -Name`): el Nexo de uso normal aloja sesiones de trabajo. Si aparece uno que no has lanzado tú, comprueba su ruta y pregunta antes de cerrarlo.
+
 ## Prueba interactiva sin consumir cuota
 
 El modo de prueba solo existe en compilaciones de depuración. Las variables de este ejemplo deben quedar limitadas a una consola temporal. Elige un número de sesión nuevo en cada intento.
