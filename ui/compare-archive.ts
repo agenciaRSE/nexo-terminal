@@ -1,12 +1,18 @@
 import { invoke } from '@tauri-apps/api/core'
-import { Clipboard, Download, Terminal } from 'lucide'
-import { button, confirmDialog, copy, el, ib, note } from './dom.ts'
+import { Clipboard, FolderOpen, RotateCcw, Terminal } from 'lucide'
+import { comparisonId, type Brief } from './compare-logic.ts'
+import { button, copy, el, ib, note } from './dom.ts'
 import type { ResultCard } from './compare-card.ts'
 
+/** Saves every result as soon as it ends, in a folder of its own. */
 export class ComparisonArchive {
   root = el('div', 'compare-archive')
-  saved = false
-  saving = false
+  id = ''
+  private path = ''
+  private brief?: Brief
+  private created = 0
+  private favorite: number | null = null
+  private active = 0
   private cards: () => ResultCard[]
   private open: (path: string) => void
 
@@ -14,44 +20,70 @@ export class ComparisonArchive {
     this.cards = cards
     this.open = open
   }
-
-  reset() {
-    this.saved = false
-    this.root.replaceChildren(
-      el('small', '', 'Guarda los resultados y las métricas en una carpeta nueva en Descargas.'),
-      button('Guardar comparación', () => this.export(), 'primary', Download),
-    )
+  get saving() {
+    return this.active > 0
   }
-  private async export() {
-    if (this.saving || this.cards().some((c) => !c.status)) return
-    this.saving = true
+  start(brief: Brief) {
+    this.brief = brief
+    this.created = Date.now()
+    this.id = comparisonId(brief.prompt, new Date(this.created))
+    this.path = ''
+    this.favorite = null
+  }
+  resume(id: string, path: string, brief: Brief, created: number, favorite: number | null) {
+    Object.assign(this, { id, path, brief, created, favorite })
+  }
+  private async task() {
+    const { prompt, context, shell, output } = this.brief!
+    const task = { prompt, context, shell, output, created: this.created, favorite: this.favorite }
+    this.path = await invoke<string>('save_comparison', { id: this.id, task })
+  }
+  async mark(favorite: number | null) {
+    this.favorite = favorite
+    if (this.path) await this.task().catch(note)
+  }
+  async save(card: ResultCard) {
+    const { id } = this
+    this.active++
+    this.draw()
     try {
-      const sessions = this.cards().map((c) => c.result())
-      const projects = sessions.filter((s) => s.files.length)
-      const details = projects.length
-        ? 'Cada proyecto válido tendrá su propia carpeta. Revisa los archivos antes de ejecutarlos.'
-        : 'El informe incluirá las respuestas y el texto parcial recibido.'
-      if (
-        !(await confirmDialog(
-          'Guardar comparación',
-          'Se guardará un informe de las sesiones, con sus resultados y métricas. ' +
-            details +
-            ' Nexo no añadirá la tarea ni el adjunto al informe. Los modelos pueden citarlos en sus respuestas.',
-          'Guardar',
-          sessions.map((s, i) => 'ABCD'[i] + ' · ' + s.report.split('\n')[0]).join('\n'),
-        ))
-      )
-        return
-      const path = await invoke<string>('save_results', { results: { kind: 'comparison', sessions } })
-      this.saved = true
-      this.root.replaceChildren(
-        el('small', 'good', path),
-        ib(Clipboard, 'Copiar ruta de la comparación', () => copy(path)),
-        button('Abrir en Terminal', () => this.open(path), 'secondary', Terminal),
-      )
-      note('Comparación guardada en Descargas.')
+      if (!this.path) await this.task()
+      const version = card.result()
+      const put = (files = version.files) =>
+        invoke('save_version', { id, slot: card.slot, version: { ...version, files } })
+      // Files recovered from a cut answer may have an unusable name. The text matters more.
+      await put().catch((e) => {
+        if (card.project || !version.files.length) throw e
+        return put([])
+      })
+      card.stored = true
+    } catch (e) {
+      note('No se pudo guardar la versión ' + card.letter + '. ' + e)
     } finally {
-      this.saving = false
+      this.active--
+      this.draw()
     }
+  }
+  draw() {
+    const failed = this.cards().filter((c) => c.status && !c.stored)
+    if (this.saving) this.root.replaceChildren(el('small', '', 'Guardando…'))
+    else if (failed.length)
+      this.root.replaceChildren(
+        el('small', 'warn', 'Hay resultados sin guardar.'),
+        button(
+          'Guardar de nuevo',
+          () => Promise.all(failed.map((c) => this.save(c))),
+          'secondary',
+          RotateCcw,
+        ),
+      )
+    else if (this.path)
+      this.root.replaceChildren(
+        el('small', '', 'Guardado automáticamente en ', el('span', 'good', this.path)),
+        ib(Clipboard, 'Copiar ruta de la comparación', () => copy(this.path)),
+        ib(FolderOpen, 'Abrir carpeta', () => invoke('open_saved', { id: this.id })),
+        ib(Terminal, 'Abrir en Terminal', () => this.open(this.path)),
+      )
+    else this.root.replaceChildren()
   }
 }

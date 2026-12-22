@@ -1,4 +1,15 @@
-import { providers, type Agent, type Model, type Project, type Provider } from './types.ts'
+import { parseAnswer } from './logic.ts'
+import {
+  providers,
+  type Agent,
+  type Model,
+  type Project,
+  type ProjectFile,
+  type Provider,
+} from './types.ts'
+
+// The order matches the folders and hosts in src/library.rs and src/preview.rs.
+export const LETTERS = 'ABCDEFGH'
 
 export type Choice = { agent: Agent; model: string }
 export type Target = { agent: Agent; model: Model }
@@ -56,6 +67,60 @@ export function validateComparison(choices: Choice[], models: Model[], prompt: s
   if (new TextEncoder().encode(prompt).length > 16384)
     return 'La tarea supera los 16 KiB. Acorta el texto.'
   return ''
+}
+
+/** A sortable folder name. The random tail separates two launches in the same second. */
+export function comparisonId(prompt: string, now: Date) {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const day = [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join('-')
+  const time = two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds())
+  const words = prompt
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 36)
+    .replace(/^-|-$/g, '')
+  const tail = Math.random().toString(36).slice(2, 6).padEnd(4, '0')
+  return [day, time, words, tail].filter(Boolean).join('-')
+}
+
+/** Files that can be shown from an answer without a valid project, even if it was cut. */
+export function answerFiles(text: string): ProjectFile[] {
+  const marked = [
+    ...text.matchAll(/^<<<NEXO_FILE:? (.+?)>>>[ \t]*\r?\n([\s\S]*?)(?=^<<<NEXO_|(?![\s\S]))/gm),
+  ]
+  if (marked.length) return marked.map((m) => ({ path: m[1], content: m[2] }))
+  const whole = text.trim()
+  if (/^(<!doctype html|<html)/i.test(whole)) return [{ path: 'index.html', content: whole }]
+  if (/^<svg[\s>]/i.test(whole)) return [{ path: 'imagen.svg', content: whole }]
+  const blocks = parseAnswer(text).filter((b) => b.kind === 'code')
+  const of = (...langs: string[]) => blocks.filter((b) => langs.includes(b.lang!.toLowerCase()))
+  const html = of('html').sort((a, b) => b.text.length - a.text.length)[0]
+  if (!html)
+    return of('svg', 'xml')
+      .filter((b) => /<svg[\s>]/i.test(b.text))
+      .map((b, i) => ({ path: `imagen-${i + 1}.svg`, content: b.text }))
+  const files = [{ path: 'index.html', content: html.text }]
+  // Give the separate blocks the names that the page asks for, in order.
+  for (const [pattern, found] of [
+    [/<link[^>]+href=["'](?:\.\/)?([\w./-]+\.css)["']/gi, of('css')],
+    [/<script[^>]+src=["'](?:\.\/)?([\w./-]+\.m?js)["']/gi, of('js', 'javascript')],
+  ] as const) {
+    const names = [...html.text.matchAll(pattern)].map((m) => m[1])
+    found.slice(0, names.length).forEach((b, i) => files.push({ path: names[i], content: b.text }))
+  }
+  return files
+}
+
+/** Pages that open without a build step, the entry first. Drawings if there are none. */
+export function previewPages(files: ProjectFile[]) {
+  const source = /<script[^>]+src=["'][^"']+\.(?:tsx?|jsx|vue|svelte)["']/i
+  const rank = (path: string) => path.split('/').length * 2 - Number(/(^|\/)index\.html?$/i.test(path))
+  const pages = files.filter((f) => /\.html?$/i.test(f.path) && !source.test(f.content))
+  return (pages.length ? pages : files.filter((f) => /\.svg$/i.test(f.path)))
+    .map((f) => f.path)
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'es'))
 }
 
 export function projectPaths(projects: (Project | undefined)[]) {

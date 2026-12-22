@@ -1,4 +1,4 @@
-//! Text projects are staged in memory. Only an explicit export writes files.
+//! Text projects are parsed and checked in memory before any file is written.
 //! Provider output never selects the parent folder or a command to execute.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -6,10 +6,10 @@ use std::{
     collections::HashSet,
     fs::{self, OpenOptions},
     io::Write,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
-const LIMIT: usize = 128 * 1024;
+pub(crate) const LIMIT: usize = 512 * 1024;
 const MAX_FILES: usize = 64;
 const BEGIN: &str = "<<<NEXO_FILE ";
 const END: &str = "<<<NEXO_END>>>";
@@ -19,7 +19,8 @@ pub const FORMAT: &str = "Entrega un proyecto funcional, completo y autocontenid
     Escribe una línea <<<NEXO_FILE ruta/archivo.ext>>> con su ruta relativa real, luego su contenido literal \
     sin bloques Markdown y al final una línea <<<NEXO_END>>>. Repite el formato para cada archivo. \
     Usa / para subcarpetas, sin rutas absolutas ni segmentos .. ni directorio raíz adicional. \
-    No incluyas binarios, credenciales ni dependencias instaladas. Máximo 64 archivos y 128 KiB en total.";
+    Si es una web o una interfaz, index.html debe funcionar al abrirlo, sin compilación, instalación ni servidor. \
+    No incluyas binarios, credenciales ni dependencias instaladas. Máximo 64 archivos y 512 KiB en total.";
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,7 +36,7 @@ pub struct Project {
 }
 
 pub fn parse(text: &str) -> Result<Project> {
-    ensure!(text.len() <= LIMIT, "El proyecto supera los 128 KiB.");
+    ensure!(text.len() <= LIMIT, "El proyecto supera los 512 KiB.");
     let mut files = Vec::new();
     let mut summary = String::new();
     let mut current: Option<ProjectFile> = None;
@@ -119,7 +120,7 @@ fn validate(files: &[ProjectFile]) -> Result<()> {
         total += file.path.len() + file.content.len();
         ensure!(
             total <= LIMIT && !file.content.contains('\0'),
-            "Solo se admiten archivos de texto de hasta 128 KiB en conjunto."
+            "Solo se admiten archivos de texto de hasta 512 KiB en conjunto."
         );
         ensure!(
             file.path.len() <= 180
@@ -143,27 +144,25 @@ fn validate(files: &[ProjectFile]) -> Result<()> {
     Ok(())
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
-pub enum Export {
-    Project {
-        label: String,
-        files: Vec<ProjectFile>,
-    },
-    Comparison {
-        sessions: Vec<SessionResult>,
-    },
+/// Joins an answer that was cut with its continuation. The partial text ends at
+/// a line break. Models tend to repeat its last lines, so drop that overlap.
+pub fn resume(partial: &str, rest: &str) -> String {
+    let base = resumable(partial);
+    let before = base.lines().rev().take(60).collect::<Vec<_>>();
+    let after = rest.split_inclusive('\n').collect::<Vec<_>>();
+    let repeated = (1..=before.len().min(after.len())).rev().find(|&n| {
+        let same = (0..n).all(|i| after[i].trim_end() == before[n - 1 - i].trim_end());
+        // A lone brace or a blank line may be a legitimate next line.
+        same && after[..n].iter().map(|s| s.trim().len()).sum::<usize>() >= 12
+    });
+    base.to_owned() + &after[repeated.unwrap_or(0)..].concat()
+}
+/// Only whole lines are kept, so the model never has to finish half a word.
+pub fn resumable(partial: &str) -> &str {
+    &partial[..partial.rfind('\n').map_or(0, |i| i + 1)]
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SessionResult {
-    label: String,
-    report: String,
-    files: Vec<ProjectFile>,
-}
-
-fn slug(label: &str) -> String {
+pub(crate) fn slug(label: &str) -> String {
     label
         .chars()
         .take(40)
@@ -171,56 +170,10 @@ fn slug(label: &str) -> String {
         .collect()
 }
 
-fn directory(parent: &Path, label: &str) -> Result<tempfile::TempDir> {
-    tempfile::Builder::new()
-        .prefix(&format!("Nexo-{}-", slug(label)))
-        .tempdir_in(parent)
-        .context("No se pudo crear una carpeta nueva en Descargas.")
-}
-
-pub fn export(parent: &Path, request: &Export) -> Result<PathBuf> {
-    match request {
-        Export::Project { label, files } => save(parent, label, files),
-        Export::Comparison { sessions } => {
-            ensure!(
-                (2..=4).contains(&sessions.len()),
-                "Número de sesiones incorrecto."
-            );
-            let dir = directory(parent, "comparacion")?;
-            let mut report = OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(dir.path().join("Comparacion.txt"))?;
-            writeln!(report, "Nexo Terminal · Comparación")?;
-            for (letter, session) in ('A'..='D').zip(sessions) {
-                ensure!(
-                    session.report.len() <= LIMIT + 4096,
-                    "El informe es demasiado extenso."
-                );
-                let name = format!("{letter}-{}", slug(&session.label));
-                writeln!(report, "\n{name}\n{}\n", session.report)?;
-                if !session.files.is_empty() {
-                    let subdir = dir.path().join(name);
-                    fs::create_dir(&subdir)?;
-                    write_files(&subdir, &session.files)?;
-                }
-            }
-            report.sync_all()?;
-            Ok(dir.keep())
-        }
-    }
-}
-
-fn save(parent: &Path, label: &str, files: &[ProjectFile]) -> Result<PathBuf> {
-    let dir = directory(parent, label)?;
-    write_files(dir.path(), files)?;
-    Ok(dir.keep())
-}
-
-fn write_files(dir: &Path, files: &[ProjectFile]) -> Result<()> {
+pub(crate) fn write_files(dir: &Path, files: &[ProjectFile]) -> Result<()> {
     // IPC clients must pass the same checks as streamed model responses.
     validate(files)?;
-    // Only descend through directories created by this export. Never reuse
+    // Only descend through directories created by this call. Never reuse
     // existing entries (including reparse points, case aliases and short names).
     let mut created = HashSet::new();
     for file in files {
@@ -256,68 +209,43 @@ mod tests {
     }
 
     #[test]
-    fn compares_and_exports_without_overwriting_or_reformatting_sources() {
+    fn writes_the_sources_without_reformatting_them() {
         let data = "Resumen\n<<<NEXO_FILE src/prueba.ts>>>\r\n  const x = 'ñ';\r\n<<<NEXO_END>>>\r\n<<<NEXO_FILE src/vacío.txt>>>\n<<<NEXO_END>>>";
         let project = parse(data).unwrap();
         assert_eq!(project.summary, "Resumen");
         assert_eq!(project.files.len(), 2);
         let temp = tempfile::tempdir().unwrap();
-        let a = save(temp.path(), "A-../codex", &project.files).unwrap();
-        let b = save(temp.path(), "A-../codex", &project.files).unwrap();
-        assert_ne!(a, b);
-        for dir in [a, b] {
-            assert_eq!(dir.parent().unwrap(), temp.path());
-            assert_eq!(
-                fs::read_to_string(dir.join("src/prueba.ts")).unwrap(),
-                "  const x = 'ñ';\r\n"
-            );
-            assert_eq!(fs::read(dir.join("src/vacío.txt")).unwrap().len(), 0);
-        }
+        write_files(temp.path(), &project.files).unwrap();
+        assert_eq!(
+            fs::read_to_string(temp.path().join("src/prueba.ts")).unwrap(),
+            "  const x = 'ñ';\r\n"
+        );
+        assert_eq!(
+            fs::read(temp.path().join("src/vacío.txt")).unwrap().len(),
+            0
+        );
+        // An existing file is never replaced.
+        assert!(write_files(temp.path(), &project.files).is_err());
     }
 
     #[test]
-    fn exporting_a_comparison_is_all_or_nothing_and_separates_same_model_projects() {
-        let temp = tempfile::tempdir().unwrap();
-        let version = |text: &str, path: &str| SessionResult {
-            label: "local:1b".into(),
-            report: text.into(),
-            files: vec![ProjectFile {
-                path: path.into(),
-                content: text.into(),
-            }],
-        };
-        let bad = Export::Comparison {
-            sessions: vec![version("A", "src/app.ts"), version("B", "../secret")],
-        };
-        assert!(export(temp.path(), &bad).is_err());
-        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
-        let results = Export::Comparison {
-            sessions: vec![
-                version("uno", "src/app.ts"),
-                version("dos", "src/app.ts"),
-                SessionResult {
-                    label: "otra".into(),
-                    report: "Cancelada".into(),
-                    files: vec![],
-                },
-            ],
-        };
-        let folder = export(temp.path(), &results).unwrap();
-        assert_eq!(
-            fs::read_to_string(folder.join("A-local-1b/src/app.ts")).unwrap(),
-            "uno"
-        );
-        assert_eq!(
-            fs::read_to_string(folder.join("B-local-1b/src/app.ts")).unwrap(),
-            "dos"
-        );
-        assert!(!folder.join("C-otra").exists());
-        assert!(
-            fs::read_to_string(folder.join("Comparacion.txt"))
-                .unwrap()
-                .contains("Cancelada")
-        );
-        assert!(parse("<<<NEXO_FILE a>>>\n<<<NEXO_END>>>\n<<<NEXO_FILE truncated").is_err());
+    fn a_cut_answer_continues_on_a_whole_line_without_repeating_it() {
+        let cut = "<<<NEXO_FILE a.js>>>\nconst uno = 1;\nconst dos = 2;\ncons";
+        assert!(resumable(cut).ends_with("dos = 2;\n"));
+        let whole =
+            "<<<NEXO_FILE a.js>>>\nconst uno = 1;\nconst dos = 2;\nconst tres = 3;\n<<<NEXO_END>>>";
+        for rest in [
+            "const tres = 3;\n<<<NEXO_END>>>",
+            "const dos = 2;\nconst tres = 3;\n<<<NEXO_END>>>",
+            "const uno = 1;\r\nconst dos = 2;\nconst tres = 3;\n<<<NEXO_END>>>",
+            whole,
+        ] {
+            assert_eq!(resume(cut, rest), whole);
+        }
+        assert_eq!(parse(&resume(cut, whole)).unwrap().files.len(), 1);
+        // Short lines are real content and stay.
+        assert_eq!(resume("}\n", "}\nfin"), "}\n}\nfin");
+        assert_eq!(resume("sin salto", "nuevo"), "nuevo");
     }
 
     #[test]
@@ -332,7 +260,7 @@ mod tests {
         }
         assert!(parse(&"x".repeat(LIMIT + 1)).is_err());
         let temp = tempfile::tempdir().unwrap();
-        for path in [
+        for (n, path) in [
             "",
             ".",
             "..",
@@ -359,18 +287,18 @@ mod tests {
             "a/b",
             "sub/file",
             "SUB/FiLe",
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let dir = temp.path().join(n.to_string());
+            fs::create_dir(&dir).unwrap();
             assert!(
-                save(
-                    temp.path(),
-                    "ok",
-                    &[file("A"), file("sub/file"), file(path)]
-                )
-                .is_err(),
+                write_files(&dir, &[file("A"), file("sub/file"), file(path)]).is_err(),
                 "{path}"
             );
+            assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
         }
         assert!(validate(&(0..65).map(|i| file(&format!("{i}"))).collect::<Vec<_>>()).is_err());
-        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
     }
 }

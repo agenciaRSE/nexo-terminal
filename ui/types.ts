@@ -67,6 +67,7 @@ export type AgentEvent =
   | { kind: 'project'; project: Project }
   | { kind: 'start'; index: number; step: Step }
   | { kind: 'text'; delta: string }
+  | { kind: 'whole'; text: string }
   | {
       kind: 'finish'
       task: number | null

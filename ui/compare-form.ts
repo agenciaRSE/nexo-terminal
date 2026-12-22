@@ -47,7 +47,7 @@ export class CompareForm {
         b.setAttribute('aria-pressed', String(b.dataset.format === this.output))
       const project = this.output === 'project'
       help.textContent = project
-        ? 'Compara proyectos de hasta 64 archivos de texto y 128 KiB por versión.'
+        ? 'Compara proyectos de hasta 64 archivos de texto y 512 KiB por versión.'
         : 'Cada sesión recibe la misma tarea, sin compartir borradores ni historial.'
       this.prompt.placeholder = project
         ? 'Ej. Crea una lista de tareas en HTML, CSS y JavaScript con filtros y guardado local.'

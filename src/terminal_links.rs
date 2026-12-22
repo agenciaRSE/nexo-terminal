@@ -40,6 +40,19 @@ pub(crate) fn open_terminal_link(window: tauri::Window, url: String) -> Result<(
     Ok(())
 }
 
+/// Opens a folder in the Explorer or a page in the browser. The caller resolves
+/// the path inside the library of comparisons.
+pub(crate) fn open_path(window: &tauri::Window, path: &std::path::Path) -> anyhow::Result<()> {
+    let owner = window.hwnd()?;
+    let target = HSTRING::from(path.as_os_str());
+    // SAFETY: the owner belongs to this WebView and the path lives through the
+    // call. Only folders and web pages reach this point.
+    let result =
+        unsafe { ShellExecuteW(Some(owner), w!("open"), &target, None, None, SW_SHOWNORMAL) };
+    anyhow::ensure!(result.0 as isize > 32, "Windows no pudo abrirlo.");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

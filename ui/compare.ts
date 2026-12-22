@@ -1,9 +1,22 @@
-import { ArrowLeft, ChevronRight, Paperclip, Plus, Square } from 'lucide'
+import { invoke } from '@tauri-apps/api/core'
+import { ArrowLeft, ChevronRight, Code, Eye, Paperclip, Plus, Square } from 'lucide'
 import { collectEvents } from './agent-stream.ts'
 import { ComparisonArchive } from './compare-archive.ts'
-import { ResultCard } from './compare-card.ts'
+import { ResultCard, type SavedCard, type View } from './compare-card.ts'
 import { CompareForm } from './compare-form.ts'
-import { allowedModels, lineChanges, projectPaths, type Brief, type Target } from './compare-logic.ts'
+import { CompareHistory } from './compare-history.ts'
+import {
+  allowedModels,
+  LETTERS,
+  lineChanges,
+  projectPaths,
+  suggest,
+  type Brief,
+  type Choice,
+  type Target,
+} from './compare-logic.ts'
+import { devices, segmented, zoom } from './compare-preview.ts'
+import { pickSession } from './compare-session.ts'
 import { $, button, confirmDialog, el, heading, icon, note, select } from './dom.ts'
 import { modelLabel, roles } from './meta.ts'
 import type { State } from './state.ts'
@@ -11,6 +24,13 @@ import type { AgentEvent } from './types.ts'
 import type { Workspace } from './workspace.ts'
 
 type SessionEvent = { id: number; event: AgentEvent }
+type Loaded = {
+  path: string
+  task: Brief & { created: number; favorite: number | null }
+  versions: (SavedCard | null)[]
+}
+// The engine runs up to four calls at once, including the assistant.
+const AT_ONCE = 4
 
 export class Compare {
   private state: State
@@ -19,7 +39,7 @@ export class Compare {
   private page = el('div', 'page-body')
   private cards: ResultCard[] = []
   private brief?: Brief
-  private path = ''
+  private view: View = { mode: 'preview', path: '', device: 'desktop' }
   private files = el('div', 'compare-paths')
   private grid = el('div', 'compare-grid')
   private actions = el('div', 'row-actions')
@@ -29,6 +49,10 @@ export class Compare {
   private archive = new ComparisonArchive(
     () => this.cards,
     (path) => this.open(path),
+  )
+  private history = new CompareHistory(
+    (id) => this.load(id),
+    () => (this.cards.length ? this.archive.id : ''),
   )
 
   constructor(state: State, workspace: Workspace) {
@@ -46,14 +70,10 @@ export class Compare {
     if (this.form.root.isConnected) this.form.focus()
   }
   get needsConfirm() {
-    return (
-      !!this.running ||
-      this.saving ||
-      (!this.archive.saved && this.cards.some((c) => c.status === 'ok' && !c.saved))
-    )
+    return !!this.running || this.archive.saving || this.unsaved
   }
-  private get saving() {
-    return this.archive.saving || this.cards.some((card) => card.saving)
+  private get unsaved() {
+    return this.cards.some((c) => c.status && !c.stored)
   }
   private open(path: string) {
     this.state.show('terminal')
@@ -70,77 +90,133 @@ export class Compare {
         back,
       ),
       this.form.root,
+      this.history.root,
     )
+    void this.history.refresh()
     $('#compare').scrollTop = 0
     if (this.state.page === 'compare') this.form.focus()
   }
-  private async start(brief: Brief, targets: Target[], retry?: number) {
-    if (this.checking || (retry === undefined && this.running)) return
-    if (this.saving) return note('Espera a que termine el guardado.')
-    const provider = this.state.prefs.provider
-    const available = allowedModels(this.state.data.models, provider)
-    if (targets.some((t) => !available.some((m) => m.key === t.model.key))) {
-      note('El modelo ya no está disponible. Revisa los proveedores y la selección.')
-      return
+  private async ask(title: string, detail: string, action: string) {
+    if (this.checking) return false
+    this.checking = true
+    try {
+      return await confirmDialog(title, detail, action)
+    } finally {
+      this.checking = false
     }
+  }
+  private available(targets: Target[]) {
+    const models = allowedModels(this.state.data.models, this.state.prefs.provider)
+    if (targets.every((t) => models.some((m) => m.key === t.model.key))) return true
+    note('El modelo ya no está disponible. Revisa los proveedores y la selección.')
+    return false
+  }
+  private async start(brief: Brief, targets: Target[]) {
+    if (this.running) return note('Espera a que termine la comparación en curso o detenla.')
+    if (this.archive.saving) return note('Espera a que termine el guardado.')
+    if (!this.available(targets)) return
     const disk = targets.filter((t) => t.model.key.startsWith('local:gguf/')).length
     const detail = [
-      ...targets.map(
-        (t, i) => 'ABCD'[retry ?? i] + ' · ' + roles[t.agent].name + ' · ' + modelLabel(t.model),
-      ),
+      ...targets.map((t, i) => LETTERS[i] + ' · ' + roles[t.agent].name + ' · ' + modelLabel(t.model)),
       '',
       brief.context
         ? 'Se incluirá el contexto adjunto en cada envío.'
         : 'Se enviará la tarea sin el historial del chat.',
       disk === targets.length
         ? 'Los archivos GGUF se procesarán en este equipo, uno cada vez.'
-        : retry !== undefined
-          ? 'Solo se repetirá esta llamada. Puede consumir cuota.'
-          : 'Se harán ' +
-            targets.length +
-            ' llamadas independientes. Cada proveedor puede consumir cuota.',
+        : 'Se harán ' +
+          targets.length +
+          ' llamadas independientes. Cada proveedor puede consumir cuota.',
       ...(disk > 1 && disk !== targets.length ? ['Los archivos GGUF se cargarán de uno en uno.'] : []),
-      ...(retry === undefined && this.cards.length ? ['Se sustituirán los resultados anteriores.'] : []),
+      ...(this.unsaved ? ['Se perderán los resultados anteriores que no se han podido guardar.'] : []),
     ].join('\n')
-    this.checking = true
-    try {
-      if (
-        !(await confirmDialog(
-          retry !== undefined ? 'Reintentar sesión' : 'Confirmar comparación',
-          detail,
-          retry !== undefined ? 'Reintentar' : 'Iniciar comparación',
-        ))
-      )
-        return
-    } finally {
-      this.checking = false
-    }
+    if (!(await this.ask('Confirmar comparación', detail, 'Iniciar comparación'))) return
     this.brief = brief
-    if (retry === undefined) this.form.remember(brief.prompt)
-    this.archive.reset()
+    this.form.remember(brief.prompt)
+    this.archive.start(brief)
+    this.view = { ...this.view, mode: 'preview', path: '' }
+    this.cards = targets.map((target, i) => this.card(i, target))
+    this.results()
+    await this.run(this.cards)
+  }
+  /** Adds one session to the open comparison, or takes the place of a failed one. */
+  private async launch(slot: number, target: Target, partial = '') {
+    if (!this.available([target])) return
+    if (this.cards.filter((c) => !c.status).length >= AT_ONCE)
+      return note('Nexo admite cuatro sesiones simultáneas. Espera a que termine una.')
+    const card = this.card(slot, target, partial)
+    if (this.cards[slot]) this.cards[slot].root.replaceWith(card.root)
+    else this.grid.append(card.root)
+    this.cards[slot] = card
+    this.update()
+    await this.run([card], partial)
+  }
+  private async retry(slot: number, target: Target, partial: string) {
+    const accepted = await this.ask(
+      partial ? 'Continuar sesión' : 'Reintentar sesión',
+      LETTERS[slot] +
+        ' · ' +
+        modelLabel(target.model) +
+        '\n' +
+        (partial
+          ? 'Recibirá la tarea y el texto que quedó a medias para completarlo.'
+          : 'Empezará de nuevo con la misma tarea.') +
+        ' Es una llamada y puede consumir cuota.',
+      partial ? 'Continuar' : 'Reintentar',
+    )
+    if (accepted) await this.launch(slot, target, partial)
+  }
+  private get choices(): Choice[] {
+    return this.cards.map((c) => ({ agent: c.target.agent, model: c.target.model.key }))
+  }
+  private async change(slot: number) {
+    const card = this.cards[slot]
+    const picked = await pickSession(
+      this.state,
+      'Cambiar el modelo de ' + card.letter,
+      'Iniciar',
+      this.choices,
+      this.choices[slot],
+      card.resumable,
+    )
+    if (picked && this.cards[slot] === card)
+      await this.launch(slot, picked.target, picked.resume ? card.text : '')
+  }
+  private async add() {
+    const models = allowedModels(this.state.data.models, this.state.prefs.provider)
+    const picked = await pickSession(
+      this.state,
+      'Añadir sesión',
+      'Añadir',
+      this.choices,
+      suggest(this.choices, models),
+      false,
+    )
+    if (picked && this.brief && this.cards.length < LETTERS.length)
+      await this.launch(this.cards.length, picked.target)
+  }
+  private async run(batch: ResultCard[], partial = '') {
     this.running++
-    const batch = targets.map((target, i) => this.card(retry ?? i, target))
-    if (retry !== undefined) {
-      this.cards[retry].root.replaceWith(batch[0].root)
-      this.cards[retry] = batch[0]
-      this.update()
-    } else {
-      this.path = ''
-      this.cards = batch
-      this.results()
-    }
-    const sessions = batch.map(({ id, target }) => ({
-      id,
-      agent: target.agent,
-      model: target.model.key,
-    }))
+    this.update()
     const pending = new Map(batch.map((card) => [card.id, card]))
+    // The first launch goes as a group. Later ones join it one by one.
+    const single = batch.length === 1
     try {
       await collectEvents<SessionEvent>(
         'compare',
         {
-          comparison: { ...brief, provider, sessions, retry: retry !== undefined },
-          retrySlot: retry ?? null,
+          comparison: {
+            ...this.brief,
+            provider: this.state.prefs.provider,
+            sessions: batch.map(({ id, target }) => ({
+              id,
+              agent: target.agent,
+              model: target.model.key,
+            })),
+            retry: single,
+            partial: partial || null,
+          },
+          retrySlot: single ? batch[0].slot : null,
         },
         ({ id, event }) => {
           const card = pending.get(id)
@@ -159,22 +235,70 @@ export class Compare {
       if (!this.running && this.state.page !== 'compare') note('La comparación ha terminado.')
     }
   }
-  private card(index: number, target: Target) {
-    return new ResultCard('ABCD'[index], target, {
-      changed: () => {
+  private handlers(slot: number, card: () => ResultCard) {
+    return {
+      finished: () => {
+        // A card that comes from the disk is complete before it joins the page.
+        if (this.cards[slot] !== card()) return
         this.state.dispatchEvent(new Event('usage'))
         this.update()
+        void this.archive.save(card()).then(() => card().drawSaved())
       },
-      retry: () => this.start(this.brief!, [target], index),
-      select: (path) => this.selectFile(path),
+      retry: (partial: string) => this.retry(slot, card().target, partial),
+      change: () => this.change(slot),
+      zoom: () => zoom(this.cards, card(), this.view.path, this.view.device),
+      select: (path: string) => this.render({ mode: 'code', path }),
       rated: () => this.state.dispatchEvent(new Event('usage')),
       favorite: () => {
-        if (this.archive.saving) return
-        this.cards.forEach((card, i) => card.mark(i === index && !card.favorite))
-        if (this.archive.saved) this.archive.reset()
+        const chosen = !card().favorite
+        this.cards.forEach((c) => c.mark(chosen && c === card()))
+        void this.archive.mark(chosen ? slot : null)
       },
-      open: (path) => this.open(path),
+      saved: (page?: string) => invoke('open_saved', { id: this.archive.id, slot, page: page ?? null }),
+      terminal: async () =>
+        this.open(await invoke<string>('saved_folder', { id: this.archive.id, slot })),
+    }
+  }
+  private card(slot: number, target: Target, partial = '') {
+    const card: ResultCard = new ResultCard(
+      slot,
+      target,
+      this.handlers(slot, () => card),
+      partial,
+    )
+    return card
+  }
+  private async load(id: string) {
+    if (this.running) return note('Espera a que termine la comparación en curso o detenla.')
+    if (this.archive.saving) return note('Espera a que termine el guardado.')
+    if (this.cards.length && this.archive.id === id) return this.results()
+    if (
+      this.unsaved &&
+      !(await this.ask('Abrir comparación', 'Hay resultados sin guardar y se perderán.', 'Abrir'))
+    )
+      return
+    const { path, task, versions } = await invoke<Loaded>('load_comparison', { id })
+    const { prompt, context, shell, output, created, favorite } = task
+    this.brief = { prompt, context, shell, output }
+    this.archive.resume(id, path, this.brief, created, favorite)
+    // A session that never ended leaves a gap. Later ones keep their letter.
+    const last = versions.findLastIndex(Boolean)
+    this.cards = versions.slice(0, last + 1).map((saved, slot) => {
+      let card: ResultCard
+      const actions = this.handlers(slot, () => card)
+      if (saved) card = ResultCard.restore(slot, saved, { ...actions, finished: () => {} })
+      else {
+        const model = { provider: 'claude', id: 'default', key: '', tier: 'standard' } as const
+        card = new ResultCard(slot, { agent: 'code', model }, { ...actions, finished: () => {} })
+        card.fail('Esta sesión se cerró antes de terminar. Elige un modelo para repetirla.')
+        card.stored = true
+      }
+      card.mark(slot === favorite)
+      card.drawSaved()
+      return card
     })
+    this.view = { ...this.view, mode: 'preview', path: '' }
+    this.results()
   }
   private results() {
     const brief = this.brief!
@@ -191,7 +315,6 @@ export class Compare {
       this.actions,
     )
     header.querySelector('p')!.replaceWith(this.progress)
-    this.grid.dataset.count = String(this.cards.length)
     this.grid.replaceChildren(...this.cards.map((card) => card.root))
     this.page.replaceChildren(
       header,
@@ -202,7 +325,7 @@ export class Compare {
       el(
         'p',
         'footnote',
-        'Los resultados se conservan en esta ventana. Una raya indica que el proveedor no comunicó el dato.',
+        'Una raya indica que el proveedor no comunicó el dato. La vista previa ejecuta la página aislada de Nexo y de tus archivos.',
       ),
     )
     $('#compare').scrollTop = 0
@@ -210,6 +333,8 @@ export class Compare {
   }
   private update() {
     const pending = this.cards.filter((c) => !c.status)
+    const shown = this.cards.length
+    this.grid.dataset.count = shown > 4 ? '3' : String(shown)
     const good = this.cards.filter((c) => c.status === 'ok').length
     const total = this.cards.length
     this.progress.textContent = pending.length
@@ -220,20 +345,24 @@ export class Compare {
       this.actions.append(
         button('Detener todas', () => Promise.all(pending.map((c) => c.cancel())), 'secondary', Square),
       )
-    else if (!this.running)
+    if (this.cards.length && this.cards.length < LETTERS.length)
+      this.actions.append(button('Añadir sesión', () => this.add(), 'secondary', Plus))
+    if (!pending.length && !this.running)
       this.actions.append(
         button('Editar tarea', () => this.edit(), 'secondary', ArrowLeft),
         button('Nueva comparación', () => this.reset(), 'secondary', Plus),
       )
-    this.archive.root.hidden = !!this.running || !good
-    this.selectFile(this.path)
+    this.archive.draw()
+    this.render({})
   }
   private async reset() {
-    if (this.saving) return note('Espera a que termine el guardado.')
+    if (this.archive.saving) return note('Espera a que termine el guardado.')
     if (
       !(await confirmDialog(
         'Nueva comparación',
-        'Se descartarán la tarea y los resultados de esta ventana. Los proyectos guardados y las métricas se conservarán.',
+        this.unsaved
+          ? 'Hay resultados sin guardar y se perderán.'
+          : 'La comparación actual queda en Comparaciones guardadas. Se vaciará el cuadro de la tarea.',
         'Empezar de nuevo',
       ))
     )
@@ -246,26 +375,60 @@ export class Compare {
     this.form.clear()
     this.edit()
   }
-  private selectFile(path: string) {
-    const paths = projectPaths(this.cards.map((c) => c.project))
-    this.path = paths.includes(path) ? path : ''
-    this.files.hidden = !paths.length
-    if (!paths.length) return
-    const wasFocused = this.files.contains(document.activeElement)
-    const selector = select(
-      'Comparar archivo',
-      [['', 'Vista general'], ...paths.map((s) => [s, s] as const)],
-      this.path,
-      (s) => {
-        this.selectFile(s)
-        this.files.querySelector('select')?.focus({ preventScroll: true })
-      },
-    )
+  private render(next: Partial<View>) {
+    Object.assign(this.view, next)
+    const pages = [...new Set(this.cards.flatMap((c) => c.pages))]
+    const all = projectPaths(this.cards.map((c) => c.project))
+    const preview = pages.length > 0 && this.view.mode === 'preview'
+    const paths = preview ? (pages.length > 1 ? pages : []) : all
+    if (!paths.includes(this.view.path)) this.view.path = ''
+    this.files.hidden = !pages.length && !all.length
+    const focused = this.files.contains(document.activeElement)
+      ? document.activeElement?.closest('[aria-label]')?.getAttribute('aria-label')
+      : undefined
+    const label = preview ? 'Página' : 'Comparar archivo'
     const hint = el('small')
-    this.files.replaceChildren(el('label', '', 'Comparar archivo', selector), hint)
-    if (wasFocused) selector.focus({ preventScroll: true })
+    this.files.replaceChildren(
+      ...[
+        pages.length > 0 &&
+          segmented(
+            'Vista',
+            [
+              ['preview', 'Vista previa', Eye],
+              ['code', 'Código', Code],
+            ] as const,
+            this.view.mode,
+            (mode) => this.render({ mode, path: '' }),
+          ),
+        preview && segmented('Pantalla', devices, this.view.device, (device) => this.render({ device })),
+        paths.length > 0 &&
+          el(
+            'label',
+            '',
+            label,
+            select(
+              label,
+              [['', preview ? 'Inicio' : 'Vista general'], ...paths.map((s) => [s, s] as const)],
+              this.view.path,
+              (path) => this.render({ path }),
+            ),
+          ),
+        hint,
+      ].filter((node) => node !== false),
+    )
+    if (focused) {
+      const box = this.files.querySelector<HTMLElement>(`[aria-label="${focused}"]`)
+      const target = box?.matches('select')
+        ? box
+        : box?.querySelector<HTMLElement>('[aria-pressed=true]')
+      target?.focus({ preventScroll: true })
+    }
+    if (preview) {
+      for (const card of this.cards) card.show({ ...this.view, mode: 'preview' })
+      return
+    }
     const visible = this.cards.flatMap((card) => {
-      const file = card.project?.files.find((f) => f.path === this.path)
+      const file = card.project?.files.find((f) => f.path === this.view.path)
       return file ? [{ card, file }] : []
     })
     const highlights = new Map<ResultCard, Set<number>>()
@@ -288,6 +451,6 @@ export class Compare {
           ? 'Se resaltan los cambios respecto a ' + first.card.letter + '.'
           : 'El contenido coincide en las versiones que incluyen este archivo.'
     }
-    for (const card of this.cards) card.showFile(this.path, highlights.get(card))
+    for (const card of this.cards) card.show({ ...this.view, mode: 'code' }, highlights.get(card))
   }
 }

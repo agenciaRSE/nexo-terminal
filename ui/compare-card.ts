@@ -1,24 +1,49 @@
 import { invoke } from '@tauri-apps/api/core'
-import { Clipboard, Download, LoaderCircle, RotateCcw, Square, Star, Terminal } from 'lucide'
+import {
+  FolderOpen,
+  Globe,
+  LoaderCircle,
+  Maximize2,
+  Play,
+  Replace,
+  RotateCcw,
+  Square,
+  Star,
+  Terminal,
+} from 'lucide'
 import { nextRequestId } from './agent-stream.ts'
 import { projectBody, responseBody } from './compare-content.ts'
-import { button, confirmDialog, copy, el, ib, icon, note } from './dom.ts'
+import { answerFiles, LETTERS, previewPages, type Target } from './compare-logic.ts'
+import { Stage, type Device } from './compare-preview.ts'
+import { button, el, ib, icon, note } from './dom.ts'
 import { formatTime, formatTokens } from './logic.ts'
 import { rating } from './messages.ts'
 import { modelLabel, modelName, roleIcon, roles, statusLabel } from './meta.ts'
-import type { Target } from './compare-logic.ts'
-import type { AgentEvent, Project } from './types.ts'
+import type { Agent, AgentEvent, Model, Project, ProjectFile } from './types.ts'
 
 type Actions = {
-  changed: () => void
+  finished: () => void
   rated: () => void
-  retry: () => Promise<void>
+  retry: (partial: string) => Promise<void>
+  change: () => Promise<void>
+  zoom: () => void
   select: (path: string) => void
   favorite: () => void
-  open: (path: string) => void
+  saved: (page?: string) => Promise<unknown>
+  terminal: () => void
 }
+export type View = { mode: 'preview' | 'code'; path: string; device: Device }
 
 type Finish = Extract<AgentEvent, { kind: 'finish' }>
+/** What is saved to show the card again in another session. */
+export type SavedCard = {
+  agent: Agent
+  model: Model
+  text: string
+  project?: Project
+  finish?: Finish
+  error?: string
+}
 function metrics({ duration, usage }: Finish) {
   const { input, output, usd } = usage
   const tokens = input === null || output === null ? null : input + output
@@ -43,14 +68,20 @@ export class ResultCard {
   readonly letter: string
   project?: Project
   status?: Finish['status']
-  saved = ''
-  saving = false
-  private text = ''
+  readonly slot: number
+  stored = false
+  text = ''
+  private files: ProjectFile[] = []
+  pages: string[] = []
+  private phase = 'Preparando…'
+  private clock = 0
   private started = false
   private stopping = false
   private actions: Actions
   private model = el('strong')
-  private live = el('div', 'compare-state loading', icon(LoaderCircle, 14), 'Preparando…')
+  private elapsed = el('span', 'compare-clock')
+  private label = el('span', '', this.phase)
+  private live = el('div', 'compare-state loading', icon(LoaderCircle, 14), this.label, this.elapsed)
   private stopButton = button('Detener', () => this.cancel(), 'mini', Square)
   private star = ib(Star, 'Marcar como favorita', () => this.actions.favorite())
   private body = el('div', 'message-content compare-body')
@@ -58,12 +89,18 @@ export class ResultCard {
   private tools = el('div', 'compare-controls')
   private meta = el('div', 'compare-info')
   private frame = 0
-  private visiblePath?: string
+  private shown?: string
+  private view?: Stage
   private last?: Finish
   private error?: string
 
-  constructor(letter: string, target: Target, actions: Actions) {
-    this.letter = letter
+  constructor(slot: number, target: Target, actions: Actions, partial = '') {
+    this.slot = slot
+    this.letter = LETTERS[slot]
+    // Only whole lines are continued. See resumable() in src/projects.rs.
+    this.text = partial.slice(0, partial.lastIndexOf('\n') + 1)
+    this.partial.textContent = this.text.slice(-4000)
+    const letter = this.letter
     this.target = target
     this.actions = actions
     this.model.textContent = modelLabel(target.model)
@@ -95,17 +132,38 @@ export class ResultCard {
     this.star.title = selected ? 'Quitar favorita' : 'Marcar como favorita'
     this.star.setAttribute('aria-label', this.star.title + ' · ' + this.letter)
   }
+  static restore(slot: number, saved: SavedCard, actions: Actions) {
+    const { agent, model, finish } = saved
+    const card = new ResultCard(slot, { agent, model }, actions)
+    card.text = saved.text
+    card.project = saved.project
+    card.stored = true
+    // The measurement was rated, or not, when it was made.
+    card.finish(finish && { ...finish, task: null }, saved.error)
+    return card
+  }
+  get name() {
+    return this.letter + ' · ' + this.model.textContent
+  }
+  /** Text that another call can continue. */
+  get resumable() {
+    return !!this.status && this.status !== 'ok' && this.text.includes('\n')
+  }
+  private say(text: string) {
+    this.phase = text
+    this.label.textContent = text
+  }
   async cancel() {
     if (this.status) return
     this.stopping = true
     this.stopButton.disabled = true
-    this.live.replaceChildren('Deteniendo…')
+    this.label.textContent = 'Deteniendo…'
     if (!this.started) return
     try {
       await invoke('cancel', { id: this.id })
     } catch (e) {
       this.stopButton.disabled = this.stopping = false
-      this.live.replaceChildren('En curso')
+      this.say(this.phase)
       note(e)
     }
   }
@@ -113,10 +171,14 @@ export class ResultCard {
     if (this.status) return
     if (event.kind === 'start') {
       this.started = true
+      const from = Date.now()
+      this.clock = window.setInterval(() => {
+        this.elapsed.textContent = formatTime(Math.floor((Date.now() - from) / 1000) * 1000)
+      }, 1000)
       if (this.stopping) void this.cancel()
-      else this.live.replaceChildren(icon(LoaderCircle, 14), 'En curso')
+      else this.say('En curso')
     } else if (event.kind === 'text') {
-      if (!this.text && !this.stopping) this.live.replaceChildren(icon(LoaderCircle, 14), 'En curso')
+      if (this.phase !== 'En curso' && !this.stopping) this.say('En curso')
       this.text += event.delta
       if (!this.frame)
         this.frame = requestAnimationFrame(() => {
@@ -124,10 +186,11 @@ export class ResultCard {
           this.partial.textContent = this.text.slice(-4000)
           this.body.scrollTop = this.body.scrollHeight
         })
-    } else if (event.kind === 'project') this.project = event.project
+    } else if (event.kind === 'whole') this.text = event.text
+    else if (event.kind === 'project') this.project = event.project
     else if (event.kind === 'notice') note(event.message)
     else if (event.kind === 'progress') {
-      if (!this.stopping) this.live.replaceChildren(icon(LoaderCircle, 14), event.message)
+      if (!this.stopping) this.say(event.message)
     } else if (event.kind === 'finish') this.finish(event)
   }
   fail(message: string) {
@@ -135,40 +198,80 @@ export class ResultCard {
   }
   private finish(event?: Finish, error?: string) {
     cancelAnimationFrame(this.frame)
+    clearInterval(this.clock)
     this.last = event
     this.status = event?.status ?? 'error'
     const ok = this.status === 'ok'
-    const message = error ?? event?.error
-    this.error = message ?? undefined
+    this.error = error ?? event?.error ?? undefined
     if (event && event.model !== this.target.model.id) {
       this.model.textContent = modelName(event.model)
       this.model.title = 'Modelo solicitado · ' + modelLabel(this.target.model)
     }
     this.meta.replaceChildren(el('span', this.status, statusLabel[this.status]))
     if (event) this.meta.append(metrics(event))
-    this.body.replaceChildren()
-    if (!ok) {
-      this.project = undefined
-      if (message) this.body.append(el('div', 'inline-error', message))
-      if (this.text) this.body.append(responseBody(this.text, false))
-      this.tools.append(button('Reintentar', this.actions.retry, 'secondary', RotateCcw))
-    } else {
+    if (!ok) this.project = undefined
+    this.files = this.project?.files ?? answerFiles(this.text)
+    this.pages = previewPages(this.files)
+    if (ok) {
       this.star.hidden = false
       if (event?.task != null)
         this.tools.append(rating(event.task, this.target.agent, this.actions.rated))
-      if (this.project)
-        this.tools.append(button('Guardar proyecto', () => this.save(), 'secondary', Download))
-      else this.body.append(responseBody(this.text, true))
+    } else {
+      if (this.resumable) {
+        const go = button('Continuar', () => this.actions.retry(this.text), 'secondary', Play)
+        go.title = 'Completar el texto recibido con el mismo modelo'
+        this.tools.append(go)
+      }
+      const again = button('Reintentar', () => this.actions.retry(''), 'secondary', RotateCcw)
+      again.title = 'Empezar de nuevo con el mismo modelo'
+      this.tools.append(again, button('Cambiar modelo', this.actions.change, 'secondary', Replace))
     }
-    this.body.scrollTop = 0
-    this.actions.changed()
+    this.actions.finished()
   }
-  showFile(path: string, changes?: Set<number>) {
-    if (!this.project || this.status !== 'ok') return
-    if (!path && this.visiblePath === path) return
-    const scroll = this.visiblePath === path ? this.body.scrollTop : 0
-    this.visiblePath = path
-    this.body.replaceChildren(projectBody(this.project, path, this.actions.select, changes))
+  /** Buttons that need the files on disk. */
+  drawSaved() {
+    this.tools.querySelector('.compare-open')?.remove()
+    if (!this.stored) return
+    this.tools.append(
+      el(
+        'div',
+        'compare-open',
+        this.pages.length > 0 && ib(Globe, 'Abrir en el navegador', () => this.browse()),
+        ib(FolderOpen, 'Abrir carpeta', () => this.actions.saved()),
+        ib(Terminal, 'Abrir en Terminal', this.actions.terminal),
+      ),
+    )
+  }
+  private pick(path: string) {
+    return this.pages.includes(path) ? path : this.pages[0]
+  }
+  browse(path = '') {
+    return this.actions.saved(this.pick(path))
+  }
+  stage(path: string, device: Device) {
+    return new Stage(this.slot, this.files, this.pick(path), 'Vista previa ' + this.name, device)
+  }
+  show(view: View, changes?: Set<number>) {
+    if (!this.status) return
+    const page = view.mode === 'preview' ? this.pick(view.path) : undefined
+    const path = this.project ? view.path : ''
+    const key = page ? 'page ' + page : 'code ' + path
+    // Another session ending must not reload a page that is already in use.
+    if (this.shown === key && (page || !path)) return this.view?.resize(view.device)
+    const scroll = this.shown === key ? this.body.scrollTop : 0
+    this.shown = key
+    this.view = page ? this.stage(page, view.device) : undefined
+    this.body.classList.toggle('has-page', !!page)
+    this.body.replaceChildren()
+    if (this.error) this.body.append(el('div', 'inline-error', this.error))
+    if (this.view)
+      this.body.append(
+        this.view.root,
+        ib(Maximize2, 'Ampliar vista previa ' + this.letter, this.actions.zoom, 'preview-zoom'),
+      )
+    else if (this.project)
+      this.body.append(projectBody(this.project, path, this.actions.select, changes))
+    else if (this.text) this.body.append(responseBody(this.text, this.status === 'ok'))
     this.body.scrollTop = scroll
   }
   get favorite() {
@@ -192,33 +295,14 @@ export class ResultCard {
     ]
       .filter(Boolean)
       .join('\n')
-    return { label: model.id, files: this.project?.files ?? [], report }
-  }
-  private async save() {
-    if (this.saving || !this.project) return
-    this.saving = true
-    const { files } = this.project
-    try {
-      if (
-        !(await confirmDialog(
-          'Guardar versión ' + this.letter,
-          'Nexo creará una carpeta nueva en Descargas. Revisa los archivos del modelo antes de ejecutar el proyecto.',
-          'Guardar',
-          files.map((f) => f.path).join('\n'),
-        ))
-      )
-        return
-      const label = this.letter + '-' + this.target.model.id
-      this.saved = await invoke<string>('save_results', { results: { kind: 'project', label, files } })
-      this.tools.querySelector('.secondary')?.remove()
-      this.tools.append(
-        ib(Clipboard, 'Copiar ruta', () => copy(this.saved)),
-        button('Abrir en Terminal', () => this.actions.open(this.saved), 'secondary', Terminal),
-      )
-      this.root.append(el('small', 'compare-saved', this.saved))
-      note('Versión ' + this.letter + ' guardada en Descargas.')
-    } finally {
-      this.saving = false
+    const view: SavedCard = {
+      agent,
+      model,
+      text: this.project ? '' : this.text,
+      project: this.project,
+      finish: measured,
+      error: this.error,
     }
+    return { label: model.id, files: this.files, report, view }
   }
 }

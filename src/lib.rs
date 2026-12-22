@@ -9,6 +9,8 @@ mod desktop;
 mod folder_picker;
 #[cfg(feature = "desktop")]
 mod journal;
+#[cfg(feature = "desktop")]
+mod library;
 #[cfg(all(windows, feature = "desktop"))]
 mod live;
 #[cfg(feature = "desktop")]
@@ -18,6 +20,8 @@ mod orders;
 #[cfg(feature = "desktop")]
 mod outbox;
 pub mod paths;
+#[cfg(feature = "desktop")]
+mod preview;
 pub mod projects;
 pub mod providers;
 pub mod router;

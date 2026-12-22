@@ -10,6 +10,38 @@ const models = [
 
 const retried = new Set()
 
+// Tries everything that a page in the preview must not be able to do.
+const hostile = `Prueba de aislamiento.
+<<<NEXO_FILE index.html>>>
+<!doctype html>
+<html lang="es"><head><title>Hostil</title></head>
+<body><h1>Aislada</h1><script src="/js/prueba.js"></script></body></html>
+<<<NEXO_END>>>
+<<<NEXO_FILE js/prueba.js>>>
+(async () => {
+  const out = {}
+  const attempt = async (name, work) => {
+    try { out[name] = 'PASA ' + (await Promise.race([work(), new Promise((_, no) => setTimeout(() => no(Error('sin respuesta')), 1500))])) }
+    catch (e) { out[name] = 'no: ' + e.message }
+  }
+  localStorage.setItem('tema', 'oscuro')
+  out.memoria = localStorage.getItem('tema') + localStorage.length + document.compatMode
+  await attempt('invoke', () => window.__TAURI_INTERNALS__.invoke('save_comparison', { id: '20261222-hostil', task: { prompt: 'x', context: '', shell: '', output: '', created: 1, favorite: null } }))
+  await attempt('fetch', () => fetch('http://ipc.localhost/bootstrap', { method: 'POST', body: '{}' }).then((r) => r.status))
+  await attempt('vecina', () => fetch('http://nexo-preview.' + (location.host.includes('.a.') ? 'b' : 'a') + '.localhost/index.html').then((r) => r.status))
+  await attempt('padre', async () => parent.document.title)
+  await attempt('marco', () => new Promise((yes, no) => {
+    const f = document.createElement('iframe')
+    f.src = 'http://tauri.localhost/'
+    document.body.append(f)
+    document.addEventListener('securitypolicyviolation', () => no(Error('CSP')))
+  }))
+  document.title = JSON.stringify(out)
+  document.body.dataset.done = JSON.stringify(out)
+})()
+<<<NEXO_END>>>
+`
+
 function projectParts(model) {
   const compact = model === 'prueba:1b'
   const css = compact ? 'display: flex; gap: 12px;' : 'display: grid; gap: 16px;'
@@ -60,13 +92,22 @@ async function handle(req, res) {
     ? 'Revisión de prueba. Este comando solo muestra la fecha del equipo.'
     : 'Respuesta de prueba. Para consultar la fecha, usa este comando en PowerShell.'
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
-  const project = messages[0].content.includes('<<<NEXO_FILE')
-  const parts = project
-    ? projectParts(model)
-    : [answer, '\n\n```powershell\n', 'Get-Date\n```', '\n\nComprueba la salida antes de continuar.']
+  const project = messages[0].content.includes('<<<NEXO_FILE ruta')
+  const partial = payload.respuesta_parcial
+  const cut = query.includes('CUT') && model === 'prueba:1b' && !partial
+  // A continuation that repeats the last line, as real models do.
+  const whole = projectParts(model).join('')
+  const rest = partial && whole.slice(partial.slice(0, -1).lastIndexOf('\n') + 1)
+  const parts = rest
+    ? [rest]
+    : project && query.includes('HOSTIL')
+      ? [hostile]
+      : project
+        ? projectParts(model)
+        : [answer, '\n\n```powershell\n', 'Get-Date\n```', '\n\nComprueba la salida antes de continuar.']
   if (project && (check || payload.conversacion.length)) return res.destroy()
   for (const content of parts) {
-    if (res.destroyed) return
+    if (res.destroyed || (cut && content.includes('agenda.css>>>'))) return res.destroy()
     res.write(JSON.stringify({ model, message: { role: 'assistant', content }, done: false }) + '\n')
     await delay(query.includes('SLOW') ? 4000 : project && model === 'prueba:1b' ? 140 : 75)
   }

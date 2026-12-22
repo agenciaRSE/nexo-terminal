@@ -18,7 +18,7 @@ pub(super) struct Stream {
     size: usize,
 }
 const MAX_LINE: usize = 2 * 1024 * 1024;
-const MAX_ANSWER: usize = 128 * 1024;
+const MAX_ANSWER: usize = crate::projects::LIMIT;
 fn tokens(value: &Value) -> Option<u64> {
     value.as_u64().filter(|n| *n <= 1_000_000_000)
 }
@@ -36,7 +36,7 @@ impl Stream {
     pub fn feed(&mut self, bytes: &[u8], send: &mut impl FnMut(&str)) -> Result<()> {
         self.size = self.size.saturating_add(bytes.len());
         ensure!(
-            self.size <= 16 * 1024 * 1024,
+            self.size <= 64 * 1024 * 1024,
             "El proveedor superó el límite de datos."
         );
         for part in bytes.split_inclusive(|c| *c == b'\n') {
@@ -54,7 +54,7 @@ impl Stream {
     fn text(&mut self, delta: &str, send: &mut impl FnMut(&str)) -> Result<()> {
         ensure!(
             self.answer.text.len() + delta.len() <= MAX_ANSWER,
-            "La respuesta supera los 128 KiB. Divide la tarea."
+            "La respuesta supera los 512 KiB. Divide la tarea."
         );
         if !delta.is_empty() {
             self.answer.text.push_str(delta);

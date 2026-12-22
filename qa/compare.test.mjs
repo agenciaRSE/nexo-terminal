@@ -8,6 +8,9 @@ import {
   validateComparison,
   projectPaths,
   lineChanges,
+  answerFiles,
+  comparisonId,
+  previewPages,
 } from '../ui/compare-logic.ts'
 
 const model = (provider, id, tier = 'standard') => ({ provider, id, tier, key: provider + ':' + id })
@@ -90,4 +93,47 @@ test('comparison highlights insertions, removals and changed lines without shift
   assert.deepEqual(changes('a\na\nb', 'a\nb'), [[1], []])
   assert.equal(lineChanges('x\n'.repeat(2000), 'a\n'.repeat(2000)), null)
   assert.equal(lineChanges('', 'a\n'.repeat(10000)), null)
+})
+
+test('saved comparisons get a sortable name that the engine accepts', () => {
+  const id = comparisonId(
+    '¿Rediseña https://ejemplo.es/ y MÁS cosas?\nsegunda línea larguísima',
+    new Date(2026, 11, 3, 4, 5, 6),
+  )
+  assert.match(id, /^2026-12-03-040506-redisena-https-ejemplo-es-y-mas-cos-[a-z0-9]{4}$/)
+  assert.match(comparisonId('日本', new Date()), /^[0-9][a-z0-9-]{8,79}$/)
+})
+
+test('a page is found in a cut project, a plain answer or separate code blocks', () => {
+  const cut = 'Resumen\n<<<NEXO_FILE a.css>>>\nb{}\n<<<NEXO_END>>>\n<<<NEXO_FILE index.html>>>\n<h1>Ho'
+  assert.deepEqual(answerFiles(cut), [
+    { path: 'a.css', content: 'b{}\n' },
+    { path: 'index.html', content: '<h1>Ho' },
+  ])
+  assert.equal(answerFiles('<!DOCTYPE html><p>x')[0].path, 'index.html')
+  assert.equal(answerFiles('<svg viewBox="0 0 1 1"></svg>')[0].path, 'imagen.svg')
+  const f = '```'
+  const blocks =
+    `Hola\n${f}html\n<link rel="stylesheet" href="css/x.css"><script src="./app.js"></script>\n${f}\n` +
+    `${f}css\na{}\n${f}\n${f}js\nlet a\n${f}\n`
+  assert.deepEqual(
+    answerFiles(blocks).map((x) => [x.path, x.content.length > 0]),
+    [
+      ['index.html', true],
+      ['css/x.css', true],
+      ['app.js', true],
+    ],
+  )
+  assert.deepEqual(answerFiles(`Usa esto\n${f}powershell\nGet-Date\n${f}`), [])
+})
+
+test('the preview starts at the main page and skips sources that need a build', () => {
+  const file = (path, content = '') => ({ path, content })
+  assert.deepEqual(
+    previewPages([file('cursos/index.html'), file('contacto.html'), file('index.html'), file('a.svg')]),
+    ['index.html', 'contacto.html', 'cursos/index.html'],
+  )
+  const vite = file('index.html', '<script type="module" src="/src/main.tsx"></script>')
+  assert.deepEqual(previewPages([vite, file('src/main.tsx')]), [])
+  assert.deepEqual(previewPages([file('b.svg'), file('a.svg'), file('x.js')]), ['a.svg', 'b.svg'])
 })

@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Vista previa, guardado y continuación en la versión 0.18.0 · 23 de diciembre de 2026
+
+El simulador `qa/provider.mjs` corta la primera respuesta de `prueba:1b` si la tarea contiene `CUT` y entrega una página hostil si contiene `HOSTIL`.
+
+1. Compara `prueba:1b` y `prueba:8b` con `NEXO_QA CUT`. La primera falla con la página a medias a la vista y las dos quedan en la carpeta de la comparación. **Continuar** la completa sin repetir líneas y conserva `A-anterior.md`.
+2. Añade una sesión, marca una favorita y recarga. La comparación aparece en **Comparaciones guardadas**, se abre con sus vistas previas y admite otra sesión en la misma carpeta.
+3. Con `NEXO_QA HOSTIL`, la página no puede usar las órdenes de Nexo con la API de Tauri ni con `fetch`, leer otra versión, acceder a la ventana ni abrir la interfaz en un marco. La misma orden desde Nexo sí funciona.
+
+wry añade los scripts de Tauri también a los marcos. El aislamiento depende del origen opaco y de `connect-src` en `src/preview.rs`: no añadas `allow-same-origin` ni `http:`.
+
+Se probó en WebView2 sobre un escritorio aparte, a 1320, 768 y 390 px y sin desbordamiento horizontal. Falta comprobar la continuación con proveedores reales.
+
 ## Encargos de Aura en la versión 0.17.0 · 22 de diciembre de 2026
 
 1. Con un perfil de prueba, deja en `encargos` un JSON con `agent`, `folder` y `text` para cada agente. Se abre una pestaña por encargo en su carpeta, aunque el nombre lleve corchetes, apóstrofo, ñ o `&`. Repite cortando por CDP la respuesta de `take_orders`: no se abre ninguna pestaña dos veces.

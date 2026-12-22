@@ -1,4 +1,4 @@
-use super::{Agents, Event};
+use super::{Agents, Delivery, Event};
 use crate::router::{Agent, Provider, Request, route};
 use anyhow::{Result, ensure};
 use futures_util::future::join_all;
@@ -31,8 +31,12 @@ pub struct Comparison {
     pub output: Output,
     pub provider: Option<Provider>,
     pub sessions: Vec<Session>,
+    /// A single session that repeats, continues or joins an earlier comparison.
     #[serde(default)]
     pub retry: bool,
+    /// Text received before that session was cut.
+    #[serde(default)]
+    pub partial: Option<String>,
 }
 
 impl Agents {
@@ -49,14 +53,22 @@ impl Agents {
             provider,
             sessions,
             retry,
+            partial,
         } = comparison;
+        let partial = partial.filter(|s| !crate::projects::resumable(s).is_empty());
+        ensure!(
+            partial
+                .as_ref()
+                .is_none_or(|s| retry && s.len() <= crate::projects::LIMIT),
+            "No se puede continuar esta respuesta."
+        );
         ensure!(
             if retry {
                 sessions.len() == 1
             } else {
                 (2..=4).contains(&sessions.len())
             },
-            "Elige entre dos y cuatro sesiones o reintenta una sola sesión."
+            "Elige entre dos y cuatro sesiones o envía una sola a una comparación abierta."
         );
         let catalog = self.catalog.read().unwrap().clone();
         let common = Request {
@@ -86,9 +98,15 @@ impl Agents {
         let ids = sessions.iter().map(|s| s.id).collect::<Vec<_>>();
         let active = self.reserve(&ids)?;
         let (catalog, common, emit) = (&catalog, &common, &emit);
+        // A whole page takes far longer than an answer in the assistant.
+        let delivery = Delivery {
+            output,
+            partial: partial.as_deref(),
+            minutes: 30,
+        };
         let runs = active.into_iter().zip(jobs).map(|(job, step)| async move {
             let id = job.id;
-            self.execute(job, catalog, common, vec![step], output, |e| emit(id, e))
+            self.execute(job, catalog, common, vec![step], delivery, |e| emit(id, e))
                 .await;
             emit(id, Event::End);
         });

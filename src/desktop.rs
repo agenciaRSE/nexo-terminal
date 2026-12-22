@@ -2,10 +2,12 @@ use crate::{
     agents::{Agents, Comparison, Event},
     analytics::{Report, Status, Store, now_ms},
     journal::{Fault, Journal},
+    library::{Entry, Library, Loaded, Task, Version},
     orders::{Order, Orders},
     outbox::{Delivery, Outbox},
     paths,
-    projects::{self, Export},
+    preview::{self, Previews},
+    projects::ProjectFile,
     providers::Catalog,
     router::{Model, Plan, Recommendation, Request, recommend},
     session::{Saved, Sessions},
@@ -34,6 +36,8 @@ struct Desktop {
     sessions: Arc<Sessions>,
     orders: Arc<Orders>,
     journal: Arc<Journal>,
+    library: Arc<Library>,
+    previews: Previews,
     started: AtomicBool,
     #[cfg(windows)]
     worker: crate::live::Worker,
@@ -275,7 +279,7 @@ async fn compare(
         .enumerate()
         .filter_map(|(index, s)| {
             let slot = if comparison.retry {
-                retry_slot.unwrap_or(0).min(3)
+                retry_slot.unwrap_or(0).min(7)
             } else {
                 index as u32
             };
@@ -299,21 +303,80 @@ async fn compare(
         .map_err(public)
 }
 
+// Every write names its comparison and session, so a repeated request leaves
+// the same files behind.
+async fn with_library<T: Send + 'static>(
+    state: State<'_, Desktop>,
+    work: impl FnOnce(&Library) -> anyhow::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let library = state.library.clone();
+    tauri::async_runtime::spawn_blocking(move || work(&library).map_err(public))
+        .await
+        .map_err(public)?
+}
 #[tauri::command]
-async fn save_results(app: tauri::AppHandle, results: Export) -> Result<String, String> {
-    let parent = app.path().download_dir().map_err(public)?;
-    #[cfg(debug_assertions)]
-    let parent = std::env::var_os("NEXO_QA_HOME")
-        .map(|dir| std::path::PathBuf::from(dir).join("projects"))
-        .unwrap_or(parent);
-    tauri::async_runtime::spawn_blocking(move || {
-        std::fs::create_dir_all(&parent).map_err(public)?;
-        projects::export(&parent, &results)
-            .map(|dir| dir.to_string_lossy().into_owned())
-            .map_err(public)
+async fn save_comparison(
+    state: State<'_, Desktop>,
+    id: String,
+    task: Task,
+) -> Result<String, String> {
+    with_library(state, move |library| library.begin(&id, &task)).await
+}
+#[tauri::command]
+async fn save_version(
+    state: State<'_, Desktop>,
+    id: String,
+    slot: usize,
+    version: Version,
+) -> Result<(), String> {
+    with_library(state, move |library| library.put(&id, slot, &version)).await
+}
+#[tauri::command]
+async fn list_comparisons(state: State<'_, Desktop>) -> Result<Vec<Entry>, String> {
+    with_library(state, Library::list).await
+}
+#[tauri::command]
+async fn load_comparison(state: State<'_, Desktop>, id: String) -> Result<Loaded, String> {
+    with_library(state, move |library| library.load(&id)).await
+}
+#[tauri::command]
+async fn delete_comparison(state: State<'_, Desktop>, id: String) -> Result<(), String> {
+    with_library(state, move |library| library.delete(&id)).await
+}
+#[tauri::command]
+async fn saved_folder(
+    state: State<'_, Desktop>,
+    id: String,
+    slot: usize,
+) -> Result<String, String> {
+    with_library(state, move |library| {
+        let path = library.locate(&id, Some(slot), None)?;
+        Ok(path.to_string_lossy().into_owned())
     })
     .await
-    .map_err(public)?
+}
+#[cfg(windows)]
+#[tauri::command]
+async fn open_saved(
+    window: tauri::Window,
+    state: State<'_, Desktop>,
+    id: String,
+    slot: Option<usize>,
+    page: Option<String>,
+) -> Result<(), String> {
+    let path = with_library(state, move |library| {
+        library.locate(&id, slot, page.as_deref())
+    })
+    .await?;
+    crate::terminal_links::open_path(&window, &path).map_err(public)
+}
+#[tauri::command]
+fn set_preview(
+    state: State<'_, Desktop>,
+    slot: usize,
+    files: Vec<ProjectFile>,
+) -> Result<(), String> {
+    state.previews.set(slot, files).map_err(public)
 }
 
 #[tauri::command]
@@ -391,6 +454,12 @@ pub fn run() {
     #[cfg(windows)]
     crate::update::wait_for_previous();
     tauri::Builder::default()
+        .register_uri_scheme_protocol(preview::SCHEME, |context, request| {
+            match context.app_handle().try_state::<Desktop>() {
+                Some(state) => state.previews.answer(request.uri()),
+                None => preview::missing(),
+            }
+        })
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
             #[cfg(debug_assertions)]
@@ -425,6 +494,12 @@ pub fn run() {
                     let _ = handle.emit("terminal-usage", event);
                 })
             };
+            let library = app.path().document_dir().unwrap_or(folder.clone());
+            #[cfg(debug_assertions)]
+            let library = std::env::var_os("NEXO_QA_HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or(library);
+            let library = Arc::new(Library::new(library.join("Nexo").join("Comparaciones")));
             let orders = Arc::new(Orders::open(&folder));
             {
                 use tauri::Emitter;
@@ -443,6 +518,8 @@ pub fn run() {
                 terminals,
                 outboxes: Mutex::default(),
                 journal,
+                library,
+                previews: Previews::default(),
                 started: AtomicBool::new(false),
                 sessions: Arc::new(Sessions::open(&folder)),
                 #[cfg(windows)]
@@ -499,7 +576,15 @@ pub fn run() {
             preview,
             ask,
             compare,
-            save_results,
+            save_comparison,
+            save_version,
+            list_comparisons,
+            load_comparison,
+            delete_comparison,
+            saved_folder,
+            #[cfg(windows)]
+            open_saved,
+            set_preview,
             cancel,
             report,
             rate_response,

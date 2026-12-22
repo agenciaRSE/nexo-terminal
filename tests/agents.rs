@@ -339,7 +339,7 @@ async fn comparison_rejects_bad_batches_before_contacting_even_the_first_provide
         Model::new(Provider::Ollama, "lab:32b", Tier::Deep),
     ];
     let runner = Agents::new(store.clone(), catalog);
-    for case in 0..8 {
+    for case in 0..9 {
         let mut req = comparison();
         match case {
             0 => req.sessions[1].model = "ollama:missing".into(),
@@ -349,6 +349,7 @@ async fn comparison_rejects_bad_batches_before_contacting_even_the_first_provide
             4 => req.sessions.truncate(1),
             5 => req.retry = true,
             6 => req.prompt = "á".repeat(8193),
+            7 => req.partial = Some("una línea\n".into()),
             _ => req.sessions.extend(
                 comparison()
                     .sessions
@@ -404,4 +405,64 @@ async fn cancelling_one_session_does_not_stop_its_peers_or_leak_data_into_a_retr
     assert_eq!(reqs[1]["model"], "lab:1b");
     let stats = store.report(7, now_ms()).unwrap().summary;
     assert_eq!((stats.calls, stats.ok, stats.cancelled), (3, 2, 1));
+}
+
+#[tokio::test]
+async fn a_cut_project_is_completed_with_its_continuation() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let job = std::thread::spawn(move || {
+        let (mut con, _) = server.accept().unwrap();
+        read_request(&con);
+        respond(&mut con, r#"{"models":[{"name":"lab:1b"}]}"#);
+        metadata(&server, false);
+        loop {
+            let (mut con, _) = server.accept().unwrap();
+            let (path, body) = read_request(&con);
+            if path.starts_with("POST /api/show ") {
+                respond(&mut con, r#"{"capabilities":["completion"]}"#);
+                continue;
+            }
+            let v: Value = serde_json::from_slice(&body).unwrap();
+            let input = v["messages"][0]["content"].as_str().unwrap().to_owned();
+            let rest = "<h1>Primera línea</h1>\n<p>Final</p>\n<<<NEXO_END>>>";
+            respond(
+                &mut con,
+                &json!({"message":{"content":rest},"done":true}).to_string(),
+            );
+            return input;
+        }
+    });
+    let runner = Agents::new(
+        Arc::new(Store::memory().unwrap()),
+        Catalog::local(port).await,
+    );
+    let mut req = comparison();
+    req.sessions.truncate(1);
+    req.retry = true;
+    req.partial = Some("<<<NEXO_FILE index.html>>>\n<h1>Primera línea</h1>\n<p>Fi".into());
+    let events = std::sync::Mutex::new(Vec::new());
+    runner
+        .compare(req, |_, e| events.lock().unwrap().push(e))
+        .await
+        .unwrap();
+    let input = job.join().unwrap();
+    let payload: Value =
+        serde_json::from_str(input.split_once("\nEntrada JSON:\n").unwrap().1).unwrap();
+    assert_eq!(
+        payload["respuesta_parcial"],
+        "<<<NEXO_FILE index.html>>>\n<h1>Primera línea</h1>\n"
+    );
+    let events = events.into_inner().unwrap();
+    let content = "<h1>Primera línea</h1>\n<p>Final</p>\n";
+    assert!(
+        events.iter().any(
+            |e| matches!(e, Event::Project { project } if project.files[0].content == content)
+        )
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Whole { text } if text.contains(content)))
+    );
 }
