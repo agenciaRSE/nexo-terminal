@@ -19,6 +19,7 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 17. Pulsa Mayús + Intro para seguir escribiendo en otra línea en PowerShell, Git Bash, Claude Code, Codex, el Asistente o Comparar. En PowerShell, Ctrl + Intro inserta una línea encima y Ctrl + Mayús + Intro, debajo. En la terminal, Alt + Intro conserva la acción del programa. Ctrl + Insert copia la selección y Mayús + Insert pega con revisión de varias líneas.
 18. La pestaña sigue los cambios de nombre de la sesión de Antigravity (agy), Claude Code, Codex, Kimi Code y DeepSeek Harness cuando Nexo puede identificarla. Si el programa solo comunica un título de terminal, se muestra ese título. Si falta, verás el programa y la carpeta o un número. Los nombres pueden tardar unos segundos en aparecer.
 19. Pasa el ratón por un enlace de la terminal para comprobar el dominio. Con Ctrl + clic izquierdo lo abres en el navegador predeterminado. Funciona con enlaces HTTP y HTTPS, incluso si el programa muestra una dirección abreviada. Puedes arrastrar para seleccionar texto sin abrirlo.
+20. Arrastra una pestaña por su nombre para cambiarla de sitio. Esc cancela el arrastre. Con el teclado, Ctrl + Mayús + Re Pág la mueve a la izquierda y Ctrl + Mayús + Av Pág a la derecha. Las sesiones siguen en marcha.
 
 Modelos locales
 

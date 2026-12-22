@@ -14,10 +14,11 @@ import {
   X,
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
-import { formatTime, tabCaption } from './logic.ts'
+import { formatTime, moveItem, tabCaption } from './logic.ts'
 import { Pane } from './pane.ts'
 import type { State } from './state.ts'
 import type { Settings, Shell, TerminalClient } from './types.ts'
+import { dragTabs } from './tab-drag.ts'
 import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
 
 type Tab = { root: HTMLElement; panes: Pane[]; active: Pane }
@@ -34,6 +35,7 @@ export class Workspace {
   private tab?: Tab
   private finder = new Finder()
   private host = $('#panes')
+  private cancelDrag = dragTabs($('#tabs'), (from, to) => this.move(from, to))
   private last = el('div', 'last-action')
   private status = el('span', 'session-details')
   private parent = el('span', 'ellipsis')
@@ -210,7 +212,14 @@ export class Workspace {
     button.title = name
     button.setAttribute('aria-label', 'Pestaña ' + (index + 1) + ' · ' + name)
   }
+  private move(from: number, to: number) {
+    const tab = this.tabs[from]
+    if (!tab || !this.tabs[to]) return
+    this.tabs = moveItem(this.tabs, from, to)
+    this.focusTab(tab)
+  }
   private drawTabs() {
+    this.cancelDrag()
     const tabs = $('#tabs')
     tabs.replaceChildren(
       ...this.tabs.map((t, i) => {
@@ -358,6 +367,13 @@ export class Workspace {
                 this.tabs.length
             ],
           )
+        break
+      case 'move-left':
+      case 'move-right':
+        if (this.tab) {
+          const from = this.tabs.indexOf(this.tab)
+          this.move(from, from + (cmd === 'move-left' ? -1 : 1))
+        }
         break
       case 'normal':
       case 'bigger':

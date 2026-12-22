@@ -1,5 +1,7 @@
 import {
+  ArrowLeftToLine,
   ArrowRight,
+  ArrowRightToLine,
   ChartNoAxesColumn,
   Columns2,
   GitCompareArrows,
@@ -23,6 +25,8 @@ const actions: [string, string, string, typeof Command][] = [
   ['new', 'Nueva pestaña', 'Ctrl ⇧ T', Plus],
   ['shell', 'Elegir intérprete y carpeta', '', FolderOpen],
   ['split', 'Dividir el panel', 'Ctrl ⇧ D', Columns2],
+  ['move-left', 'Mover la pestaña a la izquierda', 'Ctrl ⇧ RePág', ArrowLeftToLine],
+  ['move-right', 'Mover la pestaña a la derecha', 'Ctrl ⇧ AvPág', ArrowRightToLine],
   ['find', 'Buscar en la sesión', 'Ctrl ⇧ F', Search],
   ['history', 'Ver bloques de comandos', 'Ctrl ⇧ H', History],
   ['assistant', 'Mostrar u ocultar el asistente', 'Ctrl ⇧ A', Sparkles],

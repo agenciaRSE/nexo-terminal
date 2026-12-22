@@ -64,6 +64,20 @@
   height: 2px;
   background: var(--mint);
 }
+#tabs.dragging .tab {
+  transition: transform 140ms ease-out;
+}
+#tabs.dragging,
+#tabs.dragging button {
+  cursor: grabbing;
+}
+#tabs.dragging .tab.dragged {
+  z-index: 1;
+  transition: none;
+  color: var(--ink);
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--edge);
+}
 .tab-name {
   border: none;
   height: 100%;

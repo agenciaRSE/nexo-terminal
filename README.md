@@ -140,6 +140,7 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Ctrl + K o Ctrl + Mayús + P | Paleta de acciones |
 | Ctrl + Mayús + T | Abrir pestaña |
 | Ctrl + Tab o Ctrl + Mayús + Tab | Cambiar de pestaña |
+| Arrastrar la pestaña o Ctrl + Mayús + Re Pág / Av Pág | Cambiar el orden de las pestañas. Esc cancela el arrastre |
 | Ctrl + Mayús + D | Dividir el panel |
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |

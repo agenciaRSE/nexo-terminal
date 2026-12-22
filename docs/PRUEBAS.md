@@ -1,5 +1,14 @@
 # Pruebas de Nexo
 
+## Orden de las pestañas en la versión 0.11.0 · 22 de diciembre de 2026
+
+1. Abre cuatro pestañas. Arrastra la primera dos puestos a la derecha y la última más allá del principio. Las vecinas se apartan durante el arrastre. Al soltar, la pestaña movida queda activa, con su misma sesión y el teclado en la terminal.
+2. Pulsa Esc durante un arrastre. Se conservan el orden y la pestaña activa, y el teclado vuelve a la terminal. Un movimiento de menos de 5 px cuenta como clic. Si se abre o se cierra una sesión durante el arrastre, este se cancela.
+3. Con Ctrl + Mayús + Re Pág y Av Pág mueve la pestaña activa. Al llegar a un extremo se detiene.
+4. Con más pestañas de las que caben, lleva una hasta el borde. La barra se desplaza sola.
+
+Se probó con entrada de ratón y teclado en WebView2 sobre un perfil aislado, en escritorio y a 390 × 844, sin desbordamiento horizontal. En pantalla táctil el gesto sigue desplazando la barra y no reordena. La misma prueba pasó en los ejecutables empaquetados de ARM64 y de x64 bajo emulación. Pasaron 45 pruebas de interfaz y 80 de Rust en ARM64, el tipado, el formato y Clippy.
+
 ## Enlaces de terminal en la versión 0.10.0 · 22 de diciembre de 2026
 
 1. En PowerShell muestra un enlace OSC 8 con una etiqueta abreviada y una URL HTTP de prueba con parámetros repetidos y caracteres codificados. Al pasar el ratón, comprueba que la ayuda solo muestra el origen y el atajo. Con Ctrl + clic izquierdo el navegador debe recibir una sola petición al destino completo.

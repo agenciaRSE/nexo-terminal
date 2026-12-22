@@ -216,6 +216,26 @@ export function tabCaption(title: string) {
   return title
 }
 
+export function moveItem<T>(items: readonly T[], from: number, to: number) {
+  const next = [...items]
+  next.splice(to, 0, ...next.splice(from, 1))
+  return next
+}
+// A tab changes places when its leading edge passes the middle of a neighbor.
+export function dropIndex(
+  boxes: readonly { left: number; width: number }[],
+  from: number,
+  offset: number,
+) {
+  const left = boxes[from].left + offset
+  const right = left + boxes[from].width
+  const middle = (i: number) => boxes[i].left + boxes[i].width / 2
+  let to = from
+  while (to < boxes.length - 1 && right > middle(to + 1)) to++
+  if (to === from) while (to > 0 && left < middle(to - 1)) to--
+  return to
+}
+
 // xterm rounds WebGL glyphs down to device pixels. Compensate only
 // when the gap exceeds half a pixel, and don't accumulate it on refit.
 export function terminalSpacing(width: number, height: number, current: number) {
@@ -245,6 +265,8 @@ export function shortcut(
         a: 'assistant',
         h: 'history',
         l: 'clear',
+        pageup: 'move-left',
+        pagedown: 'move-right',
         '+': 'bigger',
       }
     : {

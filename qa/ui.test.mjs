@@ -20,6 +20,8 @@ import {
   paneTitle,
   terminalSpacing,
   tabCaption,
+  moveItem,
+  dropIndex,
 } from '../ui/logic.ts'
 
 test('lists absent sources without inventing calls and skips unmeasured latency', () => {
@@ -234,6 +236,35 @@ test('Ctrl+C stays with the terminal, shortcuts match only explicit combinations
   assert.equal(shortcut({ ctrlKey: true, shiftKey: true, key: 'F' }), 'find')
   assert.equal(shortcut({ altKey: true, ctrlKey: true, key: 'k' }), null)
   assert.equal(queryMatch('Analíticas de modelos', 'analiticas'), true)
+})
+
+test('tabs move in both directions and swap past the middle of a neighbor', () => {
+  const tabs = ['a', 'b', 'c', 'd']
+  assert.equal(moveItem(tabs, 0, 2).join(''), 'bcad')
+  assert.equal(moveItem(tabs, 3, 0).join(''), 'dabc')
+  assert.equal(moveItem(tabs, 1, 1).join(''), 'abcd')
+  assert.equal(tabs.join(''), 'abcd')
+  const boxes = [
+    { left: 0, width: 100 },
+    { left: 100, width: 200 },
+    { left: 300, width: 60 },
+  ]
+  for (const [from, offset, to] of [
+    [0, 0, 0],
+    [0, 99, 0],
+    [0, 101, 1],
+    [0, 260, 2],
+    [2, -99, 2],
+    [2, -101, 1],
+    [2, -300, 0],
+    [1, 31, 2],
+    [1, -51, 0],
+  ])
+    assert.equal(dropIndex(boxes, from, offset), to)
+  const ctrlShift = { ctrlKey: true, shiftKey: true }
+  assert.equal(shortcut({ ...ctrlShift, key: 'PageUp' }), 'move-left')
+  assert.equal(shortcut({ ...ctrlShift, key: 'PageDown' }), 'move-right')
+  assert.equal(shortcut({ shiftKey: true, key: 'PageUp' }), null)
 })
 
 test('plain Ctrl copies only actual selections, paste works and AltGr is left alone', () => {
