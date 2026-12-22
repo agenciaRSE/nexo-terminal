@@ -325,6 +325,7 @@ export function shortcut(
       }
     : {
         k: 'palette',
+        w: 'close-tab',
         ',': 'settings',
         tab: 'next',
         '=': 'bigger',

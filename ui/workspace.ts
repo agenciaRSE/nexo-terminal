@@ -474,6 +474,9 @@ export class Workspace {
         this.state.save({ tabs: this.state.prefs.tabs === 'side' ? 'top' : 'side' })
         this.focus()
         break
+      case 'close-tab':
+        if (this.tab) void this.close(this.tab)
+        break
       case 'history':
         if (p) history(p, this.events.attach)
         break

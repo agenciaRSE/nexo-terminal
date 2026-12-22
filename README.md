@@ -159,6 +159,7 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 | Rueda del ratón sobre las pestañas | Desplazar las que no caben |
 | Ctrl + Mayús + B | Pestañas arriba o en la barra lateral |
 | Ctrl + Mayús + D | Dividir el panel |
+| Ctrl + W | Cerrar la pestaña actual. Para borrar una palabra usa Ctrl + Retroceso |
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |

@@ -1,5 +1,9 @@
 # Pruebas de Nexo
 
+## Ctrl + W en la versión 0.13.1 · 22 de diciembre de 2026
+
+Con el foco en la terminal, Ctrl + W pide confirmación y cierra la pestaña completa, también si está dividida. Cancelar conserva la sesión. En un cuadro de texto no cierra nada. Ctrl + Mayús + W sigue cerrando solo el panel activo.
+
 ## Marcas, avisos y barra lateral en la versión 0.13.0 · 22 de diciembre de 2026
 
 1. Con el perfil de prueba, ejecuta las copias de `terminal_agent` como `claude.exe` y `codex.exe` en dos pestañas. `ask` simula una pregunta, `answer` la contesta, `finish` termina el turno, `next` empieza otro y `menu` abre un menú propio, que no debe marcarse.

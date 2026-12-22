@@ -18,6 +18,7 @@ import {
   Terminal,
   Trash2,
   Workflow,
+  X,
 } from 'lucide'
 import { button, el, icon, keycap, modal } from './dom.ts'
 import { queryMatch } from './logic.ts'
@@ -28,6 +29,7 @@ const actions: [string, string, string, typeof Command][] = [
   ['split', 'Dividir el panel', 'Ctrl ⇧ D', Columns2],
   ['move-left', 'Mover la pestaña a la izquierda', 'Ctrl ⇧ RePág', ArrowLeftToLine],
   ['move-right', 'Mover la pestaña a la derecha', 'Ctrl ⇧ AvPág', ArrowRightToLine],
+  ['close-tab', 'Cerrar la pestaña', 'Ctrl W', X],
   ['sidebar', 'Pestañas en la barra lateral o arriba', 'Ctrl ⇧ B', PanelLeft],
   ['find', 'Buscar en la sesión', 'Ctrl ⇧ F', Search],
   ['history', 'Ver bloques de comandos', 'Ctrl ⇧ H', History],
