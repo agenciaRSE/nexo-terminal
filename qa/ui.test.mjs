@@ -28,6 +28,7 @@ import {
   imagePasteKey,
   terminalMessage,
 } from '../ui/logic.ts'
+import { Inbox } from '../ui/inbox.ts'
 import { describeFault } from '../ui/faults.ts'
 
 test('lists absent sources without inventing calls and skips unmeasured latency', () => {
@@ -421,4 +422,43 @@ test('faults keep the cause and leave out text typed or read by the user', () =>
   assert.equal(describeFault('data not found'), 'data not found')
   assert.equal(describeFault(undefined), 'undefined')
   assert.equal(describeFault(null), 'null')
+})
+
+test('a block whose reading fails is read again and nothing overtakes it', async () => {
+  const got = []
+  const reads = []
+  let failures = 1
+  const inbox = new Inbox(
+    async (at) => {
+      reads.push(at)
+      if (at === 1 && failures-- > 0) throw new Error('perdida')
+      // After a fallback Tauri delivers bytes as numbers.
+      return at === 1 ? [2, 2] : Uint8Array.from([4, 4, 4]).buffer
+    },
+    (piece) => got.push(piece instanceof Uint8Array ? [...piece] : piece),
+    () => true,
+  )
+  inbox.push(Uint8Array.from([1]).buffer)
+  assert.deepEqual(got, [[1]])
+  inbox.push({ at: 1, size: 2 })
+  inbox.push([3])
+  inbox.push({ at: 4, size: 3 })
+  inbox.push({ exit: 0 })
+  await new Promise((r) => setTimeout(r, 400))
+  assert.deepEqual(reads, [1, 4, 1])
+  assert.deepEqual(got, [[1], [2, 2], [3], [4, 4, 4], { exit: 0 }])
+})
+
+test('a closed session stops asking for its blocks', async () => {
+  let reads = 0
+  const got = []
+  const inbox = new Inbox(
+    async () => reads++,
+    (piece) => got.push(piece),
+    () => false,
+  )
+  inbox.push({ at: 0, size: 9 })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(reads, 0)
+  assert.deepEqual(got, [{ lost: 9 }])
 })

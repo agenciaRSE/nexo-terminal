@@ -1,5 +1,15 @@
 # Pruebas de Nexo
 
+## Respuestas perdidas en la versión 0.16.0 · 22 de diciembre de 2026
+
+Cuando falla una petición, Tauri la envía otra vez aunque el motor ya la hubiera atendido. Los bloques de 1 KiB o más se anuncian con su posición y la interfaz los pide con `terminal_read`. El motor los conserva hasta que se confirman como pintados. Las escrituras van numeradas, las confirmaciones llevan el total acumulado y abrir dos veces el mismo identificador no crea otra sesión.
+
+1. Con tres pestañas, corta por CDP (`Fetch.failRequest`, fase Response) la respuesta de `terminal_read` e imprime 600 KB. Repite con `terminal_write`, `terminal_ack` y `open_terminal`, cada vez en un arranque nuevo.
+2. Una orden enviada durante el corte se ejecuta una sola vez. La pestaña termina de imprimir, admite más órdenes y las demás siguen abiertas.
+3. `nexo.log` anota un `fallo-canal` y ningún `bloque perdido`. Este último solo aparece si fallan cuatro lecturas seguidas. En ese caso la terminal muestra «falta parte de la salida» y continúa.
+
+Con 10 MB por pasada en compilación de depuración, seis pasadas tardaron entre 6,6 y 11,4 s en 0.15.0 y entre 6,9 y 9,3 s en 0.16.0, en un equipo con otras tareas en marcha.
+
 ## Versión pendiente y registro de fallos en la versión 0.15.0 · 22 de diciembre de 2026
 
 1. Abre una copia de depuración compilada como 0.14.0 con este mismo código. Mueve su ejecutable y deja en su lugar uno de la 0.15.0. En un minuto aparece el aviso en la barra inferior. Cancelar no cierra nada. Reiniciar cierra la antigua y abre la nueva con las mismas pestañas.
@@ -8,7 +18,7 @@
 
 Windows responde con la versión cargada en memoria si se consulta la ruta de un módulo abierto. Por eso `src/update.rs` lee el archivo por su ruta literal.
 
-**Pendiente:** si se corta la respuesta de `plugin:__TAURI_CHANNEL__|fetch` (fase Response), Tauri ya ha retirado ese bloque y no puede repetirlo. La sesión sigue abierta, pero su pestaña deja de mostrar salida. Las demás continúan. El registro lo anota como `fallo-interfaz consola · data not found`. El comportamiento es anterior a 0.15.0.
+Si se cortaba la respuesta de `plugin:__TAURI_CHANNEL__|fetch` (fase Response), la pestaña dejaba de mostrar salida. Corregido en 0.16.0.
 
 La prueba se hizo en WebView2 sobre un escritorio de Windows aparte. El aviso cabe en la barra a 1320, 768, 390 y 320 px, sin desbordamiento horizontal.
 

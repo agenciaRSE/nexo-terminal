@@ -5,10 +5,10 @@ import { SearchAddon } from '@xterm/addon-search'
 import { RotateCcw, X, SquareTerminal, CircleAlert } from 'lucide'
 import { el, button, ib, confirmDialog, note, icon } from './dom.ts'
 import { fault } from './faults.ts'
+import { Inbox } from './inbox.ts'
 import {
   asksInTitle,
   imagePasteKey,
-  terminalMessage,
   terminalSpacing,
   paneTitle,
   formatTime,
@@ -105,6 +105,8 @@ export class Pane {
   private intro?: HTMLElement
   private marker?: IMarker
   private pendingBytes = 0
+  private painted = 0
+  private turn = 0
   private ackTimer = 0
   private resizeFrame = 0
   private lastSize = ''
@@ -403,19 +405,26 @@ export class Pane {
     this.fitTerminal()
     const { cols, rows } = this.term
     this.lastSize = cols + 'x' + rows
-    const stream = new Channel<ArrayBuffer | number[] | { exit: number }>()
-    stream.onmessage = (message) => {
-      if (this.disposed) return
-      const data = terminalMessage(message)
-      if (data instanceof Uint8Array) {
-        this.term.write(data, () => this.ack(data.length))
-      } else if (data) {
-        this.end('Sesión finalizada · código ' + data.exit)
-        void invoke('terminal_close', { id: this.id })
-      } else {
-        fault('message', 'formato ' + Object.prototype.toString.call(message))
-      }
-    }
+    const inbox = new Inbox(
+      (at) => invoke('terminal_read', { id: this.id, at }),
+      (data) => {
+        if (this.disposed) return
+        if (data instanceof Uint8Array) {
+          this.term.write(data, () => this.ack(data.length))
+        } else if (!data) {
+          fault('message', 'formato inesperado')
+        } else if ('exit' in data) {
+          this.end('Sesión finalizada · código ' + data.exit)
+          void invoke('terminal_close', { id: this.id })
+        } else {
+          fault('message', `bloque perdido · ${data.lost} bytes`)
+          this.term.write('\r\n[Nexo: falta parte de la salida]\r\n', () => this.ack(data.lost))
+        }
+      },
+      () => !this.disposed,
+    )
+    const stream = new Channel<unknown>()
+    stream.onmessage = (message) => inbox.push(message)
     try {
       await invoke('open_terminal', {
         id: this.id,
@@ -452,7 +461,9 @@ export class Pane {
     this.ackTimer = 0
     const size = this.pendingBytes
     this.pendingBytes = 0
-    if (size && !this.disposed) void invoke('terminal_ack', { id: this.id, bytes: size }).catch(note)
+    this.painted += size
+    if (size && !this.disposed)
+      void invoke('terminal_ack', { id: this.id, total: this.painted }).catch(note)
   }
   private onPrompt(raw: string) {
     const block = parsePrompt(raw)
@@ -558,7 +569,9 @@ export class Pane {
         for (let i = 0; i < text.length; ) {
           let end = Math.min(text.length, i + 12000)
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--
-          await invoke('terminal_write', { id: this.id, text: text.slice(i, end) })
+          // Numbered, because a request whose answer is lost is sent again.
+          const turn = ++this.turn
+          await invoke('terminal_write', { id: this.id, turn, text: text.slice(i, end) })
           i = end
         }
       })

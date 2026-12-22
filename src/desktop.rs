@@ -2,6 +2,7 @@ use crate::{
     agents::{Agents, Comparison, Event},
     analytics::{Report, Status, Store, now_ms},
     journal::{Fault, Journal},
+    outbox::{Delivery, Outbox},
     paths,
     projects::{self, Export},
     providers::Catalog,
@@ -11,19 +12,21 @@ use crate::{
 };
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     io::Write,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
 use tauri::{
     Manager, State,
-    ipc::{Channel, InvokeResponseBody},
+    ipc::{Channel, InvokeResponseBody, Response},
 };
 
 struct Desktop {
     terminals: Arc<Terminals>,
+    outboxes: Mutex<HashMap<u32, Arc<Outbox>>>,
     agents: Agents,
     store: Arc<Store>,
     persistent: bool,
@@ -45,6 +48,13 @@ struct Boot {
     arch: &'static str,
 }
 
+impl Desktop {
+    fn outbox(&self, id: u32) -> Result<Arc<Outbox>, String> {
+        let outboxes = self.outboxes.lock().unwrap();
+        outboxes.get(&id).cloned().ok_or("Sesión cerrada.".into())
+    }
+}
+
 pub(crate) fn public(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -54,6 +64,7 @@ fn bootstrap(state: State<'_, Desktop>) -> Boot {
     // The page starts with no tabs. After a reload, its former sessions have no
     // reader and would keep the ids that the new tabs are about to use.
     state.terminals.close_all();
+    state.outboxes.lock().unwrap().clear();
     if state.started.swap(true, Ordering::Relaxed) {
         state.journal.write("recarga", "");
     }
@@ -114,11 +125,28 @@ async fn open_terminal(
     rows: u16,
     stream: Channel,
 ) -> Result<(), String> {
+    let outbox = Arc::new(Outbox::default());
+    {
+        // The page never reuses an id, so a second request is the same one again.
+        let mut outboxes = state.outboxes.lock().unwrap();
+        if outboxes.contains_key(&id) {
+            // Dropping this copy would tell the page that the channel in use
+            // has ended. It happens once per page at most.
+            std::mem::forget(stream);
+            return Ok(());
+        }
+        outboxes.insert(id, outbox.clone());
+    }
     let pool = state.terminals.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let opened = tauri::async_runtime::spawn_blocking(move || {
         pool.open(id, &shell, cwd, cols, rows, move |packet| {
             let response = match packet {
-                Packet::Bytes(bytes) => InvokeResponseBody::Raw(bytes),
+                Packet::Bytes(bytes) => match outbox.deliver(bytes) {
+                    Delivery::Direct(bytes) => InvokeResponseBody::Raw(bytes),
+                    Delivery::Held { at, size } => {
+                        InvokeResponseBody::Json(format!("{{\"at\":{at},\"size\":{size}}}"))
+                    }
+                },
                 Packet::Exit(code) => InvokeResponseBody::Json(format!("{{\"exit\":{code}}}")),
             };
             stream.send(response).is_ok()
@@ -126,11 +154,30 @@ async fn open_terminal(
         .map_err(public)
     })
     .await
-    .map_err(public)?
+    .map_err(public)
+    .flatten();
+    if opened.is_err() {
+        state.outboxes.lock().unwrap().remove(&id);
+    }
+    opened
 }
 #[tauri::command]
-fn terminal_write(state: State<'_, Desktop>, id: u32, text: String) -> Result<(), String> {
-    state.terminals.write(id, &text).map_err(public)
+fn terminal_read(state: State<'_, Desktop>, id: u32, at: u64) -> Result<Response, String> {
+    let bytes = state.outbox(id)?.read(at);
+    bytes
+        .map(Response::new)
+        .ok_or("El bloque ya no está disponible.".into())
+}
+#[tauri::command]
+fn terminal_write(
+    state: State<'_, Desktop>,
+    id: u32,
+    turn: u64,
+    text: String,
+) -> Result<(), String> {
+    state
+        .outbox(id)?
+        .once(turn, || state.terminals.write(id, &text).map_err(public))
 }
 #[tauri::command]
 async fn terminal_resize(
@@ -145,12 +192,15 @@ async fn terminal_resize(
         .map_err(public)?
 }
 #[tauri::command]
-fn terminal_ack(state: State<'_, Desktop>, id: u32, bytes: usize) {
-    state.terminals.ack(id, bytes)
+fn terminal_ack(state: State<'_, Desktop>, id: u32, total: u64) {
+    if let Ok(outbox) = state.outbox(id) {
+        state.terminals.ack(id, outbox.painted(total))
+    }
 }
 #[tauri::command]
 fn terminal_close(state: State<'_, Desktop>, id: u32) {
-    state.terminals.close(id)
+    state.terminals.close(id);
+    state.outboxes.lock().unwrap().remove(&id);
 }
 
 #[tauri::command]
@@ -361,6 +411,7 @@ pub fn run() {
             };
             app.manage(Desktop {
                 terminals,
+                outboxes: Mutex::default(),
                 journal,
                 started: AtomicBool::new(false),
                 sessions: Arc::new(Sessions::open(&folder)),
@@ -407,6 +458,7 @@ pub fn run() {
             saved_sessions,
             save_sessions,
             open_terminal,
+            terminal_read,
             terminal_write,
             terminal_resize,
             terminal_ack,

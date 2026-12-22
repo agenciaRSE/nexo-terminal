@@ -13,6 +13,8 @@ mod journal;
 mod live;
 #[cfg(feature = "desktop")]
 mod notify;
+#[cfg(feature = "desktop")]
+mod outbox;
 pub mod paths;
 pub mod projects;
 pub mod providers;
