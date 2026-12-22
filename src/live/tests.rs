@@ -279,6 +279,7 @@ fn agy_renames_only_the_owned_pane() -> anyhow::Result<()> {
             (title, OWN),
         )?;
         let snapshot = monitor.poll(found(), &db).expect("agy title changed");
+        assert_eq!(snapshot.sessions[&agent.pane].as_ref().unwrap().id, OWN);
         assert_eq!(
             snapshot.titles,
             BTreeMap::from([(agent.pane, title.to_owned())])
@@ -320,4 +321,14 @@ fn a_finished_turn_is_reported_once_and_open_turns_are_active() {
         s.observe(4, a);
     }
     assert_eq!(s.activity[&4], Activity::Waiting);
+    // Two different conversations in one pane cannot be resumed safely.
+    let session = |id: &str| Conversation {
+        provider: Provider::Codex,
+        id: id.into(),
+        cwd: None,
+    };
+    for (id, known) in [("a", true), ("a", true), ("b", false), ("a", false)] {
+        s.owns(4, session(id));
+        assert_eq!(s.sessions[&4].is_some(), known);
+    }
 }

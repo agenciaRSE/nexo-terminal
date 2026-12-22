@@ -24,6 +24,8 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 22. Cuando un agente termina, su pestaña se marca en verde hasta que la abres. Si espera tu respuesta, se marca en ámbar hasta que contestas. Si no estás viendo esa sesión aparece un aviso, dentro de Nexo o como notificación de Windows. Púlsalo para abrirla. Puedes desactivar los avisos en Ajustes.
 23. Ctrl + Mayús + B lleva las pestañas a una barra lateral o las devuelve arriba. La rueda del ratón desplaza las que no caben.
 24. Ctrl + W cierra la pestaña actual y Ctrl + Mayús + W solo el panel activo. Para borrar una palabra usa Ctrl + Retroceso.
+25. Al abrir Nexo vuelven las pestañas de la última vez, con su carpeta e intérprete. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes. Los demás programas y la salida anterior no se recuperan. Puedes desactivarlo en Ajustes, en Reabrir al iniciar.
+26. En Analíticas, pulsa la cabecera de una columna para ordenar la tabla. La flecha indica el orden activo.
 
 Modelos locales
 
@@ -35,6 +37,6 @@ Cuenta y privacidad
 
 Las CLI pueden consultar sus servicios durante la detección. Configura la cuenta en cada aplicación. Kimi Code usa los modelos de tu configuración. Warp requiere un perfil sin permisos de herramientas cuyo ID debes indicar en NEXO_WARP_PROFILE. Si tienes instrucciones globales de Codex, Windows debe permitir enlaces simbólicos en su carpeta de configuración para utilizar la sesión sin incluir dichas instrucciones.
 
-Las conversaciones y los bloques de Nexo viven en memoria. Cierra las sesiones y guarda tu trabajo antes de actualizar la aplicación. La configuración y la base de uso se guardan en la carpeta local del usuario. La base está en %LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3. Los intérpretes y servicios externos pueden conservar sus propios historiales.
+Las conversaciones del Asistente y los bloques de Nexo viven en memoria. Cierra las sesiones y guarda tu trabajo antes de actualizar la aplicación. La configuración y la base de uso se guardan en la carpeta local del usuario. La base está en %LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3. Los intérpretes y servicios externos pueden conservar sus propios historiales.
 
 Compara el SHA-256 del ejecutable con SHA256SUMS.txt para comprobar la extracción. Los avisos de terceros se encuentran en LICENCIAS.txt.

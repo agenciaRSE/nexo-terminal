@@ -90,6 +90,7 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 - Antigravity, OpenCode, Kimi Code y DeepSeek Harness reciben el texto por la entrada estándar en una carpeta temporal. Se solicitan [restricciones de herramientas en Antigravity](https://antigravity.google/docs/permissions/), reglas de denegación en OpenCode, un agente sin herramientas en Kimi y un perfil de solo lectura con herramientas desactivadas en DeepSeek Harness. Warp lee el encargo de una habilidad temporal y usa los permisos del perfil indicado por el usuario. Las CLI pueden aplicar sus propias extensiones, instrucciones y políticas de historial.
 - Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
 - Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
+- La lista de pestañas abiertas está en `sessions.json`, en la misma carpeta. Contiene el intérprete, la carpeta y el identificador de cada conversación, sin órdenes, títulos ni mensajes.
 - El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
 
 ### Analíticas
@@ -111,7 +112,7 @@ Los modelos entregan archivos de texto mediante la respuesta. Cada versión admi
 
 La lectura inicial puede tardar varios segundos. Mientras la página esté abierta, el historial se actualiza cada pocos segundos. La reconstrucción usa los registros locales en modo de lectura, mantiene las métricas en memoria y evita contar dos veces el mismo turno. Se excluyen los subagentes y las llamadas automáticas reconocibles. Las consultas externas sin un registro compatible, como las enviadas directamente a una API local sin historial, quedan fuera del informe.
 
-Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
+Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se ordena al pulsar la cabecera de una columna, donde una flecha marca el orden activo, o con **Ordenar por**. Se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
 
 Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas con duración conocida. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa el cliente, que puede diferir de la factura o de una suscripción. El total de tokens requiere cifras de entrada y salida e incluye la caché una sola vez.
 
@@ -126,6 +127,18 @@ Cada pestaña muestra el nombre de la sesión activa. Pasa el puntero para leerl
 Cualquier programa puede dar un título a su pestaña con las secuencias de terminal OSC 0 o 2. Cuando falta un nombre de sesión, Nexo usa ese título o, en su defecto, el nombre del programa con la carpeta o el número de pestaña. Al salir del programa vuelve a aparecer el intérprete. La identificación del programa por sí sola no atribuye actividad en Analíticas.
 
 La terminal utiliza Cascadia Mono cuando está instalada y lleva JetBrains Mono como alternativa. Al cambiar el tamaño de letra ajusta la separación de las columnas para que el ancho de dos celdas se aproxime a la altura de una fila. Así se conservan las proporciones de los dibujos de bloques y puntos.
+
+### Reabrir las sesiones
+
+Al abrir Nexo vuelven las pestañas de la última vez, con su orden, la división en paneles, el intérprete y la carpeta. En Claude Code, Codex y Antigravity también se retoma la conversación con la orden de cada cliente (`claude --resume`, `codex resume` y `agy --conversation`). Retomarla no envía ningún mensaje. La pestaña que tenías a la vista arranca primero y los demás agentes lo hacen de uno en uno. Si escribes en una pestaña antes de que arranque su agente, Nexo deja el intérprete libre.
+
+- La lista se guarda mientras trabajas, unos segundos después de cada cambio, y al cerrar. Así se recupera también tras un cierre inesperado.
+- La salida anterior de la consola, los bloques y los procesos en marcha no se recuperan. Los demás programas y agentes vuelven como un intérprete en su carpeta.
+- Las opciones con las que abriste el agente en la línea de órdenes no se repiten.
+- Si la carpeta ya no existe, se abre el intérprete en tu carpeta personal. En CMD, Git Bash y WSL se usa la carpeta inicial de la sesión.
+- Una segunda ventana de Nexo abierta a la vez empieza con una pestaña nueva y no modifica la lista.
+
+Puedes desactivarlo en **Ajustes → Reabrir al iniciar**. Al hacerlo se vacía la lista guardada.
 
 ### Marcas y avisos de los agentes
 

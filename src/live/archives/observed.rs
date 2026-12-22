@@ -3,6 +3,7 @@
 //! or matching working directory alone cannot prove this.
 use super::*;
 use crate::live::{Activity, AgentProcess, Client, Ended, Snapshot as LiveSnapshot, win};
+use crate::session::Conversation;
 use serde::Deserialize;
 
 pub(super) struct Binding {
@@ -163,6 +164,18 @@ pub(super) fn labels(sources: &[Binding], snapshot: &mut LiveSnapshot) {
         snapshot
             .clients
             .insert(p.pane, Client::Provider(p.provider));
+        if src.kind == Kind::Agy
+            && let Some(id) = src.path.file_stem().and_then(|s| s.to_str())
+        {
+            snapshot.owns(
+                p.pane,
+                Conversation {
+                    provider: p.provider,
+                    id: id.to_owned(),
+                    cwd: None,
+                },
+            );
+        }
         let title = match src.kind {
             Kind::Agy => agy::title(&src.path),
             Kind::Kimi | Kind::DeepSeek => journals::title(&src.path, src.kind),

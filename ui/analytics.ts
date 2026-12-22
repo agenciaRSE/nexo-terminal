@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import {
   Activity,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   ChartNoAxesColumn,
   ChevronDown,
   Clock3,
@@ -239,7 +241,18 @@ function statistic(s: Stats, key: RankBy, total: Stats) {
   if (key === 'helpful') return el('span', '', s.helpful + ' de ' + s.rated)
   return el('span', '', formatTokens(n))
 }
-function ranking(groups: Group[], by: By, total: Stats, days: number, order: RankBy) {
+// Only the average time puts the smallest figure first.
+function sortIcon(by: RankBy) {
+  return by === 'meanMs' ? ArrowUp : ArrowDown
+}
+function ranking(
+  groups: Group[],
+  by: By,
+  total: Stats,
+  days: number,
+  order: RankBy,
+  sort: (by: RankBy) => void,
+) {
   const table = el('div', 'ranking')
   table.dataset.order = order
   const keys: RankBy[] = ['calls', 'tokens', 'meanMs', 'errors']
@@ -254,7 +267,12 @@ function ranking(groups: Group[], by: By, total: Stats, days: number, order: Ran
     'div',
     'ranking-line ranking-head',
     el('span', '', groupTitle[by]),
-    ...columns.map((k) => el('span', '', labels[k])),
+    ...columns.map((k) => {
+      const b = button(labels[k], () => sort(k), 'rank-sort', k === order ? sortIcon(k) : undefined)
+      b.title = 'Ordenar por ' + labels[k].toLowerCase()
+      b.setAttribute('aria-pressed', String(k === order))
+      return b
+    }),
   )
   table.append(head)
   for (const [i, g] of orderGroups(groups, order).entries()) {
@@ -527,7 +545,13 @@ export class Analytics {
       const focused = rows.contains(document.activeElement)
         ? (document.activeElement as HTMLElement).title
         : null
-      rows.replaceChildren(ranking(report[this.by], this.by, report.summary, this.days, this.order))
+      rows.replaceChildren(
+        ranking(report[this.by], this.by, report.summary, this.days, this.order, (key) => {
+          this.order = key
+          order.value = key
+          draw()
+        }),
+      )
       if (focused)
         Array.from(rows.querySelectorAll('button'))
           .find((b) => b.title === focused)

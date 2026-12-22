@@ -14,6 +14,7 @@ import {
   hasBreaks,
   readRows,
   parsePrompt,
+  resumeCommand,
   safeCommand,
 } from './logic.ts'
 import type { State } from './state.ts'
@@ -21,6 +22,7 @@ import {
   providers,
   type Activity,
   type CommandBlock,
+  type Conversation,
   type Shell,
   type Status,
   type TerminalClient,
@@ -108,8 +110,26 @@ export class Pane {
   private writing = Promise.resolve()
   private gl?: { dispose: () => void }
   private initialCommands: string[] = []
+  session?: Conversation
+  // While a restored client starts, keep its conversation until it reports one.
+  private resuming = false
+  private resumeTimer = 0
+  private resume?: { command: string; delay: number }
 
-  constructor(state: State, shell: Shell, folder: string, actions: Actions, withIntro: boolean) {
+  constructor(
+    state: State,
+    shell: Shell,
+    folder: string,
+    actions: Actions,
+    withIntro: boolean,
+    restored?: { session?: Conversation; delay: number },
+  ) {
+    const command = resumeCommand(restored?.session)
+    if (restored && command) {
+      this.session = restored.session
+      this.resuming = true
+      this.resume = { command, delay: restored.delay }
+    }
     this.shell = shell
     this.state = state
     this.actions = actions
@@ -163,8 +183,10 @@ export class Pane {
       this.client?.provider ? providers[this.client.provider] : this.client?.program,
     )
   }
-  setSession(title: string, client?: TerminalClient) {
+  setSession(title: string, client?: TerminalClient, session?: Conversation | null) {
     if (this.ended || this.disposed) return
+    if (session || (this.client && !client)) this.resuming = false
+    if (!this.resuming) this.session = session ?? undefined
     if (this.client?.provider !== client?.provider || this.client?.program !== client?.program) {
       this.words.reset()
       if (this.client && !client) this.oscTitle = ''
@@ -191,6 +213,24 @@ export class Pane {
     this.activity = next
     if (asked) this.actions.signal('waiting', false)
     this.actions.marked()
+  }
+  private startResume() {
+    const next = this.resume
+    if (!next) return
+    this.resume = undefined
+    this.resumeTimer = window.setTimeout(() => {
+      this.resumeTimer = 0
+      this.write(next.command + '\r')
+    }, next.delay)
+  }
+  // Typing first means that the user wants the interpreter.
+  private cancelResume() {
+    if (!this.resume && !this.resumeTimer) return
+    window.clearTimeout(this.resumeTimer)
+    this.resumeTimer = 0
+    this.resume = undefined
+    this.resuming = false
+    this.session = undefined
   }
   private resetActivity() {
     this.reported = 'idle'
@@ -277,6 +317,8 @@ export class Pane {
         if (!this.reviewingPaste) this.write(s)
         return
       }
+      // xterm also answers queries from the shell here, always as escape sequences.
+      if (s && (s[0] !== '\x1b' || s.startsWith('\x1b[200~'))) this.cancelResume()
       if (s.startsWith('\x1b[200~') || (s && s.charCodeAt(0) >= 32 && s !== '\x7f')) {
         const erase = this.words.replace(this.editor)
         if (erase) this.write(erase)
@@ -388,6 +430,8 @@ export class Pane {
       this.ready = true
       for (const s of this.initialCommands) this.write(s)
       this.initialCommands.length = 0
+      // PowerShell announces its prompt. The other interpreters read ahead.
+      if (!['powershell', 'pwsh'].includes(this.shell.id)) this.startResume()
       this.scheduleFit()
       this.actions.update()
     } catch (e) {
@@ -445,6 +489,11 @@ export class Pane {
       this.marker?.dispose()
     }
     this.marker = marker
+    if (this.resume) this.startResume()
+    else if (!this.resumeTimer) {
+      this.resuming = false
+      this.session = undefined
+    }
     this.client = undefined
     this.agentTitle = ''
     this.words.reset()
@@ -589,6 +638,7 @@ export class Pane {
     this.selection.abort()
     this.observer.disconnect()
     window.clearTimeout(this.ackTimer)
+    window.clearTimeout(this.resumeTimer)
     cancelAnimationFrame(this.resizeFrame)
     if (this.ready) void invoke('terminal_close', { id: this.id }).catch(note)
     this.term.dispose()

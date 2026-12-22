@@ -15,6 +15,8 @@ pub mod paths;
 pub mod projects;
 pub mod providers;
 pub mod router;
+#[cfg(feature = "desktop")]
+mod session;
 pub mod terminal;
 #[cfg(all(windows, feature = "desktop"))]
 mod terminal_links;

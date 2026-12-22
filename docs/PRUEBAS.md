@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Reabrir sesiones en la versión 0.14.0 · 22 de diciembre de 2026
+
+1. Con el perfil de prueba y las copias de `terminal_agent` en el `Path`, abre `claude` y `codex` en dos carpetas, una con corchetes en el nombre. Divide la segunda pestaña y añade una tercera sin agente. Cierra Nexo y ábrelo de nuevo. Deben volver las tres pestañas, con la misma a la vista, la división, las carpetas y los identificadores que muestra `READY`.
+2. Abre a la vez una segunda ventana con el mismo `NEXO_QA_HOME` y otra carpeta de WebView2. Empieza con una pestaña y `sessions.json` no cambia.
+3. Escribe `quit` en un agente y espera cinco segundos. Su conversación desaparece de `sessions.json`.
+4. Termina el proceso de Nexo sin cerrarlo y ábrelo. Repite recargando la página. Las pestañas vuelven en ambos casos.
+5. Desactiva **Reabrir al iniciar**. La lista queda vacía y el siguiente arranque abre una pestaña.
+
+Al apagar Windows los agentes terminan antes que Nexo. Por eso la lista espera tres segundos sin cambios antes de guardarse. El apagado real no se ha probado.
+
+En Analíticas, pulsa la cabecera **Tokens**. La tabla, la flecha y **Ordenar por** deben coincidir.
+
 ## Ctrl + W en la versión 0.13.1 · 22 de diciembre de 2026
 
 Con el foco en la terminal, Ctrl + W pide confirmación y cierra la pestaña completa, también si está dividida. Cancelar conserva la sesión. En un cuadro de texto no cierra nada. Ctrl + Mayús + W sigue cerrando solo el panel activo.

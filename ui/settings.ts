@@ -182,6 +182,11 @@ export function settings(state: State) {
       toggle('Copiar al seleccionar', prefs.copyOnSelect, (v) => state.save({ copyOnSelect: v })),
     ),
     row(
+      'Reabrir al iniciar',
+      'Recupera las pestañas de la última vez y retoma las conversaciones de Claude Code, Codex y Antigravity.',
+      toggle('Reabrir al iniciar', prefs.restore, (v) => state.save({ restore: v })),
+    ),
+    row(
       'Confirmar el cierre',
       'Pregunta antes de cerrar una sesión con procesos abiertos.',
       toggle('Confirmar el cierre', prefs.confirmClose, (v) => state.save({ confirmClose: v })),

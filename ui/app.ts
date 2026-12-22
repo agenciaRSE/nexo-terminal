@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide'
 import { $, button, confirmDialog, el, empty, ib, icon, keycap, note } from './dom.ts'
-import type { Activity, Boot, Ended, Page, TerminalClient } from './types.ts'
+import type { Activity, Boot, Conversation, Ended, Page, TerminalClient } from './types.ts'
 import { State } from './state.ts'
 import { Workspace } from './workspace.ts'
 import { Assistant } from './assistant.ts'
@@ -68,11 +68,18 @@ async function start() {
     titles: Record<number, string>
     clients: Record<number, TerminalClient>
     activity: Record<number, Activity>
+    sessions: Record<number, Conversation | null>
     ended: Ended[]
     failed: boolean
   }
   await listen<Sessions>('terminal-usage', ({ payload }) => {
-    workspace.updateSessions(payload.titles, payload.clients, payload.activity, payload.ended)
+    workspace.updateSessions(
+      payload.titles,
+      payload.clients,
+      payload.activity,
+      payload.ended,
+      payload.sessions,
+    )
     if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
     state.dispatchEvent(new Event('usage'))
   })
@@ -88,13 +95,18 @@ async function start() {
         needsConfirm &&
         !(await confirmDialog(
           'Cerrar Nexo',
-          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán las conversaciones, los bloques y los resultados que no hayas guardado.',
+          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán los bloques, las conversaciones del Asistente y los resultados que no hayas guardado.' +
+            (state.prefs.restore
+              ? ' Al volver a abrir Nexo se recuperarán las pestañas y las conversaciones de Claude Code, Codex y Antigravity.'
+              : ''),
           'Cerrar Nexo',
           undefined,
           true,
         ))
       )
         return
+      // A full disk must not keep the window open.
+      await workspace.saveNow().catch(console.error)
       await win.destroy()
     } finally {
       confirming = false
@@ -204,7 +216,7 @@ async function start() {
   state.show('terminal')
   void state.refresh()
   await Promise.all([document.fonts.load('14px "JetBrains Mono"'), document.fonts.ready])
-  workspace.add()
+  await workspace.restore()
 }
 
 start().catch((e) => {

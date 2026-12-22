@@ -40,7 +40,13 @@ fn main() {
     let pid = process::id();
     let t = OffsetDateTime::now_utc();
     let ms = (t.unix_timestamp_nanos() / 1_000_000) as u64;
-    let id = format!("{:08x}-{:04x}-7777-8888-{:012x}", ms >> 16, ms & 65535, pid);
+    // `claude --resume <id>` and `codex resume <id>` continue the same session.
+    let args: Vec<_> = env::args().skip(1).collect();
+    let id = match args.as_slice() {
+        [verb, id] if verb.ends_with("resume") => id.clone(),
+        _ => format!("{:08x}-{:04x}-7777-8888-{:012x}", ms >> 16, ms & 65535, pid),
+    };
+    let cwd = env::current_dir().unwrap().to_string_lossy().into_owned();
     let name = if codex {
         "Revisar el flujo de permisos en Windows y probar los atajos"
     } else {
@@ -78,12 +84,14 @@ fn main() {
         f
     } else {
         let sessions = profile.join("sessions");
-        let project = profile.join("projects/C--nexo");
+        let project = profile
+            .join("projects")
+            .join(cwd.replace(|c: char| !c.is_ascii_alphanumeric(), "-"));
         fs::create_dir_all(&project).unwrap();
         fs::create_dir_all(&sessions).unwrap();
         fs::write(
             sessions.join(format!("{pid}.json")),
-            json!({"pid":pid,"sessionId":id,"cwd":"C:\\nexo","kind":"interactive","name":name})
+            json!({"pid":pid,"sessionId":id,"cwd":cwd,"kind":"interactive","name":name})
                 .to_string(),
         )
         .unwrap();
@@ -99,7 +107,7 @@ fn main() {
         if !codex {
             fs::write(
                 profile.join(format!("sessions/{pid}.json")),
-                json!({"pid":pid,"sessionId":id,"cwd":"C:\\nexo","kind":"interactive","name":name,"status":value,"waitingFor":reason}).to_string(),
+                json!({"pid":pid,"sessionId":id,"cwd":cwd,"kind":"interactive","name":name,"status":value,"waitingFor":reason}).to_string(),
             )
             .unwrap();
         } else if value == "waiting" {
@@ -110,7 +118,7 @@ fn main() {
     };
     status("busy", None);
     println!("NEXOCOPY123");
-    println!("READY");
+    println!("READY {id}");
     let mut n = 0;
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         let cmd = line.trim();

@@ -17,6 +17,8 @@ pub(super) struct Source {
     pub name: String,
     // Only for clients that publish it. None falls back to the open turn.
     pub activity: Option<Activity>,
+    // Folder whose project holds the conversation, if the client publishes it.
+    pub cwd: Option<String>,
 }
 
 pub(super) fn profile(key: &str, default: &str) -> PathBuf {
@@ -134,6 +136,7 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
                         id: id.to_owned(),
                         name: String::new(),
                         activity: None,
+                        cwd: None,
                     },
                 );
             }
@@ -174,6 +177,7 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
                             id: id.to_owned(),
                             name: String::new(),
                             activity: None,
+                            cwd: None,
                         },
                     );
                 }
@@ -220,7 +224,8 @@ fn claude(home: &Path, process: AgentProcess) -> Option<Source> {
     let file = format!("{}.jsonl", s.session_id);
     let projects = home.join("projects");
     let mut path = projects.join(project).join(&file);
-    if !regular(&path) {
+    let cwd = regular(&path).then(|| s.cwd.clone());
+    if cwd.is_none() {
         path = fs::read_dir(projects)
             .ok()?
             .flatten()
@@ -232,6 +237,7 @@ fn claude(home: &Path, process: AgentProcess) -> Option<Source> {
         process,
         path,
         activity: claude_activity(s.status.as_deref(), s.waiting_for.as_deref()),
+        cwd,
         id: s.session_id,
         name: s.name.unwrap_or_default().chars().take(1024).collect(),
     })

@@ -11,6 +11,7 @@ import {
   formatTokens,
   historyFor,
   readSettings,
+  resumeCommand,
   shortcut,
   queryMatch,
   orderGroups,
@@ -390,4 +391,18 @@ test('terminal cells keep the block-art ratio across fonts, zoom and repeated fi
     assert.equal(terminalSpacing(w + correction, h, correction), correction)
   }
   assert.equal(terminalSpacing(9, 16, 1), 0)
+})
+
+test('resumes only a known client with a plain conversation id', () => {
+  const id = '11111111-2222-4333-8444-555555555555'
+  assert.equal(resumeCommand({ provider: 'claude', id }), 'claude --resume ' + id)
+  assert.equal(resumeCommand({ provider: 'codex', id }), 'codex resume ' + id)
+  assert.equal(resumeCommand({ provider: 'antigravity', id }), 'agy --conversation ' + id)
+  for (const bad of ['', id + '\r', id + '; dir', '--help']) {
+    assert.equal(resumeCommand({ provider: 'claude', id: bad }), null)
+  }
+  assert.equal(resumeCommand({ provider: 'kimi', id }), null)
+  assert.equal(resumeCommand(undefined), null)
+  assert.equal(readSettings(null).restore, true)
+  assert.equal(readSettings('{"restore":false}').restore, false)
 })

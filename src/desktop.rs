@@ -5,6 +5,7 @@ use crate::{
     projects::{self, Export},
     providers::Catalog,
     router::{Model, Plan, Recommendation, Request, recommend},
+    session::{Saved, Sessions},
     terminal::{self, Packet, Terminals},
 };
 use serde::Serialize;
@@ -19,6 +20,7 @@ struct Desktop {
     agents: Agents,
     store: Arc<Store>,
     persistent: bool,
+    sessions: Arc<Sessions>,
     #[cfg(windows)]
     worker: crate::live::Worker,
     #[cfg(windows)]
@@ -55,6 +57,20 @@ fn bootstrap(state: State<'_, Desktop>) -> Boot {
 #[tauri::command]
 async fn refresh_models(state: State<'_, Desktop>) -> Result<Vec<Model>, String> {
     Ok(state.agents.refresh().await)
+}
+
+#[tauri::command]
+async fn saved_sessions(state: State<'_, Desktop>) -> Result<Option<Saved>, String> {
+    // Checking a folder on a disconnected network drive may take a while.
+    let sessions = state.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || sessions.load())
+        .await
+        .map_err(public)
+}
+// Synchronous, so two consecutive lists can never be written out of order.
+#[tauri::command]
+fn save_sessions(state: State<'_, Desktop>, saved: Saved) -> Result<(), String> {
+    state.sessions.save(&saved).map_err(public)
 }
 
 #[tauri::command]
@@ -301,6 +317,7 @@ pub fn run() {
             };
             app.manage(Desktop {
                 terminals,
+                sessions: Arc::new(Sessions::open(&folder)),
                 #[cfg(windows)]
                 worker,
                 #[cfg(windows)]
@@ -335,6 +352,8 @@ pub fn run() {
             crate::alerts::agent_alert,
             #[cfg(windows)]
             crate::alerts::dismiss_alert,
+            saved_sessions,
+            save_sessions,
             open_terminal,
             terminal_write,
             terminal_resize,

@@ -20,7 +20,16 @@ import { hideAlert, showAlert } from './alerts.ts'
 import { formatTime, markText, moveItem, tabCaption, tabMark } from './logic.ts'
 import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
-import type { Activity, Ended, Settings, Shell, TerminalClient } from './types.ts'
+import type {
+  Activity,
+  Conversation,
+  Ended,
+  Saved,
+  SavedPane,
+  Settings,
+  Shell,
+  TerminalClient,
+} from './types.ts'
 import { dragTabs } from './tab-drag.ts'
 import { clipboardIn, Finder, history, openDialog } from './terminal-tools.ts'
 
@@ -39,6 +48,10 @@ export class Workspace {
   private finder = new Finder()
   private alerted = new Set<number>()
   private host = $('#panes')
+  // Nothing is written until the previous list has been read.
+  private stored?: string
+  private queued = ''
+  private saveTimer = 0
   private cancelDrag = dragTabs(
     $('#tabs'),
     (from, to) => this.move(from, to),
@@ -105,6 +118,7 @@ export class Workspace {
     state.addEventListener('prefs', (event) => {
       const changes = (event as CustomEvent<Partial<Settings>>).detail
       if ('tabs' in changes) this.place()
+      if ('restore' in changes) this.remember()
       if (
         ['renderer', 'fontSize', 'scrollback', 'cursor', 'welcome', 'screenReader'].some(
           (k) => k in changes,
@@ -129,15 +143,77 @@ export class Workspace {
     clients: Record<number, TerminalClient>,
     activity: Record<number, Activity>,
     ended: Ended[],
+    sessions: Record<number, Conversation | null>,
   ) {
     for (const tab of this.tabs)
       for (const p of tab.panes) {
-        p.setSession(names[p.id] ?? '', clients[p.id])
+        p.setSession(names[p.id] ?? '', clients[p.id], sessions[p.id])
         p.setActivity(
           activity[p.id] ?? 'idle',
           ended.filter((e) => e.pane === p.id),
         )
       }
+    this.remember()
+  }
+  private layoutNow(): Saved {
+    if (!this.state.prefs.restore) return { tabs: [], selected: 0 }
+    return {
+      tabs: this.tabs.map((t) => ({
+        panes: t.panes.map((p) => ({ shell: p.shell.id, folder: p.cwd, session: p.session })),
+        active: t.panes.indexOf(t.active),
+      })),
+      selected: Math.max(0, this.tab ? this.tabs.indexOf(this.tab) : 0),
+    }
+  }
+  // Wait for changes to settle. When Windows shuts down it stops the agents
+  // before Nexo, and their last prompt must not replace the conversation.
+  private remember() {
+    if (this.stored === undefined) return
+    const next = JSON.stringify(this.layoutNow())
+    if (next === this.queued) return
+    this.queued = next
+    window.clearTimeout(this.saveTimer)
+    this.saveTimer = window.setTimeout(() => void this.saveNow().catch(note), 3000)
+  }
+  async saveNow() {
+    window.clearTimeout(this.saveTimer)
+    if (this.stored === undefined) return
+    const saved = this.layoutNow()
+    const next = JSON.stringify(saved)
+    this.queued = next
+    if (next === this.stored) return
+    await invoke('save_sessions', { saved })
+    this.stored = next
+  }
+  async restore() {
+    try {
+      const saved = this.state.prefs.restore ? await invoke<Saved | null>('saved_sessions') : null
+      this.open(saved?.tabs ?? [], saved?.selected ?? 0)
+    } catch (e) {
+      note(e)
+    }
+    this.stored = ''
+    if (!this.tabs.length) this.add()
+    this.remember()
+  }
+  private open(tabs: Saved['tabs'], selected: number) {
+    // Up to 16 agents would compete for the processor. Start the visible one
+    // first and the rest one by one.
+    let turn = 1
+    const opened = tabs.map((t, i) => {
+      const count = this.tabs.length
+      for (const [n, pane] of t.panes.entries()) {
+        const shell = this.state.data.shells.some((s) => s.id === pane.shell)
+        const delay = i === selected ? 0 : 900 * turn++
+        // Without its interpreter, open the default one in the same folder.
+        this.add(shell ? pane.shell : undefined, pane.folder, n > 0, { session: pane.session, delay })
+      }
+      const tab = this.tabs[count]
+      if (tab?.panes[t.active]) tab.active = tab.panes[t.active]
+      return tab
+    })
+    const tab = opened[selected] ?? this.tabs[0]
+    if (tab) this.focusTab(tab)
   }
   private visible(tab: Tab) {
     return this.tab === tab && this.state.page === 'terminal' && document.hasFocus()
@@ -225,7 +301,13 @@ export class Workspace {
       else this.folder.focus()
     }
   }
-  private create(tab: Tab, shell: Shell, folder: string, show: boolean) {
+  private create(
+    tab: Tab,
+    shell: Shell,
+    folder: string,
+    show: boolean,
+    restored?: Pick<SavedPane, 'session'> & { delay: number },
+  ) {
     const p: Pane = new Pane(
       this.state,
       shell,
@@ -269,10 +351,12 @@ export class Workspace {
         signal: (kind, delivered) => this.signal(tab, p, kind, delivered),
         update: () => {
           if (this.active === p) this.refresh()
+          this.remember()
         },
         run: (cmd) => this.events.run(cmd),
       },
       show,
+      restored,
     )
     tab.panes.push(p)
     tab.active = p
@@ -281,7 +365,12 @@ export class Workspace {
     p.mount()
     p.term.focus()
   }
-  add(id = this.state.prefs.shell, folder = this.state.prefs.startupFolder, split = false) {
+  add(
+    id = this.state.prefs.shell,
+    folder = this.state.prefs.startupFolder,
+    split = false,
+    restored?: Pick<SavedPane, 'session'> & { delay: number },
+  ) {
     const shell = this.state.data.shells.find((s) => s.id === id)
     if (!shell) {
       note('No se encontró el intérprete. Revisa los ajustes.')
@@ -294,7 +383,7 @@ export class Workspace {
         return
       }
       this.tab.root.classList.add('split')
-      this.create(this.tab, shell, folder, false)
+      this.create(this.tab, shell, folder, false, restored)
       return
     }
     this.host.querySelector('.empty')?.remove()
@@ -302,7 +391,7 @@ export class Workspace {
     this.host.append(root)
     const tab = { root, panes: [] } as unknown as Tab
     this.tabs.push(tab)
-    this.create(tab, shell, folder, true)
+    this.create(tab, shell, folder, !restored, restored)
   }
   private focusTab(tab: Tab, focus = true) {
     this.finder.close(false)
@@ -316,6 +405,7 @@ export class Workspace {
     this.seen()
     if (focus) tab.active.term.focus()
     this.refresh()
+    this.remember()
     this.events.changed()
   }
   focus() {
@@ -445,6 +535,7 @@ export class Workspace {
     }
     this.drawTabs()
     this.refresh()
+    this.remember()
     this.host.append(
       empty(
         'Abre una terminal',

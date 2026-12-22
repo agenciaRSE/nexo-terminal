@@ -12,6 +12,7 @@ mod win;
 use crate::{
     analytics::{Status, Store},
     router::Provider,
+    session::Conversation,
     terminal::Terminals,
 };
 use events::Events;
@@ -102,6 +103,7 @@ struct Journal {
     pane: u32,
     title: String,
     activity: Activity,
+    session: Conversation,
 }
 impl Journal {
     fn take(&mut self, path: &PathBuf, db: &Store) -> bool {
@@ -149,6 +151,8 @@ struct Discovery {
 pub(crate) struct Snapshot {
     titles: BTreeMap<u32, String>,
     clients: BTreeMap<u32, Client>,
+    // None marks a pane with two main conversations, which cannot be told apart.
+    sessions: BTreeMap<u32, Option<Conversation>>,
     activity: BTreeMap<u32, Activity>,
     ended: Vec<Ended>,
     failed: bool,
@@ -159,6 +163,16 @@ impl Snapshot {
             let current = self.activity.entry(pane).or_default();
             *current = activity.max(*current);
         }
+    }
+    fn owns(&mut self, pane: u32, session: Conversation) {
+        self.sessions
+            .entry(pane)
+            .and_modify(|current| {
+                if current.as_ref().is_some_and(|c| c.id != session.id) {
+                    *current = None
+                }
+            })
+            .or_insert(Some(session));
     }
 }
 
@@ -189,7 +203,13 @@ impl Monitor {
                 pane: p.pane,
                 title: String::new(),
                 activity: Activity::Idle,
+                session: Conversation {
+                    provider: p.provider,
+                    id: src.id.clone(),
+                    cwd: None,
+                },
             });
+            j.session.cwd = src.cwd;
             if !src.name.is_empty() {
                 j.title = src.name
             }
@@ -204,6 +224,7 @@ impl Monitor {
             snapshot.failed |= j.events.failed;
             if !j.events.ignored {
                 snapshot.observe(j.pane, j.activity);
+                snapshot.owns(j.pane, j.session.clone());
                 let name = if j.title.is_empty() {
                     &j.events.name
                 } else {
@@ -222,6 +243,7 @@ impl Monitor {
                 // Keep the state too, or a pending question would be announced twice.
                 if !seen.contains(&key.0) && !j.events.ignored {
                     snapshot.observe(j.pane, j.activity);
+                    snapshot.owns(j.pane, j.session.clone());
                 }
                 present.insert(key, j);
             } else {

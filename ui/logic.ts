@@ -1,4 +1,13 @@
-import type { Activity, CommandBlock, Exchange, Group, Mark, Settings, Stats } from './types.ts'
+import type {
+  Activity,
+  CommandBlock,
+  Conversation,
+  Exchange,
+  Group,
+  Mark,
+  Settings,
+  Stats,
+} from './types.ts'
 import { providers, type Provider } from './types.ts'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -150,6 +159,7 @@ export function readSettings(raw: string | null): Settings {
     panel: val.panel !== false,
     welcome: val.welcome !== false,
     confirmClose: val.confirmClose !== false,
+    restore: val.restore !== false,
     copyOnSelect: val.copyOnSelect !== false,
     tabs: val.tabs === 'side' ? 'side' : 'top',
     notify: val.notify !== false,
@@ -264,6 +274,21 @@ export function imagePasteKey(client?: { provider?: string; program?: string }) 
     case 'codex':
     case 'opencode':
       return '\x16'
+    default:
+      return null
+  }
+}
+
+// Only these clients accept the id that Nexo reads from their own session file.
+export function resumeCommand(session?: Conversation): string | null {
+  if (!session || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(session.id)) return null
+  switch (session.provider) {
+    case 'claude':
+      return 'claude --resume ' + session.id
+    case 'codex':
+      return 'codex resume ' + session.id
+    case 'antigravity':
+      return 'agy --conversation ' + session.id
     default:
       return null
   }

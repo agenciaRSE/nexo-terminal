@@ -18,6 +18,10 @@ export type Tier = 'quick' | 'standard' | 'deep'
 export type Strategy = 'fast' | 'balanced' | 'quality'
 export type Status = 'ok' | 'error' | 'cancelled'
 export type Activity = 'idle' | 'working' | 'waiting'
+export type Conversation = { provider: Provider; id: string; cwd?: string }
+export type SavedPane = { shell: string; folder: string; session?: Conversation }
+export type SavedTab = { panes: SavedPane[]; active: number }
+export type Saved = { tabs: SavedTab[]; selected: number }
 export type Ended = { pane: number; status: Status; delivered: boolean }
 export type Mark = '' | 'working' | 'done' | 'error' | 'waiting'
 export type Shell = { id: string; name: string }
@@ -129,6 +133,7 @@ export type Settings = {
   welcome: boolean
   cursor: 'block' | 'bar' | 'underline'
   confirmClose: boolean
+  restore: boolean
   copyOnSelect: boolean
   tabs: 'top' | 'side'
   notify: boolean
