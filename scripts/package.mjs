@@ -11,6 +11,8 @@ const platforms = {
   arm64: { target: 'aarch64-pc-windows-msvc', machine: 0xaa64 },
   x64: { target: 'x86_64-pc-windows-msvc', machine: 0x8664 },
 }
+// The tar of Git Bash reads «C:» as a remote host.
+const tar = join(process.env.SystemRoot, 'System32', 'tar.exe')
 const arch = process.argv[2] ?? process.arch
 if (process.platform !== 'win32' || !Object.hasOwn(platforms, arch))
   throw Error('Usa Windows y selecciona arm64 o x64.')
@@ -49,7 +51,8 @@ const current = execFileSync(
   },
 ).trim()
 if (current !== version) throw Error('Vuelve a compilar el escritorio. Versión encontrada ' + current)
-const dir = resolve('release', 'windows-' + arch)
+// Not the folder of an installed copy, whose executable may be running.
+const dir = resolve('release', version, 'windows-' + arch)
 mkdirSync(dir, { recursive: true })
 const zip = resolve('release', `Nexo-Terminal-${version}-windows-${arch}.zip`)
 const digest = (b) => createHash('sha256').update(b).digest('hex')
@@ -67,11 +70,11 @@ writeFileSync(join(dir, 'LICENCIAS.txt'), thirdParty.text)
 const members = ['Nexo.exe', 'LEEME.txt', 'LICENCIA.txt', 'LICENCIAS.txt']
 writeFileSync(join(dir, 'SHA256SUMS.txt'), members.map(sum).join('\n') + '\n')
 members.push('SHA256SUMS.txt')
-execFileSync('tar.exe', ['-a', '-cf', zip, '-C', dir, ...members])
-const listing = execFileSync('tar.exe', ['-tf', zip], { encoding: 'utf8' }).trim().split(/\r?\n/)
+execFileSync(tar, ['-a', '-cf', zip, '-C', dir, ...members])
+const listing = execFileSync(tar, ['-tf', zip], { encoding: 'utf8' }).trim().split(/\r?\n/)
 if (listing.join() !== members.join()) throw Error('El ZIP no tiene el contenido esperado')
 for (const name of members) {
-  const payload = execFileSync('tar.exe', ['-xOf', zip, name], { maxBuffer: 128 * 1024 * 1024 })
+  const payload = execFileSync(tar, ['-xOf', zip, name], { maxBuffer: 128 * 1024 * 1024 })
   if (digest(payload) !== digest(readFileSync(join(dir, name))))
     throw Error('No coincide el fichero ' + name)
 }

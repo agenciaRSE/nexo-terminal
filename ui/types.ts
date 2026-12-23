@@ -135,6 +135,7 @@ export type Settings = {
   cursor: 'block' | 'bar' | 'underline'
   confirmClose: boolean
   restore: boolean
+  updates: boolean
   copyOnSelect: boolean
   tabs: 'top' | 'side'
   notify: boolean

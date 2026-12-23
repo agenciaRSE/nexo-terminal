@@ -4,6 +4,7 @@ import { $, button, confirmDialog, el, heading, icon, note, select, toggle } fro
 import { modelName, providers, tiers } from './meta.ts'
 import type { State } from './state.ts'
 import type { Provider, Settings } from './types.ts'
+import { findUpdate } from './updates.ts'
 
 function row(title: string, description: string, control: HTMLElement) {
   return el(
@@ -192,6 +193,16 @@ export function settings(state: State) {
       toggle('Confirmar el cierre', prefs.confirmClose, (v) => state.save({ confirmClose: v })),
     ),
   )
+  const search = button(
+    'Buscar ahora',
+    async () => {
+      search.disabled = true
+      await findUpdate(state, true)
+      search.disabled = false
+    },
+    'secondary',
+    RefreshCw,
+  )
   const clear = button(
     'Borrar métricas',
     async () => {
@@ -229,6 +240,17 @@ export function settings(state: State) {
     ),
     el('h2', 'group-label', 'Terminal'),
     terminal,
+    el('h2', 'group-label', 'Actualizaciones'),
+    el(
+      'div',
+      'group',
+      row(
+        'Actualizar automáticamente',
+        'Busca versiones nuevas en GitHub al abrir Nexo y cada 6 horas, las descarga y comprueba su firma. No envía datos de uso y nunca reinicia sin preguntarte.',
+        toggle('Actualizar automáticamente', prefs.updates, (v) => state.save({ updates: v })),
+      ),
+      row('Versión instalada', 'Tienes abierta la ' + state.data.version + '.', search),
+    ),
     el('h2', 'group-label', icon(Database, 17), 'Datos locales'),
     el(
       'div',

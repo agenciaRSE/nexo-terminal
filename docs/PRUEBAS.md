@@ -1,5 +1,15 @@
 # Pruebas de Nexo
 
+## Actualizaciones automáticas en la versión 0.19.0 · 23 de diciembre de 2026
+
+Una compilación de depuración no busca versiones, salvo que reciba `NEXO_QA_UPDATE_URL` (servidor local con las rutas de las releases) y `NEXO_QA_UPDATE_KEY` (clave pública en hexadecimal). Compílala con un número anterior y sirve el paquete firmado de la versión actual.
+
+1. Sin release o sin conexión, la búsqueda automática no muestra nada. **Buscar ahora** explica el fallo.
+2. Con el manifiesto cambiado o un byte distinto en el ZIP, se rechaza y `Nexo.exe` conserva su versión.
+3. Con el paquete correcto, `Nexo.exe` pasa a la versión nueva con la ventana abierta y la barra inferior ofrece reiniciar. Otra búsqueda no repite la descarga.
+
+Las pruebas de `src/updater.rs` cubren la firma con el vector de la RFC 6979, el cambio de un ejecutable en marcha, la limpieza posterior y la recuperación si falla.
+
 ## Cambiar la carpeta en la misma pestaña en la versión 0.18.2 · 23 de diciembre de 2026
 
 1. Con PowerShell libre, pulsa la carpeta de la barra inferior. El diálogo se titula **Cambiar la carpeta de esta pestaña** y al confirmar no aparece otra pestaña. Repite con nombres que lleven `[2]`, `&`, `'`, `’`, `$(calc)` y una ruta más larga que la ventana. `Get-Location` debe devolver la ruta literal.

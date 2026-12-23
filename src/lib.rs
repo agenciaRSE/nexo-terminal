@@ -32,5 +32,7 @@ pub mod terminal;
 mod terminal_links;
 #[cfg(all(windows, feature = "desktop"))]
 mod update;
+#[cfg(windows)]
+mod updater;
 #[cfg(feature = "desktop")]
 pub use desktop::run;

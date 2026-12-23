@@ -11,9 +11,9 @@ use windows_sys::Win32::{
 };
 
 const AFTER: &str = "--after";
-type Version = (u32, u32, u32);
+pub(crate) type Version = (u32, u32, u32);
 
-fn file_version(path: &Path) -> Option<Version> {
+pub(crate) fn file_version(path: &Path) -> Option<Version> {
     // For the path of a loaded module Windows answers with the resources already
     // in memory, those of the old version. The verbatim form reads the file.
     let path = path.canonicalize().ok()?;
@@ -46,7 +46,7 @@ fn file_version(path: &Path) -> Option<Version> {
     }
 }
 
-fn running() -> Version {
+pub(crate) fn running() -> Version {
     let mut parts = env!("CARGO_PKG_VERSION")
         .split('.')
         .map(|n| n.parse().unwrap_or(0));

@@ -27,6 +27,7 @@ import { palette } from './palette.ts'
 import { shortcut } from './logic.ts'
 import { watchFaults } from './faults.ts'
 import { watchOrders } from './orders.ts'
+import { watchUpdates } from './updates.ts'
 
 watchFaults()
 
@@ -178,6 +179,7 @@ async function start() {
     installed = found
     status()
   }
+  state.addEventListener('version', () => void checkVersion())
   state.addEventListener('detecting', status)
   state.addEventListener('models', () => {
     status()
@@ -243,6 +245,7 @@ async function start() {
   void state.refresh()
   void checkVersion()
   window.setInterval(() => void checkVersion(), 60_000)
+  watchUpdates(state)
   await Promise.all([document.fonts.load('14px "JetBrains Mono"'), document.fonts.ready])
   await workspace.restore()
   await watchOrders(

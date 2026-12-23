@@ -195,6 +195,7 @@ export function readSettings(raw: string | null): Settings {
     welcome: val.welcome !== false,
     confirmClose: val.confirmClose !== false,
     restore: val.restore !== false,
+    updates: val.updates !== false,
     copyOnSelect: val.copyOnSelect !== false,
     tabs: val.tabs === 'side' ? 'side' : 'top',
     notify: val.notify !== false,

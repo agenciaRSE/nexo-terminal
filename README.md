@@ -2,7 +2,7 @@
 
 Terminal de escritorio para Windows pensada para trabajar con agentes de IA. Abre Claude Code, Codex, Antigravity y otros clientes en pestañas, te avisa cuando terminan o esperan respuesta, compara modelos con la misma tarea y mide el uso en tu propio equipo.
 
-El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría. La interfaz está en español.
+El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría, y se actualiza sola cuando se publica una versión. La interfaz está en español.
 
 En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) contamos por qué dejamos Warp y cómo la hicimos ([in English](https://agenciarse.com/en/custom-software/nexo-terminal/)).
 
@@ -134,6 +134,7 @@ Cualquier otro programa de consola funciona también en una pestaña normal. Los
 ## Privacidad y seguridad
 
 - **Sin telemetría.** Nexo no envía métricas ni pide una cuenta. Las consultas del asistente y de Comparar van al proveedor que eliges, con tu propia sesión y sus condiciones.
+- **Actualizaciones firmadas.** Nexo consulta las releases de GitHub al abrirse y cada 6 horas, y solo instala lo que lleva la firma del proyecto. GitHub ve la dirección IP, como en cualquier descarga. Se desactiva en **Ajustes** y nunca reinicia sin preguntar.
 - **Sin credenciales.** Nexo no lee ni copia las claves de los clientes.
 - **Métricas sin contenido.** La base local guarda fechas, modelo, duración, consumo y votos. No incluye preguntas, respuestas ni salida de la consola.
 - **Historiales de otras aplicaciones.** Analíticas los lee en modo de solo lectura y mantiene las cifras en memoria.
@@ -178,6 +179,7 @@ ui/  TypeScript y xterm.js  ──  Tauri 2 (WebView2)  ──  src/  Rust
 | `src/providers/` | Detección de clientes, modelos GGUF, servidores locales y Ollama |
 | `src/live/` | Lectura de historiales y estado de los agentes en curso |
 | `src/analytics.rs` | Base local y cálculo de las métricas |
+| `src/updater.rs`, `src/update.rs` | Descarga, firma e instalación de versiones nuevas, y reinicio |
 | `src/preview.rs`, `src/library.rs` | Vista previa aislada y comparaciones guardadas |
 | `ui/` | Interfaz, sin marco de trabajo |
 | `tests/`, `qa/` | Pruebas de Rust y de interfaz, con un proveedor simulado |
@@ -211,6 +213,10 @@ npm.cmd run package -- x64
 
 El empaquetador verifica la arquitectura PE, la versión y los hashes del contenido del ZIP. Cada paquete contiene `Nexo.exe`, `LEEME.txt`, `LICENCIA.txt`, `LICENCIAS.txt` y `SHA256SUMS.txt`. Los hashes de los ZIP se escriben en `release/SHA256SUMS.txt`.
 
+### Publicar una versión
+
+Con los dos ZIP empaquetados, `npm.cmd run sign` crea `nexo-update.json` y su firma. Necesita la clave privada del proyecto, que no está en el repositorio. Las copias instaladas se actualizan cuando la release `vX.Y.Z` queda marcada como la última y contiene los dos ZIP, `SHA256SUMS.txt`, `nexo-update.json` y `nexo-update.json.sig`. Quien mantenga una copia propia debe cambiar la dirección en `src/updater.rs` y crear su clave con `node scripts/sign.mjs --new-key`, después de borrar `src/update-key.bin`.
+
 ### Verificación
 
 ```powershell
@@ -226,7 +232,7 @@ Las pruebas de agentes usan procesos locales y respuestas de protocolo controlad
 ## Limitaciones conocidas
 
 - Solo funciona en Windows y la interfaz solo está en español.
-- El ejecutable no está firmado.
+- El ejecutable no lleva firma de código de Windows. Las actualizaciones sí se comprueban con la clave del proyecto.
 - Los bloques de comandos y el seguimiento de la carpeta requieren PowerShell. CMD, Git Bash y WSL funcionan como consolas normales.
 - Al reabrir Nexo no se recuperan la salida anterior ni los procesos en marcha.
 - Analíticas depende de los archivos que guarda cada cliente. Un cambio de formato puede dejar datos sin leer hasta actualizar Nexo.

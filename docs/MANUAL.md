@@ -148,9 +148,20 @@ Otra aplicación de tu usuario puede dejar un encargo para Claude Code, Codex o 
 - El texto se borra del disco al iniciar el agente. Queda en el historial del propio agente.
 - Con 16 terminales abiertas el encargo espera hasta que haya sitio o caduque.
 
+### Actualizaciones automáticas
+
+Desde la 0.19.0, Nexo busca versiones nuevas en las [releases de GitHub](https://github.com/agenciaRSE/nexo-terminal/releases) a los 15 segundos de abrirse y después cada 6 horas. Si hay una, la descarga, comprueba su firma y su hash, la arranca un instante para confirmar que Windows la permite y sustituye `Nexo.exe` en su carpeta. La ventana abierta sigue con la versión anterior y las sesiones no se tocan.
+
+- **Ajustes → Actualizar automáticamente** lo desactiva. **Buscar ahora** lo hace en el momento y explica el motivo si falla.
+- Si la firma no es válida, la descarga llega dañada, Windows bloquea el archivo o no se puede escribir en la carpeta, se conserva la versión que tienes. El motivo queda en `nexo.log`.
+- GitHub recibe la dirección IP del equipo, como en cualquier descarga. No se envía ningún otro dato.
+- La versión anterior queda como `Nexo.exe.<número>.old` hasta el siguiente arranque.
+
+Las versiones 0.18.2 y anteriores no se actualizan solas. Descarga una vez la nueva desde GitHub.
+
 ### Versión nueva pendiente
 
-Si se instala una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior muestra **«0.15.0 lista · Reiniciar»** con el número que corresponda. Se comprueba cada minuto en el propio equipo, sin conexión. Al pulsarlo se pide confirmación, se guardan las pestañas, se cierra la ventana y se abre la versión nueva. Nexo nunca se reinicia solo.
+Cuando hay una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior muestra **«0.19.0 lista · Reiniciar»** con el número que corresponda. Al pulsarlo se pide confirmación, se guardan las pestañas, se cierra la ventana y se abre la versión nueva. Nexo nunca se reinicia solo.
 
 ### Marcas y avisos de los agentes
 

@@ -1,6 +1,6 @@
 {
   "name": "nexo-terminal",
-  "version": "0.18.2",
+  "version": "0.19.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
     "format": "prettier --write ui qa/*.mjs scripts/*.mjs && cargo fmt --all",
     "format:check": "prettier --check ui qa/*.mjs scripts/*.mjs && cargo fmt --all -- --check",
     "package": "node scripts/package.mjs",
+    "sign": "node scripts/sign.mjs",
     "desktop": "npm run build && cargo run --locked --features desktop --bin nexo",
     "release": "npm run build && cargo build --release --locked --features desktop --bin nexo"
   },

@@ -40,6 +40,8 @@ struct Desktop {
     previews: Previews,
     started: AtomicBool,
     #[cfg(windows)]
+    updates: std::path::PathBuf,
+    #[cfg(windows)]
     worker: crate::live::Worker,
     #[cfg(windows)]
     history: Arc<std::sync::Mutex<crate::live::History>>,
@@ -98,6 +100,25 @@ async fn pending_version() -> Option<String> {
     tauri::async_runtime::spawn_blocking(crate::update::pending)
         .await
         .ok()?
+}
+#[cfg(windows)]
+#[tauri::command]
+async fn check_update(state: State<'_, Desktop>) -> Result<Option<String>, String> {
+    let (folder, journal) = (state.updates.clone(), state.journal.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let before = crate::update::pending();
+        let result = crate::updater::check(&folder);
+        match &result {
+            Ok(Some(version)) if before.as_ref() != Some(version) => {
+                journal.write("actualizacion", version)
+            }
+            Err(e) => journal.write("actualizacion-fallida", &format!("{e:#}")),
+            _ => {}
+        }
+        result.map_err(public)
+    })
+    .await
+    .map_err(public)?
 }
 #[cfg(windows)]
 #[tauri::command]
@@ -452,7 +473,13 @@ async fn export_csv(
 }
 pub fn run() {
     #[cfg(windows)]
-    crate::update::wait_for_previous();
+    {
+        if crate::updater::self_test() {
+            return;
+        }
+        crate::update::wait_for_previous();
+        crate::updater::clean();
+    }
     tauri::Builder::default()
         .register_uri_scheme_protocol(preview::SCHEME, |context, request| {
             match context.app_handle().try_state::<Desktop>() {
@@ -521,6 +548,8 @@ pub fn run() {
                 library,
                 previews: Previews::default(),
                 started: AtomicBool::new(false),
+                #[cfg(windows)]
+                updates: folder.join("updates"),
                 sessions: Arc::new(Sessions::open(&folder)),
                 #[cfg(windows)]
                 worker,
@@ -562,6 +591,8 @@ pub fn run() {
             pending_version,
             #[cfg(windows)]
             open_new_version,
+            #[cfg(windows)]
+            check_update,
             saved_sessions,
             save_sessions,
             take_orders,
