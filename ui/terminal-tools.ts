@@ -19,7 +19,7 @@ import { formatTime, queryMatch, safeCommand } from './logic.ts'
 import type { State } from './state.ts'
 import type { Block, Pane } from './pane.ts'
 
-export function openDialog(state: State, open: (shell: string, folder: string) => void) {
+export function openDialog(state: State, folder: string, open: (shell: string, folder: string) => void) {
   const { dialog, body } = modal('Nueva sesión', 'session-dialog')
   const shell = select(
     'Intérprete',
@@ -29,7 +29,7 @@ export function openDialog(state: State, open: (shell: string, folder: string) =
   )
   const path = el('input')
   path.placeholder = state.data.home
-  path.value = state.prefs.startupFolder
+  path.value = folder
   path.spellcheck = false
   path.autocomplete = 'off'
   const form = el(

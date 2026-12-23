@@ -31,6 +31,7 @@ En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) con
 - **Bloques de comandos** en PowerShell, con carpeta, duración, resultado y salida. Si una orden falla, **Diagnosticar** prepara la consulta y puedes editarla antes de enviarla.
 - **Pestañas arriba o en una barra lateral**, que se reordenan arrastrando y muestran el nombre de la sesión del agente.
 - **Reapertura al iniciar.** Vuelven las pestañas, los paneles y las carpetas. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes.
+- **Pestañas en la misma carpeta.** Una pestaña o un panel nuevos se abren donde está la sesión seleccionada, para trabajar en paralelo en el mismo proyecto.
 - **Carpetas recientes** con `Ctrl + Mayús + O` o desde la barra inferior, con buscador. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
 - **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
 - **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.

@@ -1,5 +1,14 @@
 # Pruebas de Nexo
 
+## Carpeta de las pestañas nuevas en la versión 0.21.0 · 23 de diciembre de 2026
+
+1. Cambia de carpeta en una pestaña y pulsa **+**. La nueva empieza en ella, también con nombres como `Proyecto d'or & [2]`. `Get-Location` debe devolver la misma ruta.
+2. Con tres pestañas en carpetas distintas, vuelve a la segunda y pulsa **Ctrl + Mayús + T**. Cuenta la seleccionada, no la última abierta.
+3. Con `ping` en marcha, **Ctrl + Mayús + D** divide en la misma carpeta. **Elegir intérprete y carpeta** la propone y CMD se abre en ella.
+4. Desde `HKLM:\SOFTWARE`, o si la carpeta se ha borrado, se usa la **Carpeta inicial** de Ajustes.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64. La carpeta que comunica un agente se comprobó solo con la prueba automática.
+
 ## Carpetas recientes en la versión 0.20.0 · 23 de diciembre de 2026
 
 1. Pasa por varias carpetas, con nombres como `beta [2] & 'x'` y `gamma ñ`, y quédate más de dos segundos en cada una. **Ctrl + Mayús + O** las muestra de la última a la primera, sin la actual ni las que solo cruzaste.

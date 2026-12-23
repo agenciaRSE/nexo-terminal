@@ -46,6 +46,16 @@ type Screen = {
 }
 // True when the last thing on screen is the prompt of src/prompt.ps1 with
 // nothing typed after it. Spaces are ignored because a long path can wrap.
+// A new session starts where the selected one is. An agent reports its own
+// folder, which the last prompt does not know after «cd x; claude». Prompts can
+// come from any program or provider: only drive paths are followed.
+export function inheritedFolder(
+  pane: { cwd: string; session?: { cwd?: string } } | undefined,
+  startup: string,
+) {
+  const path = pane?.session?.cwd || pane?.cwd || ''
+  return /^[a-z]:\\/i.test(path) ? path : startup
+}
 export function emptyPrompt(screen: Screen, cwd: string, home: string, cols: number) {
   const row = screen.baseY + screen.cursorY
   const text = (i: number) => screen.getLine(i)?.translateToString(true).replace(/\s/g, '') ?? ''

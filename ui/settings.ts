@@ -156,7 +156,11 @@ export function settings(state: State) {
     'div',
     'group',
     row('Intérprete', 'Para nuevas pestañas. PowerShell incluye bloques de comandos.', shell),
-    row('Carpeta inicial', 'Deja el campo en blanco para abrir tu carpeta personal.', startup),
+    row(
+      'Carpeta inicial',
+      'Para la primera pestaña. Las demás se abren en la carpeta de la sesión seleccionada. En blanco, tu carpeta personal.',
+      startup,
+    ),
     row('Pestañas', 'Cambia entre ambas posiciones con Ctrl + Mayús + B.', tabs),
     row(
       'Avisos de agentes',

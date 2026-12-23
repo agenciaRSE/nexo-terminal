@@ -1,7 +1,7 @@
 Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 
 1. Extrae el ZIP en una carpeta local y abre Nexo.exe. La aplicación necesita Windows con ConPTY y Microsoft Edge WebView2 Runtime.
-2. Prueba PowerShell. Ctrl + K muestra la paleta de acciones, Ctrl + Mayús + T crea una pestaña y Ctrl + Mayús + D divide el panel.
+2. Prueba PowerShell. Ctrl + K muestra la paleta de acciones, Ctrl + Mayús + T crea una pestaña y Ctrl + Mayús + D divide el panel, ambas en la carpeta de la sesión seleccionada.
 3. En PowerShell, Ctrl + Mayús + H abre los bloques de comandos. Puedes copiar una orden, recuperar su salida o preparar un diagnóstico si falla.
 4. Abre Agentes y escribe en Probar asignación. Este paso funciona en local y no llama a ningún modelo.
 5. En Ajustes puedes limitar todas las consultas a un único proveedor. Nexo busca Codex, Claude Code, Antigravity, OpenCode, Kimi Code, DeepSeek Harness, Warp, Ollama y modelos locales. Abre cada proveedor para ver su catálogo o qué falta por configurar. Tras iniciar sesión o conectar un disco, pulsa Detectar de nuevo. La aplicación no incluye modelos ni suscripciones.

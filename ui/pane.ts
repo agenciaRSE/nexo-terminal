@@ -123,6 +123,7 @@ export class Pane {
   // While a restored client starts, keep its conversation until it reports one.
   private resuming = false
   private resumeTimer = 0
+  private fallback?: string
   private resume?: { command: string; delay: number }
 
   constructor(
@@ -132,7 +133,10 @@ export class Pane {
     actions: Actions,
     withIntro: boolean,
     restored?: { session?: Conversation; command?: string; delay: number },
+    // Used if the folder taken from another session is no longer there.
+    fallback?: string,
   ) {
+    this.fallback = fallback
     const command = resumeCommand(restored?.session)
     if (restored && command) {
       this.session = restored.session
@@ -462,6 +466,16 @@ export class Pane {
     const stream = new Channel<unknown>()
     stream.onmessage = (message) => inbox.push(message)
     try {
+      if (
+        this.fallback !== undefined &&
+        this.initialFolder !== this.fallback &&
+        !(await invoke<boolean>('folder_exists', { path: this.initialFolder }))
+      ) {
+        this.initialFolder = this.fallback
+        this.cwd = this.fallback || this.state.data.home
+        this.refreshTitle()
+      }
+      if (this.disposed) return
       await invoke('open_terminal', {
         id: this.id,
         shell: this.shell.id,

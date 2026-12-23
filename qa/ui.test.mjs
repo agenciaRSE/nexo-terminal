@@ -9,6 +9,7 @@ import {
   readFolders,
   splitFolder,
   emptyPrompt,
+  inheritedFolder,
   hasBreaks,
   parseAnswer,
   limitUtf8,
@@ -549,4 +550,14 @@ test('recognises only an empty prompt', () => {
   assert.ok(!free(['~ > ', 'bck-i-search: _'], home, 0))
   assert.ok(!free(['PS C:\\Users\\ana> ']))
   assert.ok(!free(['']))
+})
+
+test('una sesión nueva hereda la carpeta de la seleccionada', () => {
+  const startup = 'C:\\inicio'
+  assert.equal(inheritedFolder(undefined, startup), startup)
+  assert.equal(inheritedFolder({ cwd: "D:\\d'or [2]" }, startup), "D:\\d'or [2]")
+  assert.equal(inheritedFolder({ cwd: 'C:\\a', session: { cwd: 'C:\\b' } }, startup), 'C:\\b')
+  assert.equal(inheritedFolder({ cwd: 'C:\\a', session: {} }, startup), 'C:\\a')
+  for (const cwd of ['HKLM:\\SOFTWARE', '\\\\servidor\\x', '~', ''])
+    assert.equal(inheritedFolder({ cwd }, startup), startup)
 })

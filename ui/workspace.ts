@@ -18,7 +18,16 @@ import {
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
 import { hideAlert, showAlert } from './alerts.ts'
 import { Folders } from './folders.ts'
-import { folderKey, formatTime, markText, moveItem, orderCommand, tabCaption, tabMark } from './logic.ts'
+import {
+  folderKey,
+  formatTime,
+  inheritedFolder,
+  markText,
+  moveItem,
+  orderCommand,
+  tabCaption,
+  tabMark,
+} from './logic.ts'
 import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
 import type {
@@ -349,7 +358,14 @@ export class Workspace {
       if (p.cwd === cwd && !p.ended) this.folders.visit(cwd, restored && first)
     }, 2000)
   }
-  private create(tab: Tab, shell: Shell, folder: string, show: boolean, restored?: Start) {
+  private create(
+    tab: Tab,
+    shell: Shell,
+    folder: string,
+    show: boolean,
+    restored?: Start,
+    fallback?: string,
+  ) {
     const p: Pane = new Pane(
       this.state,
       shell,
@@ -400,6 +416,7 @@ export class Workspace {
       },
       show,
       restored,
+      fallback,
     )
     tab.panes.push(p)
     tab.active = p
@@ -408,12 +425,13 @@ export class Workspace {
     p.mount()
     p.term.focus()
   }
-  add(
-    id = this.state.prefs.shell,
-    folder = this.state.prefs.startupFolder,
-    split = false,
-    restored?: Start,
-  ) {
+  private get here() {
+    return inheritedFolder(this.active, this.state.prefs.startupFolder)
+  }
+  /** Without a folder, the session opens in that of the selected one. */
+  add(id = this.state.prefs.shell, folder?: string, split = false, restored?: Start) {
+    const fallback = folder === undefined ? this.state.prefs.startupFolder : undefined
+    folder ??= this.here
     const shell = this.state.data.shells.find((s) => s.id === id)
     if (!shell) {
       note('No se encontró el intérprete. Revisa los ajustes.')
@@ -426,7 +444,7 @@ export class Workspace {
         return
       }
       this.tab.root.classList.add('split')
-      this.create(this.tab, shell, folder, false, restored)
+      this.create(this.tab, shell, folder, false, restored, fallback)
       return
     }
     this.host.querySelector('.empty')?.remove()
@@ -434,7 +452,7 @@ export class Workspace {
     this.host.append(root)
     const tab = { root, panes: [] } as unknown as Tab
     this.tabs.push(tab)
-    this.create(tab, shell, folder, !restored, restored)
+    this.create(tab, shell, folder, !restored, restored, fallback)
   }
   // Windows PowerShell is always present, and the text is prepared for it.
   order(order: Order) {
@@ -612,13 +630,13 @@ export class Workspace {
         this.add()
         break
       case 'shell':
-        openDialog(this.state, (s, folder) => this.add(s, folder))
+        openDialog(this.state, this.here, (s, folder) => this.add(s, folder))
         break
       case 'folders':
         this.openFolder()
         break
       case 'split':
-        this.add(p?.shell.id ?? this.state.prefs.shell, this.state.prefs.startupFolder, true)
+        this.add(p?.shell.id, undefined, true)
         break
       case 'close':
         if (this.tab) void this.close(this.tab, p)
