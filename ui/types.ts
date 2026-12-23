@@ -137,6 +137,7 @@ export type Settings = {
   restore: boolean
   updates: boolean
   copyOnSelect: boolean
+  closeQuotes: boolean
   tabs: 'top' | 'side'
   notify: boolean
 }

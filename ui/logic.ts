@@ -226,6 +226,7 @@ export function readSettings(raw: string | null): Settings {
     restore: val.restore !== false,
     updates: val.updates !== false,
     copyOnSelect: val.copyOnSelect !== false,
+    closeQuotes: val.closeQuotes !== false,
     tabs: val.tabs === 'side' ? 'side' : 'top',
     notify: val.notify !== false,
     renderer: val.renderer === 'dom' ? 'dom' : 'auto',

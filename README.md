@@ -32,7 +32,7 @@ En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) con
 - **Pestañas arriba o en una barra lateral**, que se reordenan arrastrando y muestran el nombre de la sesión del agente.
 - **Reapertura al iniciar.** Vuelven las pestañas, los paneles y las carpetas. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes.
 - **Carpetas recientes** con `Ctrl + Mayús + O` o desde la barra inferior, con buscador. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
-- **Edición cómoda.** Selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
+- **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
 - **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.
 
 ![Bloques de comandos con una orden correcta y otra fallida](docs/capturas/bloques.png)

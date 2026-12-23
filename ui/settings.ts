@@ -183,6 +183,11 @@ export function settings(state: State) {
       toggle('Copiar al seleccionar', prefs.copyOnSelect, (v) => state.save({ copyOnSelect: v })),
     ),
     row(
+      'Cerrar las comillas',
+      'En PowerShell, al abrir comillas añade las de cierre después del cursor.',
+      toggle('Cerrar las comillas', prefs.closeQuotes, (v) => state.save({ closeQuotes: v })),
+    ),
+    row(
       'Reabrir al iniciar',
       'Recupera las pestañas de la última vez y retoma las conversaciones de Claude Code, Codex y Antigravity.',
       toggle('Reabrir al iniciar', prefs.restore, (v) => state.save({ restore: v })),

@@ -368,6 +368,8 @@ test('plain Ctrl copies only actual selections, paste works and AltGr is left al
     assert.equal(shortcut({ key, altKey: true }, true), null)
   }
   assert.equal(readSettings(null).copyOnSelect, true)
+  assert.equal(readSettings(null).closeQuotes, true)
+  assert.equal(readSettings('{"closeQuotes":false}').closeQuotes, false)
   assert.equal(readSettings('{"copyOnSelect":false}').copyOnSelect, false)
 })
 test('agent names, terminal titles, folders and numbered shells remain distinguishable', () => {

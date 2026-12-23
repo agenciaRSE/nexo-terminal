@@ -99,6 +99,12 @@ export function conptyInput(data: string) {
   return data
 }
 
+// Keys that src/prompt.ps1 binds in PSReadLine. Only for a single typed character.
+export function quoteKey(data: string) {
+  const vk = data === '\x7f' ? 133 : data === "'" ? 134 : data === '"' ? 135 : 0
+  return vk ? windowsKey(vk, 0, 0, 0) : data
+}
+
 export class TerminalWords {
   private term: Terminal
   private range?: Selection

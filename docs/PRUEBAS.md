@@ -9,6 +9,10 @@
 
 Se probó en WebView2 sobre un escritorio aparte, en ARM64, a 1320, 768, 390 y 320 px y sin desbordamiento horizontal. No se probaron carpetas de red.
 
+## Cierre de comillas en la versión 0.20.0 · 23 de diciembre de 2026
+
+En PowerShell, escribe `echo "a b"` y `echo 'x'` tecla a tecla: la orden queda igual, sin comillas de más. Tras una sola comilla aparece la pareja y Retroceso borra las dos. `don't`, unas comillas dentro de otras y un texto pegado, también de varias líneas, no se completan. Repite con el ajuste desactivado y con `Read-Host` en marcha.
+
 ## Actualizaciones automáticas en la versión 0.19.0 · 23 de diciembre de 2026
 
 Una compilación de depuración no busca versiones, salvo que reciba `NEXO_QA_UPDATE_URL` (servidor local con las rutas de las releases) y `NEXO_QA_UPDATE_KEY` (clave pública en hexadecimal). Compílala con un número anterior y sirve el paquete firmado de la versión actual.

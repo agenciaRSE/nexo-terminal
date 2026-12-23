@@ -237,6 +237,8 @@ En la terminal, **Intro** conserva su función normal. Para los agentes que admi
 
 Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** abre la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
 
+En **PowerShell**, al escribir `"` o `'` Nexo añade la comilla de cierre después del cursor. Si escribes la de cierre, el cursor pasa por encima, y Retroceso dentro de unas comillas vacías borra las dos. Con texto seleccionado, lo pone entre comillas. No actúa junto a una palabra, dentro de otras comillas, en las líneas de continuación (`>>`) ni al pegar. Puedes desactivarlo en **Ajustes → Cerrar las comillas**. CMD, Git Bash, WSL y los agentes conservan su comportamiento.
+
 La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
 
 Con una imagen en el portapapeles, **Ctrl + V** envía al agente su propio atajo para adjuntarla. Funciona en Claude Code, Codex, Antigravity, OpenCode y Kimi Code cuando Nexo ha reconocido el programa. **Alt + V** sigue llegando directamente al agente. Si el portapapeles contiene texto e imagen, se pega el texto.

@@ -32,7 +32,7 @@ import {
 } from './types.ts'
 import { welcome } from './welcome.ts'
 import { installTerminalLinks } from './terminal-links.ts'
-import { TerminalWords, conptyInput } from './terminal-words.ts'
+import { TerminalWords, conptyInput, quoteKey } from './terminal-words.ts'
 
 export type Block = CommandBlock & { output: string; partial: boolean; marker?: IMarker }
 export type Signal = 'waiting' | 'done' | 'error' | 'bell'
@@ -117,6 +117,8 @@ export class Pane {
   private initialCommands: string[] = []
   // PowerShell has shown its prompt and no line has been sent since.
   private prompted = false
+  // Its line editor can complete quotes.
+  private quotes = false
   session?: Conversation
   // While a restored client starts, keep its conversation until it reports one.
   private resuming = false
@@ -364,7 +366,8 @@ export class Pane {
         this.initialCommands.push(s)
         return
       }
-      this.write(s)
+      const editing = this.prompted && this.quotes && !this.client && this.state.prefs.closeQuotes
+      this.write(editing ? quoteKey(s) : s)
     })
     term.onBinary((s) => this.write(s))
     term.onTitleChange((title) => {
@@ -499,6 +502,7 @@ export class Pane {
       void invoke('terminal_ack', { id: this.id, total: this.painted }).catch(note)
   }
   private onPrompt(raw: string) {
+    if (raw === 'NEXO-QUOTES') return (this.quotes = true)
     const block = parsePrompt(raw)
     if (!block) return false
     const marker = this.term.registerMarker(0)
