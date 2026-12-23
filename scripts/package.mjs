@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { notices } from './notices.mjs'
 
@@ -30,6 +31,11 @@ if (
   throw Error('El binario no corresponde a ' + arch)
 if (exe.includes('NEXO_QA_PORT') || exe.includes('NEXO_QA_HOME'))
   throw Error('El binario contiene opciones de desarrollo.')
+// Panic messages keep the path of each source file, which includes the user name.
+const text = exe.toString('latin1').toLowerCase()
+const home = Buffer.from(homedir().toLowerCase()).toString('latin1')
+if ([home, home.replaceAll('\\', '/')].some((path) => text.includes(path)))
+  throw Error('El binario contiene rutas de tu usuario. Compila con --remap-path-prefix.')
 const current = execFileSync(
   'powershell.exe',
   [
@@ -56,8 +62,9 @@ const readme = readFileSync('docs/LEEME.txt', 'utf8')
   .replaceAll('{{ARCH}}', arch === 'arm64' ? 'ARM64' : 'x64')
 copyFileSync(source, join(dir, 'Nexo.exe'))
 writeFileSync(join(dir, 'LEEME.txt'), readme)
+copyFileSync('LICENSE', join(dir, 'LICENCIA.txt'))
 writeFileSync(join(dir, 'LICENCIAS.txt'), thirdParty.text)
-const members = ['Nexo.exe', 'LEEME.txt', 'LICENCIAS.txt']
+const members = ['Nexo.exe', 'LEEME.txt', 'LICENCIA.txt', 'LICENCIAS.txt']
 writeFileSync(join(dir, 'SHA256SUMS.txt'), members.map(sum).join('\n') + '\n')
 members.push('SHA256SUMS.txt')
 execFileSync('tar.exe', ['-a', '-cf', zip, '-C', dir, ...members])

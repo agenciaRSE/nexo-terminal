@@ -19,6 +19,7 @@ El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La ter
 - [Desarrollo](#desarrollo)
 - [Limitaciones conocidas](#limitaciones-conocidas)
 - [Documentación](#documentación)
+- [Licencia](#licencia)
 
 ## Qué hace
 
@@ -68,7 +69,16 @@ El desarrollo se hace en Windows 11 ARM64. La edición x64 se ha probado bajo em
 
 ## Instalación
 
-De momento no hay instalador. Compila Nexo desde el código con las herramientas de [Desarrollo](#desarrollo):
+Nexo es una aplicación portátil, sin instalador.
+
+1. Descarga el ZIP de **ARM64** o **x64** desde [Releases](https://github.com/agenciaRSE/nexo-terminal/releases/latest). Si no sabes cuál es el tuyo, míralo en **Configuración → Sistema → Información → Tipo de sistema**.
+2. Extrae el contenido en una carpeta de tu usuario y abre `Nexo.exe`.
+
+El ejecutable no lleva firma de código, así que Windows puede mostrar un aviso al abrirlo. Puedes comprobar la descarga con `Get-FileHash` y el archivo `SHA256SUMS.txt` de la misma versión.
+
+### Compilar desde el código
+
+Con las herramientas de [Desarrollo](#desarrollo) instaladas:
 
 ```powershell
 git clone https://github.com/agenciaRSE/nexo-terminal.git
@@ -78,7 +88,7 @@ npm.cmd run release
 npm.cmd run package
 ```
 
-El resultado es una aplicación portátil en `release\`, con el ejecutable, las licencias de terceros y sus sumas SHA-256. No lleva firma de código, así que Windows puede mostrar un aviso al abrirla.
+El ZIP queda en `release\`. El empaquetador se detiene si el ejecutable contiene la ruta de tu carpeta personal. Para evitarlo, define antes `RUSTFLAGS` con `--remap-path-prefix=$env:USERPROFILE=~`.
 
 ## Primeros pasos
 
@@ -197,7 +207,7 @@ cargo build --release --locked --features desktop --bin nexo --target x86_64-pc-
 npm.cmd run package -- x64
 ```
 
-El empaquetador verifica la arquitectura PE, la versión y los hashes del contenido del ZIP. Cada paquete contiene `Nexo.exe`, `LEEME.txt`, `LICENCIAS.txt` y `SHA256SUMS.txt`. Los hashes de los ZIP se escriben en `release/SHA256SUMS.txt`.
+El empaquetador verifica la arquitectura PE, la versión y los hashes del contenido del ZIP. Cada paquete contiene `Nexo.exe`, `LEEME.txt`, `LICENCIA.txt`, `LICENCIAS.txt` y `SHA256SUMS.txt`. Los hashes de los ZIP se escriben en `release/SHA256SUMS.txt`.
 
 ### Verificación
 
@@ -227,5 +237,9 @@ Las pruebas de agentes usan procesos locales y respuestas de protocolo controlad
 - [Guía de pruebas y registro por versión](docs/PRUEBAS.md)
 - [Mediciones de rendimiento](docs/RENDIMIENTO.md)
 - [Avisos de dependencias](docs/licencias/README.md)
+
+## Licencia
+
+[MIT](LICENSE). Los componentes de terceros conservan sus propias licencias, recogidas en `LICENCIAS.txt` dentro de cada paquete.
 
 Nexo es un proyecto independiente, sin relación con los proveedores mencionados. Sus nombres y marcas pertenecen a sus propietarios.

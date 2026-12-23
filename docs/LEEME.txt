@@ -40,4 +40,4 @@ Las CLI pueden consultar sus servicios durante la detección. Configura la cuent
 
 Las conversaciones del Asistente y los bloques de Nexo viven en memoria. Cierra las sesiones y guarda tu trabajo antes de actualizar la aplicación. La configuración y la base de uso se guardan en la carpeta local del usuario. La base está en %LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3. Los intérpretes y servicios externos pueden conservar sus propios historiales.
 
-Compara el SHA-256 del ejecutable con SHA256SUMS.txt para comprobar la extracción. Los avisos de terceros se encuentran en LICENCIAS.txt.
+Compara el SHA-256 del ejecutable con SHA256SUMS.txt para comprobar la extracción. Nexo se distribuye con la licencia MIT, incluida en LICENCIA.txt. Los avisos de terceros se encuentran en LICENCIAS.txt.
