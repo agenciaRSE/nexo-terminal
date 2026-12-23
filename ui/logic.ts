@@ -67,6 +67,35 @@ export function emptyPrompt(screen: Screen, cwd: string, home: string, cols: num
   }
   return false
 }
+const MAX_FOLDERS = 30
+/** Windows ignores case and a final separator, except in the root of a drive. */
+export function folderKey(path: string) {
+  return path.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase()
+}
+export function splitFolder(path: string) {
+  const clean = path.replace(/\\+$/, '')
+  const cut = clean.lastIndexOf('\\')
+  // The root of a drive or of a network share has no parent worth showing.
+  if (cut < 2 || /^\\\\[^\\]+\\[^\\]+$/.test(clean)) return { parent: '', leaf: path }
+  return { parent: cut === 2 ? clean.slice(0, 3) : clean.slice(0, cut), leaf: clean.slice(cut + 1) }
+}
+// A folder that comes back with its tab is not a new visit. It only fills the end.
+export function addFolder(list: string[], path: string, restored = false): string[] {
+  if (!folderCommand(path)) return list
+  const key = folderKey(path)
+  if (restored && list.some((f) => folderKey(f) === key)) return list
+  const rest = list.filter((f) => folderKey(f) !== key)
+  return (restored ? [...rest, path] : [path, ...rest]).slice(0, MAX_FOLDERS)
+}
+export function readFolders(raw: string | null): string[] {
+  try {
+    const saved: unknown = JSON.parse(raw ?? '[]')
+    if (!Array.isArray(saved)) return []
+    return saved.reduce<string[]>((l, f) => (typeof f === 'string' ? addFolder(l, f, true) : l), [])
+  } catch {
+    return []
+  }
+}
 export function hasBreaks(raw: string) {
   return danger.test(raw)
 }
@@ -392,6 +421,7 @@ export function shortcut(
         a: 'assistant',
         h: 'history',
         b: 'sidebar',
+        o: 'folders',
         l: 'clear',
         pageup: 'move-left',
         pagedown: 'move-right',

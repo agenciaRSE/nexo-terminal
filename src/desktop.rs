@@ -581,6 +581,8 @@ pub fn run() {
             #[cfg(windows)]
             crate::folder_picker::pick_folder,
             #[cfg(windows)]
+            crate::folder_picker::folder_exists,
+            #[cfg(windows)]
             crate::terminal_links::open_terminal_link,
             #[cfg(windows)]
             crate::alerts::agent_alert,

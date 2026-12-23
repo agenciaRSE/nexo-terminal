@@ -5,6 +5,9 @@ import {
   parsePrompt,
   safeCommand,
   folderCommand,
+  addFolder,
+  readFolders,
+  splitFolder,
   emptyPrompt,
   hasBreaks,
   parseAnswer,
@@ -33,6 +36,30 @@ import {
 } from '../ui/logic.ts'
 import { Inbox } from '../ui/inbox.ts'
 import { describeFault } from '../ui/faults.ts'
+
+test('keeps the last folders once each, without reordering the restored ones', () => {
+  let list = addFolder([], 'C:\\dev\\uno')
+  list = addFolder(list, 'C:\\dev\\dos')
+  assert.deepEqual(addFolder(list, 'c:\\DEV\\uno\\'), ['c:\\DEV\\uno\\', 'C:\\dev\\dos'])
+  assert.deepEqual(addFolder(list, 'C:\\dev\\uno', true), list)
+  assert.deepEqual(addFolder(list, 'D:\\', true), [...list, 'D:\\'])
+  for (const path of ['', '~', '..\\x', '/home/a', 'HKCU:\\Software', '\\\\.\\pipe\\x', 'C:\\a\nb'])
+    assert.equal(addFolder(list, path), list)
+  for (let i = 0; i < 40; i++) list = addFolder(list, 'C:\\n\\' + i)
+  assert.equal(list.length, 30)
+  assert.equal(list[0], 'C:\\n\\39')
+  assert.deepEqual(readFolders(JSON.stringify(list)), list)
+  for (const raw of [null, '', '{', '{}', '[1,null]']) assert.deepEqual(readFolders(raw), [])
+  assert.equal(shortcut({ ctrlKey: true, shiftKey: true, altKey: false, key: 'O' }), 'folders')
+})
+
+test('shows the name of a folder apart from its location', () => {
+  assert.deepEqual(splitFolder('C:\\dev\\nexo'), { parent: 'C:\\dev', leaf: 'nexo' })
+  assert.deepEqual(splitFolder('C:\\dev'), { parent: 'C:\\', leaf: 'dev' })
+  assert.deepEqual(splitFolder('C:\\'), { parent: '', leaf: 'C:\\' })
+  assert.deepEqual(splitFolder('\\\\nas\\web'), { parent: '', leaf: '\\\\nas\\web' })
+  assert.deepEqual(splitFolder('\\\\nas\\web\\a'), { parent: '\\\\nas\\web', leaf: 'a' })
+})
 
 test('lists absent sources without inventing calls and skips unmeasured latency', () => {
   const active = [{ name: 'codex' }, { name: 'local' }, { name: 'antigravity' }]

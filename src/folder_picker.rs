@@ -109,6 +109,18 @@ pub(crate) async fn pick_folder(
     .map_err(|_| "No se pudo abrir el selector de carpetas.")?
 }
 
+// Asked only for the entry that the user has chosen, because a network folder
+// may take a while to answer.
+#[tauri::command]
+pub(crate) async fn folder_exists(path: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = Path::new(&path);
+        path.is_absolute() && path.is_dir()
+    })
+    .await
+    .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

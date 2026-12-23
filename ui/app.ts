@@ -139,7 +139,8 @@ async function start() {
       assistant.show(!wasOpen)
       return
     }
-    if (state.page !== 'terminal') state.show('terminal')
+    // Cancelling the list of folders keeps the current view.
+    if (state.page !== 'terminal' && cmd !== 'folders') state.show('terminal')
     workspace.execute(cmd)
   }
   function status() {
@@ -228,8 +229,12 @@ async function start() {
         e.target instanceof HTMLElement &&
         e.target.matches('input,textarea,select') &&
         !e.target.closest('.xterm')
-      if (!cmd || (inForm && !['palette', 'settings', 'assistant'].includes(cmd))) return
-      if (state.page !== 'terminal' && !['palette', 'settings', 'assistant', 'new'].includes(cmd)) return
+      if (!cmd || (inForm && !['palette', 'settings', 'assistant', 'folders'].includes(cmd))) return
+      if (
+        state.page !== 'terminal' &&
+        !['palette', 'settings', 'assistant', 'new', 'folders'].includes(cmd)
+      )
+        return
       e.preventDefault()
       e.stopImmediatePropagation()
       if (!e.repeat || cmd === 'bigger' || cmd === 'smaller') run(cmd)

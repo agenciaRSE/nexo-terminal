@@ -88,7 +88,7 @@ Los modelos entregan texto. Cada versión admite hasta 64 archivos y 512 KiB en 
 - A Claude Code se le pide el modo restringido, sin herramientas ni servidores MCP externos, con las [instrucciones de proyecto](https://code.claude.com/docs/en/memory) en `managed-only` y la [memoria automática desactivada](https://code.claude.com/docs/en/env-vars). Los ajustes se aplican solo al proceso de esa llamada.
 - Antigravity, OpenCode, Kimi Code y DeepSeek Harness reciben el texto por la entrada estándar en una carpeta temporal. Se solicitan [restricciones de herramientas en Antigravity](https://antigravity.google/docs/permissions/), reglas de denegación en OpenCode, un agente sin herramientas en Kimi y un perfil de solo lectura con herramientas desactivadas en DeepSeek Harness. Warp lee el encargo de una habilidad temporal y usa los permisos del perfil indicado por el usuario. Las CLI pueden aplicar sus propias extensiones, instrucciones y políticas de historial.
 - Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
-- Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
+- Las preferencias y las carpetas recientes se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
 - La lista de pestañas abiertas está en `sessions.json`, en la misma carpeta. Contiene el intérprete, la carpeta y el identificador de cada conversación, sin órdenes, títulos ni mensajes.
 - Los arranques, los cierres y los fallos internos se anotan en `nexo.log`, en la misma carpeta, con la hora UTC y la versión. No incluye órdenes, salida de la consola, títulos ni carpetas. Al llegar a 256 KiB pasa a `nexo.old.log`, que sustituye al anterior.
 - El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
@@ -182,7 +182,16 @@ Con [**DeskWidgets 1.9**](https://github.com/agenciaRSE/deskwidgets) en ejecuci�
 
 PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
 
-Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra ubicación en Windows. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
+### Carpetas recientes
+
+**Ctrl + Mayús + O**, la **carpeta de la barra inferior** o la paleta de acciones abren la lista de las últimas 30 carpetas, desde cualquier vista. Escribe para filtrar y usa las flechas.
+
+- **Intro** cambia la carpeta de la pestaña si PowerShell está libre. Si no, abre una pestaña nueva.
+- **Ctrl + Intro** o **+** abren siempre una pestaña nueva. **×** quita la carpeta de la lista.
+- Una carpeta entra en la lista cuando la sesión permanece en ella dos segundos. Tu carpeta personal no se incluye. En CMD, Git Bash y WSL solo cuenta la carpeta inicial.
+- Si la carpeta ya no existe o está en un disco desconectado, Nexo lo indica y la conserva hasta que la quites.
+
+**Elegir otra carpeta…** abre el selector de Windows, que aparece directamente si aún no hay carpetas recientes. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
 
 [Ver una orden de PowerShell con su duración, resultado y salida](capturas/bloques.png)
 
@@ -190,6 +199,7 @@ Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra
 |---|---|
 | Ctrl + K o Ctrl + Mayús + P | Paleta de acciones |
 | Ctrl + Mayús + T | Abrir pestaña |
+| Ctrl + Mayús + O | Carpetas recientes |
 | Ctrl + Tab o Ctrl + Mayús + Tab | Cambiar de pestaña |
 | Arrastrar la pestaña o Ctrl + Mayús + Re Pág / Av Pág | Cambiar el orden de las pestañas. Esc cancela el arrastre |
 | Rueda del ratón sobre las pestañas | Desplazar las que no caben |

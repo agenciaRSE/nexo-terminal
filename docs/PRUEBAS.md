@@ -1,5 +1,14 @@
 # Pruebas de Nexo
 
+## Carpetas recientes en la versión 0.20.0 · 23 de diciembre de 2026
+
+1. Pasa por varias carpetas, con nombres como `beta [2] & 'x'` y `gamma ñ`, y quédate más de dos segundos en cada una. **Ctrl + Mayús + O** las muestra de la última a la primera, sin la actual ni las que solo cruzaste.
+2. Filtra y pulsa Intro: cambia la misma pestaña. Con **Ctrl + Intro** se abre otra. Con `ping` en marcha siempre se abre otra y no aparece **+**.
+3. Borra una carpeta de la lista en el disco y elígela: el diálogo avisa y sigue abierto. **×** la quita.
+4. Desde Analíticas, Esc mantiene la vista. Al reiniciar Nexo, las pestañas recuperadas no cambian el orden.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64, a 1320, 768, 390 y 320 px y sin desbordamiento horizontal. No se probaron carpetas de red.
+
 ## Actualizaciones automáticas en la versión 0.19.0 · 23 de diciembre de 2026
 
 Una compilación de depuración no busca versiones, salvo que reciba `NEXO_QA_UPDATE_URL` (servidor local con las rutas de las releases) y `NEXO_QA_UPDATE_KEY` (clave pública en hexadecimal). Compílala con un número anterior y sirve el paquete firmado de la versión actual.

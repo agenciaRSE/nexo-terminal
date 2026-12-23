@@ -647,6 +647,58 @@ dialog::backdrop {
   background: #303e36;
   color: var(--mint-strong);
 }
+.folder-row {
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 0;
+  border-radius: 6px;
+}
+.folder-main {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px;
+  color: inherit;
+}
+.folder-main:not(:disabled):hover {
+  background: transparent;
+  color: inherit;
+}
+.folder-main > svg,
+.folder-row > .ico {
+  flex-shrink: 0;
+}
+.folder-leaf {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-parent {
+  min-width: 0;
+  color: var(--sub);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.folder-problem {
+  padding: 0 12px;
+}
+.folder-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 9px 12px 3px;
+  color: var(--sub);
+  font-size: 12px;
+  border-top: 1px solid var(--edge);
+}
+.folder-hint span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .empty {
   display: flex;
   flex-direction: column;

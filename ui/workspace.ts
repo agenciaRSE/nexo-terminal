@@ -17,7 +17,8 @@ import {
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
 import { hideAlert, showAlert } from './alerts.ts'
-import { formatTime, markText, moveItem, orderCommand, tabCaption, tabMark } from './logic.ts'
+import { Folders } from './folders.ts'
+import { folderKey, formatTime, markText, moveItem, orderCommand, tabCaption, tabMark } from './logic.ts'
 import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
 import type {
@@ -49,6 +50,8 @@ export class Workspace {
   private tab?: Tab
   private finder = new Finder()
   private alerted = new Set<number>()
+  private folders: Folders
+  private tracked = new WeakMap<Pane, string>()
   private host = $('#panes')
   // Nothing is written until the previous list has been read.
   private stored?: string
@@ -69,6 +72,7 @@ export class Workspace {
   constructor(state: State, events: Callbacks) {
     this.state = state
     this.events = events
+    this.folders = new Folders(state.data.home)
     for (const reached of ['pointerenter', 'focus'])
       this.folder.addEventListener(reached, () => this.describeFolder())
     this.folder.setAttribute('aria-haspopup', 'dialog')
@@ -290,7 +294,26 @@ export class Workspace {
     note('Se permiten hasta 16 sesiones abiertas.')
     return false
   }
-  private async openFolder() {
+  private openFolder() {
+    if (this.folder.disabled) return
+    const current = this.active?.cwd ?? ''
+    if (!this.folders.list.some((f) => folderKey(f) !== folderKey(current))) {
+      void this.pickFolder().catch(note)
+      return
+    }
+    const dialog = this.folders.show(
+      current,
+      !!this.active?.free,
+      (path, fresh) => this.goTo(path, fresh),
+      () => void this.pickFolder().catch(note),
+    )
+    dialog.addEventListener('close', () => this.leaveFolder())
+  }
+  private leaveFolder() {
+    if (this.state.page === 'terminal' && this.active && !$('#workspace').inert) this.focus()
+    else this.folder.focus()
+  }
+  private async pickFolder() {
     const pane = this.active
     const here = !!pane?.free
     if (this.folder.disabled || (!here && !this.hasRoom())) return
@@ -298,20 +321,33 @@ export class Workspace {
     this.folder.disabled = true
     try {
       const path = await invoke<string | null>('pick_folder', { current, here })
-      if (!path) return
-      if (this.state.page !== 'terminal') this.state.show('terminal')
-      if ($('#workspace').inert) this.events.run('assistant')
-      if (here && path === pane.cwd) return
-      // Without a free prompt, start a separate process with a literal cwd.
-      // The current PTY may be running an agent.
-      if (here && pane.changeFolder(path)) return
-      if (here) note('La sesión ya no está libre. La carpeta se abre en una pestaña nueva.')
-      this.add(pane?.shell.id, path)
+      if (path) this.goTo(path, !here, here)
     } finally {
       this.folder.disabled = false
-      if (this.state.page === 'terminal' && this.active && !$('#workspace').inert) this.focus()
-      else this.folder.focus()
+      this.leaveFolder()
     }
+  }
+  private goTo(path: string, fresh: boolean, announced = false) {
+    const pane = this.active
+    if (this.state.page !== 'terminal') this.state.show('terminal')
+    if ($('#workspace').inert) this.events.run('assistant')
+    if (!fresh && pane?.free) {
+      if (path === pane.cwd || pane.changeFolder(path)) return
+    }
+    // Without a free prompt, start a separate process with a literal cwd.
+    // The current PTY may be running an agent.
+    if (announced) note('La sesión ya no está libre. La carpeta se abre en una pestaña nueva.')
+    this.add(pane?.shell.id, path)
+  }
+  // A folder counts once the session stays in it, not while passing through.
+  private track(p: Pane, restored = false) {
+    const cwd = p.cwd
+    if (!p.ready || p.ended || this.tracked.get(p) === cwd) return
+    const first = !this.tracked.has(p)
+    this.tracked.set(p, cwd)
+    window.setTimeout(() => {
+      if (p.cwd === cwd && !p.ended) this.folders.visit(cwd, restored && first)
+    }, 2000)
   }
   private create(tab: Tab, shell: Shell, folder: string, show: boolean, restored?: Start) {
     const p: Pane = new Pane(
@@ -357,6 +393,7 @@ export class Workspace {
         signal: (kind, delivered) => this.signal(tab, p, kind, delivered),
         update: () => {
           if (this.active === p) this.refresh()
+          this.track(p, !!restored && !restored.command)
           this.remember()
         },
         run: (cmd) => this.events.run(cmd),
@@ -475,7 +512,7 @@ export class Workspace {
     const action = p?.free
       ? 'Cambiar la carpeta de esta pestaña'
       : 'Abrir carpeta en una pestaña nueva' + (p ? ' de ' + p.shell.name : '')
-    this.folder.title = p ? kind + ' · ' + p.cwd + '\n' + action : action
+    this.folder.title = (p ? kind + ' · ' + p.cwd + '\n' : '') + action + ' · Ctrl + Mayús + O'
     this.folder.setAttribute('aria-label', p ? action + '. ' + kind + ' ' + p.cwd : action)
   }
   private refresh() {
@@ -576,6 +613,9 @@ export class Workspace {
         break
       case 'shell':
         openDialog(this.state, (s, folder) => this.add(s, folder))
+        break
+      case 'folders':
+        this.openFolder()
         break
       case 'split':
         this.add(p?.shell.id ?? this.state.prefs.shell, this.state.prefs.startupFolder, true)
