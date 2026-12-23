@@ -611,3 +611,18 @@
 .result.running {
   color: var(--mint);
 }
+.bridge[aria-busy='true'] {
+  opacity: 0.7;
+}
+.bridge-agents {
+  margin: 14px 0;
+}
+.bridge-agents .setting-row {
+  border-bottom: 0;
+}
+.bridge-agents .setting-row:last-child {
+  border-bottom: 1px solid var(--edge);
+}
+.bridge-agents .setting-row p:empty {
+  display: none;
+}

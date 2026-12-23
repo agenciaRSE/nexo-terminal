@@ -34,6 +34,7 @@ import {
   tabMark,
   imagePasteKey,
   terminalMessage,
+  bridgeOffer,
 } from '../ui/logic.ts'
 import { Inbox } from '../ui/inbox.ts'
 import { describeFault } from '../ui/faults.ts'
@@ -560,4 +561,16 @@ test('una sesión nueva hereda la carpeta de la seleccionada', () => {
   assert.equal(inheritedFolder({ cwd: 'C:\\a', session: {} }, startup), 'C:\\a')
   for (const cwd of ['HKLM:\\SOFTWARE', '\\\\servidor\\x', '~', ''])
     assert.equal(inheritedFolder({ cwd }, startup), startup)
+})
+
+test('Puente se ofrece una vez y nunca encima de otra instalación', () => {
+  const agent = (provider, link) => ({ provider, link, problem: null })
+  const fresh = [agent('claude', 'off'), agent('opencode', 'blocked'), agent('codex', 'off')]
+  assert.deepEqual(bridgeOffer(fresh, false), ['claude', 'codex'])
+  assert.deepEqual(bridgeOffer(fresh, true), [])
+  assert.deepEqual(bridgeOffer([], false), [])
+  for (const link of ['on', 'external'])
+    assert.deepEqual(bridgeOffer([...fresh, agent('kimi', link)], false), [])
+  assert.equal(readSettings(null).bridgeAsked, false)
+  assert.equal(readSettings('{"bridgeAsked":true}').bridgeAsked, true)
 })

@@ -25,6 +25,7 @@ import { team } from './team.ts'
 import { settings } from './settings.ts'
 import { palette } from './palette.ts'
 import { shortcut } from './logic.ts'
+import { offerBridge } from './bridge.ts'
 import { watchFaults } from './faults.ts'
 import { watchOrders } from './orders.ts'
 import { watchUpdates } from './updates.ts'
@@ -257,6 +258,7 @@ async function start() {
     () => workspace.room,
     (order) => workspace.order(order),
   )
+  await offerBridge(state)
 }
 
 start().catch((e) => {

@@ -42,6 +42,8 @@ struct Desktop {
     #[cfg(windows)]
     updates: std::path::PathBuf,
     #[cfg(windows)]
+    bridge: Arc<crate::bridge::Bridge>,
+    #[cfg(windows)]
     worker: crate::live::Worker,
     #[cfg(windows)]
     history: Arc<std::sync::Mutex<crate::live::History>>,
@@ -126,6 +128,27 @@ fn open_new_version(state: State<'_, Desktop>) -> Result<(), String> {
     crate::update::relaunch().map_err(public)?;
     state.journal.write("reinicio", "");
     Ok(())
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn bridge_agents(state: State<'_, Desktop>) -> Result<Vec<crate::bridge::Agent>, String> {
+    let bridge = state.bridge.clone();
+    tauri::async_runtime::spawn_blocking(move || bridge.agents())
+        .await
+        .map_err(public)
+}
+#[cfg(windows)]
+#[tauri::command]
+async fn set_bridge(
+    state: State<'_, Desktop>,
+    providers: Vec<crate::router::Provider>,
+    on: bool,
+) -> Result<Vec<crate::bridge::Agent>, String> {
+    let bridge = state.bridge.clone();
+    tauri::async_runtime::spawn_blocking(move || bridge.set(&providers, on))
+        .await
+        .map_err(public)
 }
 
 #[tauri::command]
@@ -521,6 +544,17 @@ pub fn run() {
                     let _ = handle.emit("terminal-usage", event);
                 })
             };
+            #[cfg(windows)]
+            let bridge = {
+                let bridge = Arc::new(crate::bridge::Bridge::system());
+                let (worker, journal) = (bridge.clone(), journal.clone());
+                std::thread::spawn(move || {
+                    if let Err(e) = worker.refresh() {
+                        journal.write("puente-sin-actualizar", &format!("{e:#}"));
+                    }
+                });
+                bridge
+            };
             let library = app.path().document_dir().unwrap_or(folder.clone());
             #[cfg(debug_assertions)]
             let library = std::env::var_os("NEXO_QA_HOME")
@@ -551,6 +585,8 @@ pub fn run() {
                 #[cfg(windows)]
                 updates: folder.join("updates"),
                 sessions: Arc::new(Sessions::open(&folder)),
+                #[cfg(windows)]
+                bridge,
                 #[cfg(windows)]
                 worker,
                 #[cfg(windows)]
@@ -595,6 +631,10 @@ pub fn run() {
             open_new_version,
             #[cfg(windows)]
             check_update,
+            #[cfg(windows)]
+            bridge_agents,
+            #[cfg(windows)]
+            set_bridge,
             saved_sessions,
             save_sessions,
             take_orders,

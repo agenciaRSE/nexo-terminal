@@ -1,0 +1,19 @@
+[package]
+name = "puente"
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Buzón local para que los agentes de este equipo se comuniquen entre sí"
+authors = ["agenciaRSE"]
+license = "MIT"
+repository = "https://github.com/agenciaRSE/nexo-terminal"
+publish = false
+
+[dependencies]
+getrandom = "0.4"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+
+[dev-dependencies]
+tempfile = "3"

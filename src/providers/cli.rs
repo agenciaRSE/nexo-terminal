@@ -190,7 +190,9 @@ pub(super) async fn process(
     prompt: &str,
     send: &mut impl FnMut(&str),
 ) -> Result<Answer> {
+    // A one-shot consultation is not a session that other agents can write to.
     process
+        .env("PUENTE_DISABLE_HOOKS", "1")
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

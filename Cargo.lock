@@ -1804,7 +1804,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexo-terminal"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -2310,6 +2310,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "puente"
+version = "1.2.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2620,6 +2631,8 @@ version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",

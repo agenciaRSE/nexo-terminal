@@ -1,5 +1,17 @@
 # Pruebas de Nexo
 
+## Comunicación entre agentes en la versión 0.22.0 · 23 de diciembre de 2026
+
+En una compilación de depuración, `NEXO_QA_HOME` lleva también a esa carpeta la configuración de los agentes, y `NEXO_QA_AGENTS=claude,codex` indica cuáles se dan por instalados.
+
+1. Con un perfil nuevo aparece la tarjeta con los agentes marcados. Antes de pulsar **Activar** no debe haber cambiado ningún archivo. Desmarca uno y comprueba que sigue igual.
+2. En Ajustes, cambia un agente y después el interruptor general. Al desactivar todo, los archivos vuelven a ser idénticos a los de partida. Al reiniciar no vuelve a preguntar.
+3. Con otra instalación de Puente, no aparece la tarjeta y Ajustes muestra **Activo**, sin interruptor.
+
+`puente/tests/interop.py` enfrenta el programa incluido con la edición de Python: protocolo, avisos de los cinco clientes, reservas y reactivación de Claude Code. Las pruebas de `src/bridge` cubren rutas con espacios, archivos con comentarios, cambios posteriores de Codex, la vuelta atrás si algo falla y la actualización con sesiones abiertas.
+
+Se probaron Claude Code, Codex, OpenCode 1 y 2 y Kimi Code reales, en perfiles temporales y con un proveedor simulado: reciben las ocho herramientas y Claude Code y Codex completan un mensaje, su confirmación y la respuesta. Con Antigravity se comprobaron los archivos y los avisos, no una conversación real.
+
 ## Carpeta de las pestañas nuevas en la versión 0.21.0 · 23 de diciembre de 2026
 
 1. Cambia de carpeta en una pestaña y pulsa **+**. La nueva empieza en ella, también con nombres como `Proyecto d'or & [2]`. `Get-Location` debe devolver la misma ruta.

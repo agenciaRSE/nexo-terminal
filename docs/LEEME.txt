@@ -28,6 +28,7 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 26. En Analíticas, pulsa la cabecera de una columna para ordenar la tabla. La flecha indica el orden activo.
 27. Nexo busca versiones nuevas en GitHub al abrirse y cada 6 horas, las descarga, comprueba su firma y las deja listas en su carpeta. La barra inferior lo indica. Pulsa Reiniciar y confirma para usarla, o sigue trabajando y se abrirá la próxima vez. Puedes desactivarlo en Ajustes, en Actualizar automáticamente, y buscar a mano con Buscar ahora. Si algo falla, los arranques y los fallos internos están en %LOCALAPPDATA%\com.agenciarse.nexo\nexo.log, sin órdenes ni salida de la consola.
 28. En PowerShell, al abrir comillas se añaden las de cierre después del cursor. Puedes desactivarlo en Ajustes, en Cerrar las comillas.
+29. Con Puente, Claude Code, Codex, Antigravity, OpenCode y Kimi Code pueden enviarse mensajes y reservar archivos si trabajan en la misma carpeta. Nexo lo ofrece la primera vez y no cambia nada sin tu permiso. En Ajustes, en Comunicación entre agentes, lo activas o desactivas entero o por agente. Desactívalo antes de borrar Nexo.
 
 Modelos locales
 

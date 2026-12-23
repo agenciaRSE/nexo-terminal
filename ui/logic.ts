@@ -1,5 +1,6 @@
 import type {
   Activity,
+  BridgeAgent,
   CommandBlock,
   Conversation,
   Exchange,
@@ -239,6 +240,7 @@ export function readSettings(raw: string | null): Settings {
     closeQuotes: val.closeQuotes !== false,
     tabs: val.tabs === 'side' ? 'side' : 'top',
     notify: val.notify !== false,
+    bridgeAsked: val.bridgeAsked === true,
     renderer: val.renderer === 'dom' ? 'dom' : 'auto',
     fontSize: int('fontSize', 11, 24, 14),
     scrollback: int('scrollback', 1000, 50000, 10000),
@@ -249,6 +251,11 @@ export function readSettings(raw: string | null): Settings {
         ? (val.provider as Provider)
         : null,
   }
+}
+/** Offer Puente once, and only for agents that nobody has connected yet. */
+export function bridgeOffer(agents: BridgeAgent[], asked: boolean): Provider[] {
+  if (asked || agents.some((a) => a.link === 'on' || a.link === 'external')) return []
+  return agents.filter((a) => a.link === 'off').map((a) => a.provider)
 }
 // Codex reports a pending question only in its title, blinking between both signs.
 const asking = /^\[ [!.] \] Action Required(?:\s*[|·:-]\s*)?/

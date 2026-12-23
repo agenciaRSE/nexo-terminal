@@ -53,21 +53,23 @@ export function notices(target) {
       terms(path),
     )
   }
-  const lines = run('cargo', [
-    'tree',
-    '--locked',
-    '--offline',
-    '--target',
-    target,
-    '--features',
-    'desktop',
-    '--prefix',
-    'none',
-    '--format',
-    '{p}|{l}|{r}',
-    '-e',
-    'normal',
-  ]).split(/\r?\n/)
+  const tree = (...which) =>
+    run('cargo', [
+      'tree',
+      '--locked',
+      '--offline',
+      '--target',
+      target,
+      ...which,
+      '--prefix',
+      'none',
+      '--format',
+      '{p}|{l}|{r}',
+      '-e',
+      'normal',
+    ]).split(/\r?\n/)
+  // Puente travels inside the executable with its own dependencies.
+  const lines = [...tree('--features', 'desktop'), ...tree('--package', 'puente')]
   const entries = new Set()
   for (const line of lines) {
     const [label, license] = line.replace(/ \(\*\)$/, '').split('|')

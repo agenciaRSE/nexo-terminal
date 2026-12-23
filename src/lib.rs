@@ -3,6 +3,8 @@ pub mod agents;
 #[cfg(all(windows, feature = "desktop"))]
 mod alerts;
 pub mod analytics;
+#[cfg(all(windows, feature = "desktop"))]
+mod bridge;
 #[cfg(feature = "desktop")]
 mod desktop;
 #[cfg(all(windows, feature = "desktop"))]

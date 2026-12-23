@@ -84,7 +84,35 @@ fn codex_models(raw: &Value) -> Vec<Model> {
         .collect()
 }
 
-fn codex_home() -> PathBuf {
+/// Command-line agents that a terminal of this computer can open.
+#[cfg(feature = "desktop")]
+pub(crate) fn agents() -> Vec<Provider> {
+    let mut list = vec![];
+    if claude_exe().is_some() {
+        list.push(Provider::Claude);
+    }
+    if codex_exe().is_some() {
+        list.push(Provider::Codex);
+    }
+    #[cfg(windows)]
+    list.extend(clients::installed().into_iter().map(|(p, _)| p));
+    list
+}
+fn codex_exe() -> Option<PathBuf> {
+    paths::program("codex.exe").or_else(|| {
+        let exe = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join(r"Programs\OpenAI\Codex\bin\codex.exe");
+        exe.is_file().then_some(exe)
+    })
+}
+pub(crate) fn claude_exe() -> Option<PathBuf> {
+    paths::program("claude.exe").or_else(|| {
+        let exe = paths::home().join(".local/bin/claude.exe");
+        exe.is_file().then_some(exe)
+    })
+}
+
+pub(crate) fn codex_home() -> PathBuf {
     std::env::var_os("CODEX_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -131,18 +159,11 @@ impl Catalog {
             port: 11434,
             ..Default::default()
         };
-        catalog.codex = paths::program("codex.exe").or_else(|| {
-            let exe = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                .join(r"Programs\OpenAI\Codex\bin\codex.exe");
-            exe.is_file().then_some(exe)
-        });
+        catalog.codex = codex_exe();
         if catalog.codex.is_some() {
             catalog.models.extend(codex_cache())
         }
-        catalog.claude = paths::program("claude.exe").or_else(|| {
-            let exe = paths::home().join(".local/bin/claude.exe");
-            exe.is_file().then_some(exe)
-        });
+        catalog.claude = claude_exe();
         if catalog.claude.is_some() {
             for (id, tier) in [
                 ("haiku", Tier::Quick),

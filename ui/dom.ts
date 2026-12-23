@@ -156,3 +156,11 @@ export function empty(title: string, detail: string, glyph: IconNode, ...childre
 export function heading(title: string, subtitle: string, actions?: HTMLElement) {
   return el('div', 'page-heading', el('div', '', el('h1', '', title), el('p', '', subtitle)), actions)
 }
+export function row(title: string, description: string, control: HTMLElement) {
+  return el(
+    'div',
+    'setting-row',
+    el('div', '', el('strong', '', title), el('p', '', description)),
+    control,
+  )
+}

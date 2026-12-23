@@ -140,7 +140,11 @@ export type Settings = {
   closeQuotes: boolean
   tabs: 'top' | 'side'
   notify: boolean
+  bridgeAsked: boolean
 }
+/** `external` belongs to another installation of Puente. `blocked` cannot be changed safely. */
+export type BridgeLink = 'on' | 'off' | 'external' | 'blocked'
+export type BridgeAgent = { provider: Provider; link: BridgeLink; problem: string | null }
 export type CommandBlock = { command: string; cwd: string; duration: number; error: boolean }
 export type Page = 'terminal' | 'agents' | 'compare' | 'analytics' | 'settings'
 export type Order = { id: string; agent: string; folder: string; file: string }

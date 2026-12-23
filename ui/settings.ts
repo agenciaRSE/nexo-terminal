@@ -1,19 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import { Database, RefreshCw, ShieldCheck, Trash2 } from 'lucide'
-import { $, button, confirmDialog, el, heading, icon, note, select, toggle } from './dom.ts'
+import { bridgeGroup } from './bridge.ts'
+import { $, button, confirmDialog, el, heading, icon, note, row, select, toggle } from './dom.ts'
 import { modelName, providers, tiers } from './meta.ts'
 import type { State } from './state.ts'
 import type { Provider, Settings } from './types.ts'
 import { findUpdate } from './updates.ts'
 
-function row(title: string, description: string, control: HTMLElement) {
-  return el(
-    'div',
-    'setting-row',
-    el('div', '', el('strong', '', title), el('p', '', description)),
-    control,
-  )
-}
 export function settings(state: State) {
   const prefs = state.prefs
   const root = el('div', 'page-body')
@@ -249,6 +242,8 @@ export function settings(state: State) {
     ),
     el('h2', 'group-label', 'Terminal'),
     terminal,
+    el('h2', 'group-label', 'Comunicación entre agentes'),
+    bridgeGroup(state),
     el('h2', 'group-label', 'Actualizaciones'),
     el(
       'div',

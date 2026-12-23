@@ -38,6 +38,10 @@ En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) con
 
 ![Bloques de comandos con una orden correcta y otra fallida](docs/capturas/bloques.png)
 
+### Agentes que se comunican entre sí
+
+Nexo incluye [Puente](https://github.com/agenciaRSE/agent-bridge), un buzón local para que Claude Code, Codex, Antigravity, OpenCode y Kimi Code se envíen mensajes y reserven archivos cuando trabajan en la misma carpeta. Nexo lo ofrece la primera vez, con los agentes que detecta ya marcados, y no toca nada hasta que pulsas **Activar**. En **Ajustes → Comunicación entre agentes** se activa o desactiva entero o por agente. No necesita Python ni otro programa.
+
 ### Avisos de los agentes
 
 Una pestaña se marca en verde cuando el agente termina, en rojo si el turno falla y en ámbar cuando espera tu respuesta. Si no la tienes a la vista, Nexo muestra una tarjeta o una notificación de Windows que abre esa sesión.
@@ -139,6 +143,7 @@ Cualquier otro programa de consola funciona también en una pestaña normal. Los
 - **Sin credenciales.** Nexo no lee ni copia las claves de los clientes.
 - **Métricas sin contenido.** La base local guarda fechas, modelo, duración, consumo y votos. No incluye preguntas, respuestas ni salida de la consola.
 - **Historiales de otras aplicaciones.** Analíticas los lee en modo de solo lectura y mantiene las cifras en memoria.
+- **Configuración de tus agentes.** Nexo solo la cambia si activas Puente. Guarda antes una copia, añade su entrada y al desactivarlo quita solo lo suyo. Los mensajes entre agentes quedan en una base local, sin cifrar, y se borran a los 30 días.
 - **Comparaciones en disco.** La tarea, el adjunto y los resultados de Comparar sí se guardan, en tu carpeta Documentos, hasta que los borres.
 - **Vista previa aislada.** Las páginas generadas por un modelo se ejecutan en un marco sin acceso a Nexo ni a tus archivos, aunque pueden cargar recursos por HTTPS. Revisa el código antes de abrirlo fuera.
 - **Encargos externos.** Otra aplicación de tu usuario puede pedir que se abra un agente en una carpeta con un texto. No admite órdenes y el agente arranca con los permisos en modo manual.
@@ -149,6 +154,8 @@ Cualquier otro programa de consola funciona también en una pestaña normal. Los
 | `sessions.json` | Pestañas abiertas: intérprete, carpeta e identificador de conversación |
 | `EBWebView` | Perfil local de WebView2, con las preferencias y las últimas 30 carpetas |
 | `nexo.log` | Arranques, cierres y fallos internos, sin órdenes ni salida |
+
+Con Puente activado, `%LOCALAPPDATA%\Puente` contiene el programa y las copias de configuración (`nexo`) y el buzón (`state`).
 
 Nexo pide a cada cliente un modo sin herramientas o de solo lectura para sus consultas, pero no es una máquina virtual. Las órdenes que escribes en la terminal, y los agentes que abres en ella, actúan con los permisos de tu usuario. Más información en [Conversación y privacidad](docs/MANUAL.md#conversación-y-privacidad).
 
@@ -182,6 +189,7 @@ ui/  TypeScript y xterm.js  ──  Tauri 2 (WebView2)  ──  src/  Rust
 | `src/live/` | Lectura de historiales y estado de los agentes en curso |
 | `src/analytics.rs` | Base local y cálculo de las métricas |
 | `src/updater.rs`, `src/update.rs` | Descarga, firma e instalación de versiones nuevas, y reinicio |
+| `src/bridge/`, `puente/` | Conexión de los agentes con Puente, y el programa que va dentro de `Nexo.exe` |
 | `src/preview.rs`, `src/library.rs` | Vista previa aislada y comparaciones guardadas |
 | `ui/` | Interfaz, sin marco de trabajo |
 | `tests/`, `qa/` | Pruebas de Rust y de interfaz, con un proveedor simulado |
@@ -227,6 +235,7 @@ npm.cmd run format:check
 npm.cmd test
 cargo test --locked --all-targets --features desktop -- --test-threads=2
 cargo clippy --locked --all-targets --features desktop -- -D warnings
+cargo test --locked --package puente
 ```
 
 Las pruebas de agentes usan procesos locales y respuestas de protocolo controladas. No necesitan una suscripción. Véanse la [guía de pruebas](docs/PRUEBAS.md) y las [mediciones de rendimiento](docs/RENDIMIENTO.md).
@@ -239,6 +248,7 @@ Las pruebas de agentes usan procesos locales y respuestas de protocolo controlad
 - Al reabrir Nexo no se recuperan la salida anterior ni los procesos en marcha.
 - Analíticas depende de los archivos que guarda cada cliente. Un cambio de formato puede dejar datos sin leer hasta actualizar Nexo.
 - El coste es el que comunica cada cliente y puede diferir de la factura.
+- Con Puente, solo Claude Code se reactiva solo al recibir un mensaje. Los demás agentes lo ven en su siguiente turno o al consultar el buzón.
 - Comparar trabaja con texto. No genera imágenes ni vídeo.
 
 ## Documentación

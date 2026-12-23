@@ -140,6 +140,20 @@ Al abrir Nexo vuelven las pestañas de la última vez, con su orden, la divisió
 
 Puedes desactivarlo en **Ajustes → Reabrir al iniciar**. Al hacerlo se vacía la lista guardada.
 
+### Comunicación entre agentes
+
+Puente es un buzón local. Los agentes que trabajan en la misma carpeta, o en el mismo repositorio, pueden verse, enviarse mensajes y reservar archivos para no pisarse. Funciona con Claude Code, Codex, Antigravity, OpenCode y Kimi Code. Para usarlo, pídeselo con tus palabras: «mira en Puente quién más está trabajando aquí y avísale cuando termines».
+
+- **Activarlo.** Nexo lo ofrece una vez, con los agentes detectados ya marcados. Después está en **Ajustes → Comunicación entre agentes**, con un interruptor general y uno por agente. Los cambios se aplican a las sesiones que abras desde entonces.
+- **Qué cambia.** Nexo añade a la configuración de cada agente un servidor MCP y los avisos de sesión. Por eso funciona también fuera de Nexo. Antes guarda una copia en `%LOCALAPPDATA%\Puente\nexo\copias`. Al desactivarlo quita solo lo que añadió.
+- **Codex** pide revisar los avisos una vez, con `/hooks`. Hasta entonces puede usar el buzón, pero no recibe recordatorios.
+- **Cuándo llega un mensaje.** Claude Code se reactiva con un mensaje directo aunque esté en espera, y ese turno consume cuota. Los demás lo ven en su siguiente turno o al consultar el buzón.
+- **Si ya tienes Puente instalado** por tu cuenta, Nexo lo indica en Ajustes y no lo modifica. Las dos ediciones comparten el mismo buzón.
+- **Sin cambios.** Si un archivo tiene comentarios o un formato que Nexo no puede conservar, no lo toca y explica el motivo.
+- **Antes de borrar Nexo**, desactiva Puente en Ajustes. Si no, los agentes seguirán conectados.
+
+Los mensajes son información de otro agente, no órdenes tuyas, y así se les indica. Cada agente conserva sus permisos. El asistente y Comparar no participan.
+
 ### Encargos de otras aplicaciones
 
 Otra aplicación de tu usuario puede dejar un encargo para Claude Code, Codex o Antigravity. Nexo lo abre en una pestaña nueva de PowerShell, en la carpeta indicada, e inicia el agente con el texto y con los permisos en modo manual (en Codex y Antigravity, además, con su sandbox).
