@@ -6,6 +6,7 @@ import {
   switchProvider,
   suggest,
   validateComparison,
+  formChoices,
   projectPaths,
   lineChanges,
   answerFiles,
@@ -136,4 +137,19 @@ test('the preview starts at the main page and skips sources that need a build', 
   const vite = file('index.html', '<script type="module" src="/src/main.tsx"></script>')
   assert.deepEqual(previewPages([vite, file('src/main.tsx')]), [])
   assert.deepEqual(previewPages([file('b.svg'), file('a.svg'), file('x.js')]), ['a.svg', 'b.svg'])
+})
+
+test('a saved comparison brings back up to four different sessions', () => {
+  const saved = ['a', 'a', 'b', 'c', 'd', 'e'].map((id) => ({ agent: 'code', model: 'codex:' + id }))
+  const back = formChoices(saved, null)
+  assert.deepEqual(
+    back.map((c) => c.model),
+    ['codex:a', 'codex:b', 'codex:c', 'codex:d'],
+  )
+  assert.notEqual(back[0], saved[0])
+  const mixed = [
+    { agent: 'code', model: 'claude:c' },
+    { agent: 'code', model: 'codex:a' },
+  ]
+  assert.deepEqual(formChoices(mixed, 'codex'), [mixed[1]])
 })

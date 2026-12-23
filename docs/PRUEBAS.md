@@ -1,5 +1,11 @@
 # Pruebas de Nexo
 
+## Editar una comparación guardada en la versión 0.18.1 · 23 de diciembre de 2026
+
+1. Con un borrador en el formulario, abre una comparación guardada y pulsa **Editar tarea**. Aparecen su tarea, adjunto, formato y sesiones. ↑ recupera el borrador.
+2. Cambia el texto, pulsa **Ver resultados** y vuelve a **Editar tarea**. Se conserva lo cambiado.
+3. **Añadir otro modelo**, en la cabecera de los resultados, suma una versión también en una comparación guardada.
+
 ## Vista previa, guardado y continuación en la versión 0.18.0 · 23 de diciembre de 2026
 
 El simulador `qa/provider.mjs` corta la primera respuesta de `prueba:1b` si la tarea contiene `CUT` y entrega una página hostil si contiene `HOSTIL`.

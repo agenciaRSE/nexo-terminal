@@ -5,6 +5,7 @@ import { PromptHistory } from './prompt-history.ts'
 import { agents, modelName, providers, roleIcon, roles } from './meta.ts'
 import {
   allowedModels,
+  formChoices,
   providerChoices,
   switchProvider,
   suggest,
@@ -30,6 +31,7 @@ export class CompareForm {
   private sessions = el('div', 'compare-rows')
   private error = el('p', 'warn')
   private output: Brief['output'] = 'project'
+  private drawFormat: () => void
   private launch = button('Comparar', () => this.submit(), 'primary', ArrowRight)
   private cost = el('small')
   private start: (brief: Brief, targets: Target[]) => Promise<void>
@@ -67,6 +69,7 @@ export class CompareForm {
       b.dataset.format = key
       format.append(b)
     }
+    this.drawFormat = draw
     draw()
     this.prompt.rows = 4
     this.prompt.maxLength = 16384
@@ -127,6 +130,20 @@ export class CompareForm {
   }
   remember(text: string) {
     this.prompts.remember(text)
+  }
+  /** Brings back the task and the sessions of a saved comparison. */
+  fill(brief: Brief, choices: Choice[]) {
+    // An unsent draft stays one arrow away.
+    this.prompts.remember(this.prompt.value.trim())
+    this.prompts.remember(brief.prompt)
+    this.prompt.value = brief.prompt
+    this.context = brief.context
+    this.output = brief.output
+    this.choices = formChoices(choices, this.state.prefs.provider)
+    this.customized = true
+    this.drawFormat()
+    this.drawAttachment()
+    this.refresh()
   }
   clear() {
     this.prompts.clear()

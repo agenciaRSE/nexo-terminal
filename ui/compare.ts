@@ -39,6 +39,8 @@ export class Compare {
   private page = el('div', 'page-body')
   private cards: ResultCard[] = []
   private brief?: Brief
+  /** Comparison whose task is in the form. A saved one only gets there on request. */
+  private drafted = ''
   private view: View = { mode: 'preview', path: '', device: 'desktop' }
   private files = el('div', 'compare-paths')
   private grid = el('div', 'compare-grid')
@@ -78,6 +80,16 @@ export class Compare {
   private open(path: string) {
     this.state.show('terminal')
     this.workspace.add(undefined, path)
+  }
+  private editTask() {
+    if (this.brief && this.drafted !== this.archive.id) {
+      this.form.fill(
+        this.brief,
+        this.choices.filter((c) => c.model),
+      )
+      this.drafted = this.archive.id
+    }
+    this.edit()
   }
   private edit() {
     const back = this.cards.length
@@ -134,6 +146,7 @@ export class Compare {
     this.brief = brief
     this.form.remember(brief.prompt)
     this.archive.start(brief)
+    this.drafted = this.archive.id
     this.view = { ...this.view, mode: 'preview', path: '' }
     this.cards = targets.map((target, i) => this.card(i, target))
     this.results()
@@ -186,7 +199,7 @@ export class Compare {
     const models = allowedModels(this.state.data.models, this.state.prefs.provider)
     const picked = await pickSession(
       this.state,
-      'Añadir sesión',
+      'Añadir otro modelo',
       'Añadir',
       this.choices,
       suggest(this.choices, models),
@@ -346,10 +359,10 @@ export class Compare {
         button('Detener todas', () => Promise.all(pending.map((c) => c.cancel())), 'secondary', Square),
       )
     if (this.cards.length && this.cards.length < LETTERS.length)
-      this.actions.append(button('Añadir sesión', () => this.add(), 'secondary', Plus))
+      this.actions.append(button('Añadir otro modelo', () => this.add(), 'secondary', Plus))
     if (!pending.length && !this.running)
       this.actions.append(
-        button('Editar tarea', () => this.edit(), 'secondary', ArrowLeft),
+        button('Editar tarea', () => this.editTask(), 'secondary', ArrowLeft),
         button('Nueva comparación', () => this.reset(), 'secondary', Plus),
       )
     this.archive.draw()
@@ -372,6 +385,7 @@ export class Compare {
     this.files.replaceChildren()
     this.grid.replaceChildren()
     this.brief = undefined
+    this.drafted = ''
     this.form.clear()
     this.edit()
   }

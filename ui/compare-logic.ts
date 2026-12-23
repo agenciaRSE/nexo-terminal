@@ -56,6 +56,15 @@ export function suggest(choices: Choice[], models: Model[]): Choice {
   return { agent: 'code', model: '' }
 }
 
+/** Sessions of a saved comparison that fit the form: up to four, none repeated. */
+export function formChoices(choices: Choice[], provider: Provider | null): Choice[] {
+  return choices
+    .filter((c) => !provider || c.model.startsWith(provider + ':'))
+    .filter((c, i, all) => all.findIndex((o) => o.agent === c.agent && o.model === c.model) === i)
+    .slice(0, 4)
+    .map((c) => ({ ...c }))
+}
+
 export function validateComparison(choices: Choice[], models: Model[], prompt: string) {
   if (choices.length < 2 || choices.length > 4) return 'Elige entre dos y cuatro sesiones.'
   if (choices.some((c) => !models.some((m) => !m.unavailable && m.key === c.model)))
