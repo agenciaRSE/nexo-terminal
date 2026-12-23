@@ -1,234 +1,179 @@
 # Nexo Terminal
 
-Terminal de escritorio para Windows con un motor en Rust, cinco agentes y estadísticas locales de uso. La terminal funciona sin conexión y sin iniciar sesión. El asistente usa los proveedores que tengas configurados en el equipo.
+Terminal de escritorio para Windows pensada para trabajar con agentes de IA. Abre Claude Code, Codex, Antigravity y otros clientes en pestañas, te avisa cuando terminan o esperan respuesta, compara modelos con la misma tarea y mide el uso en tu propio equipo.
 
-![Pantalla de inicio de Nexo](docs/capturas/terminal.png)
+El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría. La interfaz está en español.
 
-## Empezar
+![Terminal de Nexo con el asistente a la derecha](docs/capturas/terminal.png)
 
-1. Elige el paquete para **ARM64** o **x64**, extrae el ZIP y abre `Nexo.exe`. Se necesita Windows con ConPTY y WebView2 Runtime. El paquete es portátil y carece de firma de código.
-2. Escribe una orden en PowerShell. Con `Ctrl + Mayús + H` puedes revisar los bloques recientes. Si una orden falla, **Diagnosticar** abre una vista editable de lo que se adjuntará.
-3. En **Agentes → Probar asignación** puedes probar el selector sin enviar la pregunta a un proveedor. Incluso si no hay modelos instalados, Nexo te propone el especialista y el nivel de capacidad. Por ejemplo, prueba con *Revisa este cambio de Rust y busca regresiones*.
-4. Abre **Ajustes** para comprobar los modelos detectados. En **Terminal → Asistente**, revisa la propuesta antes de pulsar Intro. El selector permite elegir otro especialista, fijar un modelo o pedir una segunda opinión.
-5. En **Comparar**, escribe la tarea una vez y elige el agente, el proveedor y el modelo de cada sesión. Puedes comparar entre dos y cuatro respuestas o proyectos.
-6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. **Todo el equipo** recupera los turnos interactivos del historial local, incluso al abrir Nexo por primera vez.
+## Índice
 
-Los paquetes se generan en `release/`. Este repositorio conserva el código, la configuración, las pruebas y el proceso de compilación. Los binarios generados no se incluyen en el historial de Git.
+- [Qué hace](#qué-hace)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Primeros pasos](#primeros-pasos)
+- [Proveedores compatibles](#proveedores-compatibles)
+- [Privacidad y seguridad](#privacidad-y-seguridad)
+- [Configuración avanzada](#configuración-avanzada)
+- [Arquitectura](#arquitectura)
+- [Desarrollo](#desarrollo)
+- [Limitaciones conocidas](#limitaciones-conocidas)
+- [Documentación](#documentación)
 
-### Proveedores
+## Qué hace
 
-Al arrancar, Nexo consulta en paralelo las instalaciones compatibles, los catálogos de las CLI y los servidores locales. En **Comparar → Sesiones** puedes cambiar de proveedor en cada fila. La cifra indica cuántas opciones puedes elegir. **Configurar** indica una instalación pendiente y explica qué falta. Pulsa **Detectar de nuevo** después de iniciar sesión, arrancar un servidor o conectar un disco con modelos. Si desaparece una elección manual, se conserva marcada para que elijas otra.
+### Terminal
 
-| Proveedor | Requisito | Detección |
-|---|---|---|
-| [Codex](https://developers.openai.com/codex/noninteractive/) | `codex.exe` con sesión iniciada | Catálogo visible de `models_cache.json`. Si falta, se usa la selección predeterminada de la CLI |
-| [Claude Code](https://code.claude.com/docs/en/cli-reference) | `claude.exe` con sesión iniciada | Alias Haiku, Sonnet y Opus |
-| [Antigravity](https://antigravity.google/docs/cli/headless/) | `agy.exe` | Modelos y niveles de esfuerzo de `agy models` |
-| [OpenCode](https://opencode.ai/docs/permissions/) | Ejecutable nativo o instalación npm de Windows | Consulta `models`. Si conviven ambas versiones, da prioridad a `opencode2.exe` |
-| [Kimi Code](https://moonshotai.github.io/kimi-code/en/reference/kimi-command) | Kimi Code de Node.js, incluida la instalación de `kimi2` | Alias de `[models]` en `~/.kimi-code/config.toml` o en `KIMI_CODE_HOME`. Con una instalación nueva inicia sesión en Kimi y vuelve a detectar |
-| DeepSeek Harness | `dsh.exe` o la instalación de escritorio de Windows | Proveedor y modelo predeterminados del perfil `headless`. Comprueba el destino otra vez antes de enviar |
-| [Warp](https://docs.warp.dev/agents/cli/oz-cli/) | Oz o Warp para Windows | Lee `model list`. Para enviar se debe indicar en `NEXO_WARP_PROFILE` el ID de un perfil de texto sin acceso a archivos, comandos ni MCP. Comprueba los permisos del perfil en Warp |
-| Locales | Archivos GGUF con `llama-server.exe` o un servidor de chat compatible | Archivos descargados en este equipo y modelos de `/v1/models` en la interfaz local |
-| [Ollama](https://docs.ollama.com/api/chat) | Servicio local y un modelo descargado por el usuario | Consulta [`/api/tags`](https://docs.ollama.com/api/tags) en `127.0.0.1:11434` y comprueba la capacidad `completion` en [`/api/show`](https://docs.ollama.com/api-reference/show-model-details) |
+- **PowerShell, PowerShell 7, CMD, Git Bash y WSL**, con hasta 16 sesiones y dos paneles por pestaña.
+- **Bloques de comandos** en PowerShell, con carpeta, duración, resultado y salida. Si una orden falla, **Diagnosticar** prepara la consulta y puedes editarla antes de enviarla.
+- **Pestañas arriba o en una barra lateral**, que se reordenan arrastrando y muestran el nombre de la sesión del agente.
+- **Reapertura al iniciar.** Vuelven las pestañas, los paneles y las carpetas. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes.
+- **Cambio de carpeta** desde la barra inferior. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
+- **Edición cómoda.** Selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
+- **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.
 
-La detección consulta catálogos sin enviar la tarea. Las CLI pueden conectarse a sus servicios. Los permisos y la cuota de la cuenta se comprueban al usar el servicio. Nexo no instala software ni descarga modelos. En **Ajustes → Proveedor permitido** puedes limitar el asistente, la segunda opinión y todas las sesiones de Comparar a un proveedor concreto. Si no tiene modelos disponibles, el envío se detiene.
+![Bloques de comandos con una orden correcta y otra fallida](docs/capturas/bloques.png)
 
-#### Modelos en el equipo
+### Avisos de los agentes
 
-- **Archivos GGUF**. Nexo busca en `~/Models`, `~/Modelos`, `~/.lmstudio/models`, `~/.cache/lm-studio/models`, `~/Documents/DevIA/Modelos` y las carpetas de modelos de DevIA en `%LOCALAPPDATA%`. En discos locales y extraíbles comprueba también `X:\IA\Modelos`. Para añadir rutas absolutas, sepáralas con `;` en `NEXO_GGUF_DIR` y reinicia Nexo. La búsqueda tiene límites de profundidad, entradas y tiempo. Comprueba la cabecera y la presencia de todas las partes de los pesos divididos. La carga efectiva valida la compatibilidad con el motor y la memoria disponible.
-- **Motor de GGUF**. Nexo utiliza `llama-server.exe` de llama.cpp en el `PATH` o el instalado por DevIA. Cada petición inicia un servidor temporal en `127.0.0.1` con un puerto y una clave exclusivos, sin interfaz web y en modo sin conexión. Se cierra al terminar o cancelar. Para limitar el consumo de memoria, Nexo carga un solo GGUF a la vez. La duración medida incluye la carga y la generación, y excluye la espera en cola.
-- **Servidores ya abiertos**. Nexo busca la API de chat compatible con OpenAI en `127.0.0.1`, puertos 1234, 8080 y 9931, y en los puertos 18761 a 18766 si está instalado DevIA. Admite puertos adicionales separados por comas en `NEXO_LOCAL_PORTS`. Cada opción indica el puerto. Nexo vuelve a comprobar el identificador antes del envío y descarta entradas que anuncian ejecución remota o solo vectores. Un servidor local puede reenviar peticiones según su configuración. Para trabajar sin red elige un archivo GGUF.
-- **Ollama**. Tiene su propio filtro **Solo Ollama**. Se exige una versión que comunique las capacidades de cada modelo. La consulta de capacidades usa exclusivamente el nombre y se repite antes de enviar el texto. Se descartan los duplicados y los modelos que se anuncian como remotos o sin generación de texto.
+Una pestaña se marca en verde cuando el agente termina, en rojo si el turno falla y en ámbar cuando espera tu respuesta. Si no la tienes a la vista, Nexo muestra una tarjeta o una notificación de Windows que abre esa sesión.
 
-### Agentes y selección
+### Asistente con cinco especialistas
 
-| Agente | Cuándo se propone |
-|---|---|
-| Terminal | Buscar una orden, consultar permisos o entender opciones |
-| Código | Implementar una función, un script o una prueba |
-| Diagnóstico | Identificar la causa de un fallo y comprobar una corrección |
-| Revisión | Revisar cambios, detectar regresiones y valorar riesgos |
-| Planificación | Diseñar una arquitectura o preparar una migración |
+Terminal, Código, Diagnóstico, Revisión y Planificación. Nexo propone el especialista y el modelo según la tarea, y puedes cambiarlos antes de enviar. **Segunda opinión** pide a otro agente que revise el borrador. El asistente no controla la consola ni lee tus archivos: solo recibe lo que escribes o adjuntas.
 
-El selector clasifica en Rust el mensaje actual con reglas ponderadas en español e inglés. En una continuación breve como «¿Y en Windows?» puede recuperar la intención de una pregunta anterior del usuario. El contenido de las respuestas y de los adjuntos no determina el agente. La longitud del contexto puede elevar el nivel de capacidad. **Rápido** favorece modelos ligeros, **Equilibrado** toma en cuenta la complejidad y **Preciso** favorece modelos de mayor capacidad. Se estima el nivel de cada modelo a partir del catálogo, el alias, el número de parámetros o, en su defecto, el tamaño en disco. La asignación es una heurística que se puede corregir manualmente.
+![Selección de agente y modelo](docs/capturas/agentes.png)
 
-Con cinco llamadas válidas por agente y modelo solicitado en los últimos 30 días, se tienen en cuenta la duración y la proporción de errores. Si existen tres votos o más dentro de esas llamadas, también influyen las valoraciones de utilidad. Puedes cambiar o retirar tu voto. Las cancelaciones quedan fuera de ese cálculo. La elección manual tiene prioridad.
+### Comparar modelos
 
-**Segunda opinión** hace dos llamadas secuenciales. El revisor recibe la tarea, el contexto y el primer borrador. Si la primera tarea es una revisión, el segundo agente es Código. El modo automático favorece la diversidad de proveedores cuando hay alternativas comparables. Al fijar un modelo se usa en los dos pasos. Se muestra una confirmación con los destinos. Un fallo detiene la cadena y puedes recuperar la pregunta. Cada paso admite cuatro minutos, con una ampliación a treinta para los GGUF, de los que hasta cuatro pueden emplearse en cargar el archivo.
+Envía la misma tarea a entre dos y cuatro sesiones independientes y amplía hasta ocho versiones. Puedes ver las páginas web resultantes en tamaño de escritorio o móvil, comparar el mismo archivo con las diferencias resaltadas y continuar una respuesta cortada. Los resultados se guardan en `Documentos\Nexo\Comparaciones`.
 
-![Prueba local de asignación de agente y modelo](docs/capturas/agentes.png)
+![Dos versiones de una página en vista previa](docs/capturas/comparar.png)
 
-### Comparar proyectos o respuestas
+### Analíticas locales
 
-Abre **Comparar** en la barra superior o búscalo en la paleta con **Ctrl + K**.
+Llamadas, tokens, tiempos, errores y coste comunicado, por modelo, agente o proveedor. Reúne la actividad de Nexo y los historiales que otras aplicaciones guardan en tu perfil de Windows. Se puede exportar a CSV.
 
-1. Elige **Proyecto** para obtener archivos de texto o **Respuesta** para comparar explicaciones, propuestas o revisiones.
-2. Escribe una única tarea y, si hace falta, adjunta el contexto común. Por ejemplo, pide que creen una agenda en HTML, CSS y JavaScript, con filtros por fecha y guardado local.
-3. En cada sesión elige **Agente**, **Proveedor** y **Modelo**. Para medir solo la diferencia entre modelos, usa el mismo agente en todas las sesiones. Para comparar especialistas puedes repetir modelo y cambiar el agente.
-4. Pulsa **Comparar** o **Ctrl + Intro** y revisa los destinos. Cada sesión hace una llamada que puede consumir cuota. Nexo respeta el proveedor permitido en Ajustes y reserva todas las plazas antes del primer envío. El máximo de cuatro llamadas simultáneas incluye el asistente de Terminal.
-5. Cada sesión recibe la misma tarea, el mismo adjunto y el nombre del intérprete. Solo varían las instrucciones del especialista si eliges agentes distintos. Las sesiones empiezan sin historial y no reciben los borradores de las otras. Se ejecutan en paralelo salvo la cola de archivos GGUF. Los proveedores pueden aplicar sus propias colas. Cada sesión dispone de treinta minutos y muestra el tiempo transcurrido. Puedes detener una o todas.
-6. Si una sesión falla o la detienes, **Continuar** envía al mismo modelo la tarea y el texto recibido para que lo complete. **Reintentar** empieza de nuevo y **Cambiar modelo** permite elegir otro agente, proveedor o modelo, con la opción de continuar lo recibido. Con **Añadir otro modelo** sumas otra versión en cualquier momento, hasta ocho, con cuatro llamadas simultáneas como máximo.
-7. Compara los resultados, la duración, los tokens y el coste comunicado. **Vista previa** muestra las páginas web y los SVG en tamaño de escritorio o de móvil. Amplía una versión para verla a tamaño completo y cambiar entre ellas en el mismo sitio. En **Proyecto**, selecciona una ruta para ver el mismo archivo en todas las versiones. Se resaltan las líneas distintas respecto a la primera versión que lo incluye. Los archivos grandes se muestran sin resaltar. La estrella señala tu favorita en esta comparación. Los pulgares registran la utilidad de cada respuesta en Analíticas.
+![Analíticas con datos sintéticos](docs/capturas/analiticas.png)
 
-Cada resultado se guarda solo al terminar, también si queda a medias, en `Documentos\Nexo\Comparaciones`. La carpeta de cada comparación contiene la tarea, el adjunto, un informe por sesión y una subcarpeta con los archivos de cada versión. Al sustituir un intento, su informe se conserva como `A-anterior.md`. En **Comparaciones guardadas**, debajo del formulario, puedes abrirlas otra vez, añadir otro modelo o borrarlas. **Editar tarea** recupera en el formulario la tarea, el adjunto, el formato y hasta cuatro sesiones. Al comparar de nuevo se crea otra comparación y la guardada no cambia. Revisa el código antes de ejecutarlo.
+*Las capturas de Comparar y Analíticas usan modelos simulados y datos de prueba.*
 
-La vista previa ejecuta el código del modelo en un marco aislado, sin acceso a Nexo, a sus órdenes ni a tus archivos. Puede cargar recursos externos por HTTPS. Los vídeos incrustados, las ventanas emergentes y los mensajes de `alert` están bloqueados, y lo que la página guarda se pierde al recargarla. **Abrir en el navegador** abre la copia guardada sin esas restricciones. Los proyectos que necesitan compilarse solo muestran su código.
+## Requisitos
 
-Los modelos entregan texto. Cada versión admite hasta 64 archivos y 512 KiB en total. Nexo no lee automáticamente tu proyecto y valida las rutas antes de escribir. Comparar no genera todavía imágenes de mapa de bits ni vídeo.
+- Windows 11, en ARM64 o x64. Windows 10 no se ha probado.
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), que ya viene con Windows 11.
+- Los agentes y modelos son opcionales. Nexo no instala clientes, no descarga modelos y no incluye suscripciones.
 
-![Selección de Antigravity, OpenCode y un modelo GGUF en Comparar](docs/capturas/proveedores.png)
+El desarrollo se hace en Windows 11 ARM64. La edición x64 se ha probado bajo emulación y falta comprobarla en un equipo x64 físico.
 
-![Dos variantes de un proyecto de prueba con diferencias en el mismo archivo](docs/capturas/comparar.png)
+## Instalación
 
-*La captura utiliza modelos de prueba locales.*
+De momento no hay instalador. Compila Nexo desde el código con las herramientas de [Desarrollo](#desarrollo):
 
-### Conversación y privacidad
+```powershell
+git clone https://github.com/agenciaRSE/nexo-terminal.git
+cd nexo-terminal
+npm.cmd ci
+npm.cmd run release
+npm.cmd run package
+```
 
-- El asistente trabaja con texto. No controla la sesión interactiva ni recibe automáticamente el directorio, los archivos o la salida de la consola. **Insertar** deja una sola línea pendiente en la sesión activa. Comprueba el contenido antes de pulsar Intro.
-- Puedes adjuntar una selección, el último bloque, la pantalla visible o texto pegado. El editor permite eliminar datos sensibles. Límites en UTF-8 de 16 KiB por tarea y 32 KiB por adjunto.
-- Se incluyen hasta seis intercambios recientes completos, con un máximo de 32 KiB. Al cambiar de proveedor con historial se pide confirmación. **Nueva conversación** descarta los turnos, vuelve al modo automático y conserva las preferencias generales.
-- Los procesos de Codex y Claude reciben la consulta por la entrada estándar en una carpeta temporal. Se solicitan modos sin persistencia y con herramientas restringidas. Las CLI se ejecutan con la cuenta del usuario. Estas medidas no constituyen una máquina virtual. Los proveedores pueden añadir sus instrucciones de sistema y las directivas de administración de la organización.
-- Para evitar incorporar el contexto de otros proyectos, Nexo pide a Codex que excluya el catálogo de habilidades y las instrucciones del proyecto. Si hay `AGENTS.md` o `AGENTS.override.md` global, crea un perfil temporal dentro de `CODEX_HOME`. Si la sesión de la CLI está en un archivo, la referencia mediante un enlace simbólico local que se elimina con el perfil. Nexo no lee ni copia las credenciales. Si Windows no permite crear el enlace se cancela el envío. El modo de autenticación basado exclusivamente en el almacén de credenciales del sistema no se ha verificado con este perfil.
-- A Claude Code se le pide el modo restringido, sin herramientas ni servidores MCP externos, con las [instrucciones de proyecto](https://code.claude.com/docs/en/memory) en `managed-only` y la [memoria automática desactivada](https://code.claude.com/docs/en/env-vars). Los ajustes se aplican solo al proceso de esa llamada.
-- Antigravity, OpenCode, Kimi Code y DeepSeek Harness reciben el texto por la entrada estándar en una carpeta temporal. Se solicitan [restricciones de herramientas en Antigravity](https://antigravity.google/docs/permissions/), reglas de denegación en OpenCode, un agente sin herramientas en Kimi y un perfil de solo lectura con herramientas desactivadas en DeepSeek Harness. Warp lee el encargo de una habilidad temporal y usa los permisos del perfil indicado por el usuario. Las CLI pueden aplicar sus propias extensiones, instrucciones y políticas de historial.
-- Nexo mantiene en memoria la conversación y hasta 80 bloques de PowerShell por panel. Si la salida es extensa, guarda un extracto final señalado como parcial. El intérprete, el sistema operativo y los servicios externos pueden conservar sus propios historiales.
-- Las preferencias se almacenan en el perfil local de WebView2. La base SQLite de Nexo se guarda en `%LOCALAPPDATA%\com.agenciarse.nexo\usage.sqlite3`. Contiene identificadores, fechas, agente, proveedor, modelo, estado, duración, consumo y votos. Las preguntas, las respuestas y la salida de la consola no forman parte del esquema.
-- La lista de pestañas abiertas está en `sessions.json`, en la misma carpeta. Contiene el intérprete, la carpeta y el identificador de cada conversación, sin órdenes, títulos ni mensajes.
-- Los arranques, los cierres y los fallos internos se anotan en `nexo.log`, en la misma carpeta, con la hora UTC y la versión. No incluye órdenes, salida de la consola, títulos ni carpetas. Al llegar a 256 KiB pasa a `nexo.old.log`, que sustituye al anterior.
-- El botón **Borrar métricas** elimina también las valoraciones y reinicia el historial de selección. Nexo guarda la fecha del borrado para excluir los turnos anteriores, sin modificar los archivos de las CLI. Los CSV exportados en Descargas se gestionan por separado.
+El resultado es una aplicación portátil en `release\`, con el ejecutable, las licencias de terceros y sus sumas SHA-256. No lleva firma de código, así que Windows puede mostrar un aviso al abrirla.
 
-### Analíticas
+## Primeros pasos
 
-**Todo el equipo** combina las métricas de Nexo con la actividad que guardan otras aplicaciones en tu perfil de Windows. Incluye tareas en curso. En **Proveedores** puedes ver qué proveedores tuvieron actividad y cuáles carecen de registros en el periodo elegido. Instalar un modelo o consultar su catálogo no suma llamadas.
-
-| Proveedor | Historial que se puede recuperar fuera de Nexo |
-|---|---|
-| Codex y Claude Code | Sesiones interactivas de `CODEX_HOME` y `CLAUDE_CONFIG_DIR`. Por defecto, `~/.codex` y `~/.claude` |
-| Antigravity (agy) | Conversaciones de `~/.gemini/antigravity-cli`. Los pasos del modelo se agrupan por turno del usuario |
-| OpenCode | Bases SQLite de las dos generaciones del cliente en `~/.local/share/opencode` |
-| Kimi Code | Diarios de la sesión principal en `~/.kimi-code` y `~/.kimi` |
-| DeepSeek Harness | Sesiones en `~/.dsh`, incluidos los diarios comprimidos con Zstandard |
-| Warp | Consultas del agente en la base local de Warp. El historial puede carecer de tiempos y tokens por turno |
-| Ollama | Conversaciones de la aplicación de escritorio en `%LOCALAPPDATA%\Ollama\db.sqlite` |
-| Locales | Respuestas de LM Studio en `~/.lmstudio/conversations` y generaciones de DevIA en `~/Documents/DevIA/Sitios`. Los pasos de generación se distinguen de los tokens |
-
-**Solo Nexo** limita el informe y el CSV al asistente, Comparar y los turnos que Nexo ha podido vincular a una pestaña. Para el asistente y Comparar cuentan los nueve proveedores, incluidos los GGUF y los servidores locales. Un archivo o bloqueo de sesión permite asociar algunas conversaciones de Codex, Claude Code, agy, Kimi y DeepSeek Harness con su proceso. Cuando varias aplicaciones comparten una base sin identificar la pestaña, la actividad externa solo aparece en **Todo el equipo**.
-
-La lectura inicial puede tardar varios segundos. Mientras la página esté abierta, el historial se actualiza cada pocos segundos. La reconstrucción usa los registros locales en modo de lectura, mantiene las métricas en memoria y evita contar dos veces el mismo turno. Se excluyen los subagentes y las llamadas automáticas reconocibles. Las consultas externas sin un registro compatible, como las enviadas directamente a una API local sin historial, quedan fuera del informe.
-
-Puedes consultar los últimos 7, 30 o 90 días del calendario local. La gráfica alterna llamadas, tokens, tiempo medio y coste comunicado. Las flechas izquierda y derecha cambian de fecha. La clasificación se ordena al pulsar la cabecera de una columna, donde una flecha marca el orden activo, o con **Ordenar por**. Se puede ordenar por llamadas, tokens, menor tiempo medio, errores, coste comunicado o proporción de respuestas útiles. Las cifras ausentes se colocan al final. Las barras expresan el peso en el total de la métrica elegida, salvo en las valoraciones, que representan la proporción de votos positivos, y los tiempos, que se comparan con el mayor tiempo medio. El detalle incluye tiempos, errores, cancelaciones, tokens de entrada, salida y caché, coste y valoraciones. El CSV agrupa por proveedor y modelo, con separador de punto y coma.
-
-Cada sesión de Comparar cuenta como una tarea distinta, también al reintentar. Una tarea con Segunda opinión puede agrupar dos llamadas. La media y el percentil 95 usan solo llamadas completadas con duración conocida. Los datos ausentes se indican con una raya o una celda vacía. Nexo suma el coste que informa el cliente, que puede diferir de la factura o de una suscripción. El total de tokens requiere cifras de entrada y salida e incluye la caché una sola vez.
-
-![Analíticas de Nexo con datos sintéticos](docs/capturas/analiticas.png)
-
-*La captura utiliza una base aislada con datos sintéticos para ilustrar el panel.*
-
-## Terminal y atajos
-
-Cada pestaña muestra el nombre de la sesión activa. Pasa el puntero para leerlo completo si supera los 26 caracteres. En Claude Code, Codex, Antigravity (`agy`), Kimi Code y DeepSeek Harness, Nexo comprueba qué proceso tiene abierta la sesión antes de leer su título. Dos sesiones en la misma carpeta pueden tener nombres distintos y los cambios de nombre aparecen aunque no envíes otro mensaje.
-
-Cualquier programa puede dar un título a su pestaña con las secuencias de terminal OSC 0 o 2. Cuando falta un nombre de sesión, Nexo usa ese título o, en su defecto, el nombre del programa con la carpeta o el número de pestaña. Al salir del programa vuelve a aparecer el intérprete. La identificación del programa por sí sola no atribuye actividad en Analíticas.
-
-La terminal utiliza Cascadia Mono cuando está instalada y lleva JetBrains Mono como alternativa. Al cambiar el tamaño de letra ajusta la separación de las columnas para que el ancho de dos celdas se aproxime a la altura de una fila. Así se conservan las proporciones de los dibujos de bloques y puntos.
-
-### Reabrir las sesiones
-
-Al abrir Nexo vuelven las pestañas de la última vez, con su orden, la división en paneles, el intérprete y la carpeta. En Claude Code, Codex y Antigravity también se retoma la conversación con la orden de cada cliente (`claude --resume`, `codex resume` y `agy --conversation`). Retomarla no envía ningún mensaje. La pestaña que tenías a la vista arranca primero y los demás agentes lo hacen de uno en uno. Si escribes en una pestaña antes de que arranque su agente, Nexo deja el intérprete libre.
-
-- La lista se guarda mientras trabajas, unos segundos después de cada cambio, y al cerrar. Así se recupera también tras un cierre inesperado.
-- La salida anterior de la consola, los bloques y los procesos en marcha no se recuperan. Los demás programas y agentes vuelven como un intérprete en su carpeta.
-- Las opciones con las que abriste el agente en la línea de órdenes no se repiten.
-- Si la carpeta ya no existe, se abre el intérprete en tu carpeta personal. En CMD, Git Bash y WSL se usa la carpeta inicial de la sesión.
-- Una segunda ventana de Nexo abierta a la vez empieza con una pestaña nueva y no modifica la lista.
-
-Puedes desactivarlo en **Ajustes → Reabrir al iniciar**. Al hacerlo se vacía la lista guardada.
-
-### Encargos de Aura
-
-Aura puede dejar un encargo para Claude Code, Codex o Antigravity. Nexo lo abre en una pestaña nueva de PowerShell, en la carpeta indicada, e inicia el agente con el texto y con los permisos en modo manual (en Codex y Antigravity, además, con su sandbox).
-
-- El encargo es un archivo JSON en `%LOCALAPPDATA%\com.agenciarse.nexo\encargos` con tres datos: agente, carpeta y texto. No admite órdenes. Nexo descarta los agentes desconocidos, las carpetas de red o inexistentes, los textos de más de 16.000 caracteres y los archivos con más de dos minutos.
-- El texto se borra del disco al iniciar el agente. Queda en el historial del propio agente.
-- Con 16 terminales abiertas el encargo espera y Aura lo retira a los pocos segundos.
-
-### Versión nueva pendiente
-
-Si se instala una versión más nueva en la ruta desde la que abriste Nexo, la barra inferior muestra **«0.15.0 lista · Reiniciar»** con el número que corresponda. Se comprueba cada minuto en el propio equipo, sin conexión. Al pulsarlo se pide confirmación, se guardan las pestañas, se cierra la ventana y se abre la versión nueva. Nexo nunca se reinicia solo.
-
-### Marcas y avisos de los agentes
-
-| Estado | Pestaña |
-|---|---|
-| Ha terminado | Marca verde hasta que abres la pestaña. Roja si el turno falla |
-| Espera respuesta | Fondo y borde ámbar, con un punto que pulsa, hasta que respondes |
-
-Si la sesión no está a la vista, aparece además una tarjeta que la abre con un clic. Si estás en otra aplicación, Nexo parpadea en la barra de tareas y envía una notificación de Windows. Al pulsarla se abre su pestaña. Los turnos que DeskWidgets ya muestra no se repiten como notificación de Windows. Puedes desactivar las tarjetas y las notificaciones en **Ajustes → Avisos de agentes**. Las marcas se mantienen.
-
-El estado de espera se lee del archivo de sesión de Claude Code y del título de la terminal en Codex. Antigravity, Kimi Code y DeepSeek Harness solo indican el final de cada turno. OpenCode y Warp avisan cuando envían una campana o una notificación de terminal. Los turnos que interrumpes no generan avisos. Para que Windows muestre el nombre y el icono, Nexo se registra en `HKCU\Software\Classes\AppUserModelId\com.agenciarse.nexo`.
-
-### Pestañas en la barra lateral
-
-**Ctrl + Mayús + B**, el botón junto a **+** o **Ajustes → Pestañas** cambian las pestañas entre la parte superior y una barra lateral, que muestra también el estado de cada sesión. En ventanas estrechas la barra se reduce a los números. La rueda del ratón desplaza las pestañas que no caben en cualquiera de las dos posiciones.
-
-Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos de sesiones en Preferencias. Cada turno registrado en una pestaña genera un aviso con el agente y el título o identificador de sesión. El asistente identifica la consulta y Comparar conserva la letra A–D incluso al reintentar. Nexo envía solo etiquetas de sesión y estado mediante un mensaje local de Windows. Los avisos esperan al desbloqueo del escritorio y están sujetos a la configuración de notificaciones del sistema.
-
-PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
-
-Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra ubicación en Windows. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
-
-[Ver una orden de PowerShell con su duración, resultado y salida](docs/capturas/bloques.png)
+1. Abre `Nexo.exe` y escribe una orden. **Ctrl + K** muestra todas las acciones.
+2. Inicia tu agente como siempre, por ejemplo con `claude` o `codex`. La pestaña tomará el nombre de la sesión.
+3. En **Ajustes** comprueba qué proveedores ha detectado Nexo y qué falta por configurar.
+4. En **Agentes → Probar asignación** puedes ver qué especialista y modelo elegiría, sin enviar nada.
+5. En **Comparar**, escribe una tarea y elige los modelos. Cada sesión puede consumir cuota de tu cuenta.
 
 | Atajo | Acción |
 |---|---|
-| Ctrl + K o Ctrl + Mayús + P | Paleta de acciones |
+| Ctrl + K | Paleta de acciones |
 | Ctrl + Mayús + T | Abrir pestaña |
-| Ctrl + Tab o Ctrl + Mayús + Tab | Cambiar de pestaña |
-| Arrastrar la pestaña o Ctrl + Mayús + Re Pág / Av Pág | Cambiar el orden de las pestañas. Esc cancela el arrastre |
-| Rueda del ratón sobre las pestañas | Desplazar las que no caben |
-| Ctrl + Mayús + B | Pestañas arriba o en la barra lateral |
+| Ctrl + Tab | Cambiar de pestaña |
 | Ctrl + Mayús + D | Dividir el panel |
-| Ctrl + W | Cerrar la pestaña actual. Para borrar una palabra usa Ctrl + Retroceso |
-| Ctrl + Mayús + W | Cerrar el panel activo |
+| Ctrl + Mayús + B | Pestañas arriba o en la barra lateral |
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |
-| Ctrl + clic izquierdo | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
-| Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
-| Ctrl + V | Pegar texto o, en los agentes compatibles, una imagen |
-| Ctrl + ← o → | Mover el cursor por palabras |
-| Ctrl + Mayús + ← o → | Ampliar o reducir la selección por palabras |
-| Ctrl + Retroceso o Ctrl + Supr | Borrar la palabra anterior o la siguiente |
-| Flechas, Intro y Esc | Cambiar la opción, confirmar o cancelar en la revisión de pegado |
-| Ctrl + Mayús + C o V | Copiar o pegar con el atajo alternativo |
-| Ctrl + Insert o Mayús + Insert | Copiar la selección o pegar con revisión de varias líneas |
-| Ctrl + Mayús + L | Limpiar consola y bloques |
 | Ctrl + Mayús + A | Mostrar u ocultar el asistente |
+| Ctrl + W | Cerrar la pestaña |
 | Ctrl + coma | Ajustes |
-| Ctrl + signo más, menos o cero | Ampliar, reducir o restaurar el tamaño de letra |
-| ↑ / ↓ | Recuperar mensajes anteriores o volver al borrador en el Asistente y en Comparar |
-| Mayús + Intro | Nueva línea en PowerShell, Git Bash, los agentes compatibles, el asistente y Comparar |
-| Alt + Intro | Mantener el atajo del programa en la terminal |
-| Ctrl + Intro o Ctrl + Mayús + Intro en PowerShell | Insertar una línea encima o debajo del cursor |
-| Mayús + Re Pág o Av Pág | Desplazar el historial de la terminal o enviar el atajo al programa a pantalla completa |
-| Ctrl + Intro | Revisar los envíos desde la tarea común de Comparar |
 
-En un cuadro vacío, pulsa **↑** para recuperar el último mensaje. Cada pulsación retrocede un mensaje. **↓** avanza hasta tu borrador y recupera la posición del cursor. Puedes editar lo recuperado antes de enviarlo. Si estás escribiendo varias líneas, las flechas mueven el cursor hasta llegar a la primera o última línea. En la terminal, PowerShell, Codex y las demás aplicaciones reciben las flechas directamente.
+La lista completa está en el [manual](docs/MANUAL.md#terminal-y-atajos).
 
-El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria, también si falla la respuesta. Las repeticiones consecutivas se agrupan. Las flechas no recuperan adjuntos ni envían nada al modelo. **Nueva conversación** y **Nueva comparación** borran el historial de su propio cuadro al confirmar. Cerrar la ventana borra ambos.
+## Proveedores compatibles
 
-En la terminal, **Intro** conserva su función normal. Para los agentes que admiten **Alt + Intro** como salto de línea, Nexo también reconoce **Mayús + Intro**. En Git Bash y WSL, la inserción de un salto literal requiere un prompt reconocible de Readline. En CMD y en otros programas la acción depende del editor en uso.
+| Proveedor | Qué necesita |
+|---|---|
+| Claude Code | `claude.exe` con sesión iniciada |
+| Codex | `codex.exe` con sesión iniciada |
+| Antigravity | `agy.exe` |
+| OpenCode | Ejecutable nativo o instalación npm |
+| Kimi Code | Cliente de Node.js con un proveedor configurado |
+| DeepSeek Harness | `dsh.exe` o la aplicación de escritorio |
+| Warp | Oz o Warp, con un perfil sin permisos indicado en `NEXO_WARP_PROFILE` |
+| Ollama | Servicio local con un modelo descargado |
+| Modelos locales | Archivos GGUF con `llama-server.exe`, o un servidor de chat compatible con la API de OpenAI |
 
-Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** abre la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
+Cualquier otro programa de consola funciona también en una pestaña normal. Los detalles de detección están en el [manual](docs/MANUAL.md#proveedores-y-modelos).
 
-La terminal copia el texto al soltar el ratón. Puedes desactivar **Copiar al seleccionar** en Ajustes. Para copiar una selección hecha con el teclado, pulsa **Ctrl + C**. Los cuadros de Nexo y PowerShell conservan la edición de Windows. En los campos de entrada de Claude Code, Codex, CMD y los prompts habituales de Git Bash y WSL, Nexo permite seleccionar y sustituir palabras en la línea visible. Otros programas controlan sus propios atajos.
+## Privacidad y seguridad
 
-Con una imagen en el portapapeles, **Ctrl + V** envía al agente su propio atajo para adjuntarla. Funciona en Claude Code, Codex, Antigravity, OpenCode y Kimi Code cuando Nexo ha reconocido el programa. **Alt + V** sigue llegando directamente al agente. Si el portapapeles contiene texto e imagen, se pega el texto.
+- **Sin telemetría.** Nexo no envía métricas ni pide una cuenta. Las consultas del asistente y de Comparar van al proveedor que eliges, con tu propia sesión y sus condiciones.
+- **Sin credenciales.** Nexo no lee ni copia las claves de los clientes.
+- **Métricas sin contenido.** La base local guarda fechas, modelo, duración, consumo y votos. No incluye preguntas, respuestas ni salida de la consola.
+- **Historiales de otras aplicaciones.** Analíticas los lee en modo de solo lectura y mantiene las cifras en memoria.
+- **Comparaciones en disco.** La tarea, el adjunto y los resultados de Comparar sí se guardan, en tu carpeta Documentos, hasta que los borres.
+- **Vista previa aislada.** Las páginas generadas por un modelo se ejecutan en un marco sin acceso a Nexo ni a tus archivos, aunque pueden cargar recursos por HTTPS. Revisa el código antes de abrirlo fuera.
+- **Encargos externos.** Otra aplicación de tu usuario puede pedir que se abra un agente en una carpeta con un texto. No admite órdenes y el agente arranca con los permisos en modo manual.
 
-Al pegar varias líneas o caracteres de control se abre una revisión con **Pegar texto** seleccionado. Comprueba el contenido antes de pulsar **Intro**. Según el programa activo, los saltos de línea pueden ejecutar comandos. Una flecha cambia a **Cancelar** y **Esc** vuelve a la terminal sin pegar.
+| Archivo en `%LOCALAPPDATA%\com.agenciarse.nexo` | Contenido |
+|---|---|
+| `usage.sqlite3` | Métricas de uso. Se vacía con **Borrar métricas** |
+| `sessions.json` | Pestañas abiertas: intérprete, carpeta e identificador de conversación |
+| `nexo.log` | Arranques, cierres y fallos internos, sin órdenes ni salida |
+
+Nexo pide a cada cliente un modo sin herramientas o de solo lectura para sus consultas, pero no es una máquina virtual. Las órdenes que escribes en la terminal, y los agentes que abres en ella, actúan con los permisos de tu usuario. Más información en [Conversación y privacidad](docs/MANUAL.md#conversación-y-privacidad).
+
+## Configuración avanzada
+
+Casi todo se cambia en **Ajustes**. Estas variables de entorno son opcionales y se leen al abrir Nexo:
+
+| Variable | Uso |
+|---|---|
+| `NEXO_GGUF_DIR` | Carpetas adicionales con archivos GGUF, separadas por `;` |
+| `NEXO_LOCAL_PORTS` | Puertos adicionales de servidores locales, separados por comas |
+| `NEXO_WARP_PROFILE` | Perfil de Warp sin acceso a archivos, órdenes ni MCP |
+| `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `KIMI_CODE_HOME` | Se respetan si ya las usas con esos clientes |
+
+## Arquitectura
+
+```text
+ui/  TypeScript y xterm.js  ──  Tauri 2 (WebView2)  ──  src/  Rust
+                                                        ├─ ConPTY e intérpretes
+                                                        ├─ agentes, modelos y procesos
+                                                        ├─ lectura de historiales
+                                                        └─ SQLite
+```
+
+| Ruta | Contenido |
+|---|---|
+| `src/terminal.rs`, `src/outbox.rs` | Sesiones de ConPTY, control de flujo y entrega de la salida sin pérdidas |
+| `src/router.rs` | Elección de especialista y modelo con reglas ponderadas, en español e inglés |
+| `src/agents.rs`, `src/agents/` | Asistente, segunda opinión y comparaciones |
+| `src/providers/` | Detección de clientes, modelos GGUF, servidores locales y Ollama |
+| `src/live/` | Lectura de historiales y estado de los agentes en curso |
+| `src/analytics.rs` | Base local y cálculo de las métricas |
+| `src/preview.rs`, `src/library.rs` | Vista previa aislada y comparaciones guardadas |
+| `ui/` | Interfaz, sin marco de trabajo |
+| `tests/`, `qa/` | Pruebas de Rust y de interfaz, con un proveedor simulado |
+| `examples/` | Mediciones de latencia, caudal y selección |
+
+xterm.js dibuja con WebGL cuando está disponible y cambia al DOM si no lo está. Las fuentes, los iconos y los estilos se empaquetan con la aplicación.
 
 ## Desarrollo
-
-El motor en Rust se ocupa de ConPTY, el control de flujo, la detección y selección de modelos, los procesos de agentes, los servidores locales y la base de uso. Tauri 2 aloja una interfaz local en TypeScript. xterm.js utiliza WebGL cuando está disponible y puede cambiar al DOM. Fuentes, iconos y estilos se empaquetan localmente.
 
 Se necesita Windows con herramientas de compilación de Visual C++, Windows SDK, Rust estable con destino MSVC, Node.js 24 o posterior, npm y WebView2. Para ejecutar las pruebas de la interfaz se usa el soporte de TypeScript incluido en Node. Las pruebas de procesos reales usan Windows. Los comandos siguientes se ejecutan desde la raíz en una consola de desarrollo.
 
@@ -265,3 +210,22 @@ cargo clippy --locked --all-targets --features desktop -- -D warnings
 ```
 
 Las pruebas de agentes usan procesos locales y respuestas de protocolo controladas. No necesitan una suscripción. Véanse la [guía de pruebas](docs/PRUEBAS.md) y las [mediciones de rendimiento](docs/RENDIMIENTO.md).
+
+## Limitaciones conocidas
+
+- Solo funciona en Windows y la interfaz solo está en español.
+- El ejecutable no está firmado.
+- Los bloques de comandos y el seguimiento de la carpeta requieren PowerShell. CMD, Git Bash y WSL funcionan como consolas normales.
+- Al reabrir Nexo no se recuperan la salida anterior ni los procesos en marcha.
+- Analíticas depende de los archivos que guarda cada cliente. Un cambio de formato puede dejar datos sin leer hasta actualizar Nexo.
+- El coste es el que comunica cada cliente y puede diferir de la factura.
+- Comparar trabaja con texto. No genera imágenes ni vídeo.
+
+## Documentación
+
+- [Manual completo](docs/MANUAL.md)
+- [Guía de pruebas y registro por versión](docs/PRUEBAS.md)
+- [Mediciones de rendimiento](docs/RENDIMIENTO.md)
+- [Avisos de dependencias](docs/licencias/README.md)
+
+Nexo es un proyecto independiente, sin relación con los proveedores mencionados. Sus nombres y marcas pertenecen a sus propietarios.

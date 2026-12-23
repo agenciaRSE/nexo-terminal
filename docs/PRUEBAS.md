@@ -26,7 +26,7 @@ wry añade los scripts de Tauri también a los marcos. El aislamiento depende de
 
 Se probó en WebView2 sobre un escritorio aparte, a 1320, 768 y 390 px y sin desbordamiento horizontal. Falta comprobar la continuación con proveedores reales.
 
-## Encargos de Aura en la versión 0.17.0 · 22 de diciembre de 2026
+## Encargos de otras aplicaciones en la versión 0.17.0 · 22 de diciembre de 2026
 
 1. Con un perfil de prueba, deja en `encargos` un JSON con `agent`, `folder` y `text` para cada agente. Se abre una pestaña por encargo en su carpeta, aunque el nombre lleve corchetes, apóstrofo, ñ o `&`. Repite cortando por CDP la respuesta de `take_orders`: no se abre ninguna pestaña dos veces.
 2. Un agente desconocido o una carpeta inexistente no abren nada. Un campo `command` se ignora.
@@ -131,7 +131,7 @@ Se verificaron los dos ZIP, sus SHA-256, la arquitectura del ejecutable y la aus
 2. Escribe `uno dos tres`. Prueba Ctrl + ← y →. Desde el final, Ctrl + Mayús + ← selecciona «tres», otra pulsación amplía a «dos tres» y Ctrl + Mayús + → vuelve a «tres». Copia con Ctrl + C y sustituye la palabra escribiendo. Prueba Ctrl + Retroceso y Ctrl + Supr. Con el cursor en un proceso de prueba y sin selección, Ctrl + C debe seguir interrumpiéndolo.
 3. En Claude Code y Codex pulsa Ctrl + V con dos líneas de prueba. Comprueba el foco inicial en **Pegar texto**, las cuatro flechas, Intro y Esc. Cancelar debe mantener el texto y su selección. Aceptar debe sustituir la selección y permitir editar la segunda línea. Al cerrar una sesión el foco inicial sigue en **Cancelar**.
 
-Se probaron los clientes interactivos en WebView2 con perfiles aislados. El envío de prueba de Claude Code al servidor local y los hooks de Puente en Claude Code y Codex funcionaron desde Nexo sin elevación. Para WSL se probó el formato de la línea de entrada en `qa/terminal-words.test.mjs`. Este equipo no tenía ninguna distribución instalada.
+Se probaron los clientes interactivos en WebView2 con perfiles aislados. El envío de prueba de Claude Code al servidor local y los hooks de [Puente](https://github.com/agenciaRSE/agent-bridge) en Claude Code y Codex funcionaron desde Nexo sin elevación. Para WSL se probó el formato de la línea de entrada en `qa/terminal-words.test.mjs`. Este equipo no tenía ninguna distribución instalada.
 
 Pasaron 31 pruebas de interfaz y 73 de Rust por arquitectura, además del tipado, el formato y Clippy. Se revisaron las cinco vistas por tramos a 390 × 844 y de nuevo en escritorio. La navegación y el contenido mantuvieron su posición y anchura sin desbordamiento horizontal a 320, 390, 768, 1024, 1320 y 1440 píxeles.
 
