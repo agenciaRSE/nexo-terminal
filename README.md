@@ -4,6 +4,8 @@ Terminal de escritorio para Windows pensada para trabajar con agentes de IA. Abr
 
 El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría. La interfaz está en español.
 
+En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) contamos por qué dejamos Warp y cómo la hicimos ([in English](https://agenciarse.com/en/custom-software/nexo-terminal/)).
+
 ![Terminal de Nexo con el asistente a la derecha](docs/capturas/terminal.png)
 
 ## Índice
