@@ -175,7 +175,7 @@ Con **DeskWidgets 1.9** en ejecución, abre **Hoy** una vez y activa los avisos 
 
 PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, con un prompt ligero que indica carpeta, resultado y duración. CMD y Git Bash funcionan como consolas interactivas. WSL requiere una distribución lista para usarse. Nexo permite hasta 16 sesiones simultáneas y dos paneles por pestaña.
 
-Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra ubicación en Windows. **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
+Pulsa la **carpeta de la barra inferior** desde cualquier vista para elegir otra ubicación en Windows. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta de inicio de Ajustes se mantiene. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
 
 [Ver una orden de PowerShell con su duración, resultado y salida](docs/capturas/bloques.png)
 

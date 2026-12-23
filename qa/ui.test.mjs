@@ -4,6 +4,8 @@ import {
   readRows,
   parsePrompt,
   safeCommand,
+  folderCommand,
+  emptyPrompt,
   hasBreaks,
   parseAnswer,
   limitUtf8,
@@ -479,4 +481,43 @@ test('a closed session stops asking for its blocks', async () => {
   await new Promise((r) => setTimeout(r, 20))
   assert.equal(reads, 0)
   assert.deepEqual(got, [{ lost: 9 }])
+})
+
+test('changes folder with a literal path', () => {
+  assert.equal(folderCommand('C:\\a [2] $x & y'), "Set-Location -LiteralPath 'C:\\a [2] $x & y'")
+  assert.equal(folderCommand("C:\\d'or ’ñ"), "Set-Location -LiteralPath 'C:\\d''or ’’ñ'")
+  assert.equal(folderCommand('\\\\equipo\\datos'), "Set-Location -LiteralPath '\\\\equipo\\datos'")
+  for (const path of ['', '~', 'HKCU:\\Software', '..\\x', '\\\\?\\C:\\x', 'C:\\a\rb'])
+    assert.equal(folderCommand(path), null)
+})
+
+test('recognises only an empty prompt', () => {
+  const home = 'C:\\Users\\ana'
+  const free = (rows, cwd = home, cursorY = rows.length - 1, cols = 20) =>
+    emptyPrompt(
+      {
+        baseY: 0,
+        cursorY,
+        length: rows.length,
+        getLine: (i) =>
+          rows[i] === undefined
+            ? undefined
+            : { isWrapped: false, translateToString: () => rows[i].trimEnd() },
+      },
+      cwd,
+      home,
+      cols,
+    )
+  assert.ok(free(['~ > ']))
+  assert.ok(free(['hola', '', '~\\web > '], home + '\\web'))
+  assert.ok(free(['D:\\una carpeta muy ', 'larga > '], 'D:\\una carpeta muy larga'))
+  assert.ok(free(['~ > ', ' ', ' '], home, 0))
+  assert.ok(free(["D:\\d'or 'x' (a) [2]+ > "], "D:\\d'or ’x’ (a) [2]+"))
+  assert.ok(!free(['D:\\otra > '], 'D:\\obra'))
+  assert.ok(!free(['~ > dir']))
+  assert.ok(!free(['~ > dir > ']))
+  assert.ok(!free(['~ > dir', '>> ']))
+  assert.ok(!free(['~ > ', 'bck-i-search: _'], home, 0))
+  assert.ok(!free(['PS C:\\Users\\ana> ']))
+  assert.ok(!free(['']))
 })

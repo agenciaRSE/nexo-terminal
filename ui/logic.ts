@@ -33,6 +33,40 @@ export function parsePrompt(data: string): CommandBlock | null {
 export function safeCommand(raw: string): string | null {
   return !raw.trim() || raw.length > 8192 || danger.test(raw) ? null : raw.trim()
 }
+// PowerShell also closes a literal string with typographic single quotes.
+export function folderCommand(path: string): string | null {
+  if (!/^(?:[a-z]:\\|\\\\[^\\?.])/i.test(path)) return null
+  return safeCommand("Set-Location -LiteralPath '" + path.replace(/['\u2018-\u201b]/g, '$&$&') + "'")
+}
+type Screen = {
+  cursorY: number
+  baseY: number
+  length: number
+  getLine: (i: number) => TermLine | undefined
+}
+// True when the last thing on screen is the prompt of src/prompt.ps1 with
+// nothing typed after it. Spaces are ignored because a long path can wrap.
+export function emptyPrompt(screen: Screen, cwd: string, home: string, cols: number) {
+  const row = screen.baseY + screen.cursorY
+  const text = (i: number) => screen.getLine(i)?.translateToString(true).replace(/\s/g, '') ?? ''
+  for (let i = row + 1; i < screen.length; i++) if (text(i)) return false
+  const inside = cwd.toLowerCase().startsWith(home.toLowerCase() + '\\')
+  const short = cwd === home ? '~' : inside ? '~' + cwd.slice(home.length) : cwd
+  // Windows PowerShell replaces the characters missing from the console code page.
+  const prompt = (short + '>')
+    .replace(/\s/g, '')
+    .replace(/[$()*+.?[\\\]^{|}]/g, '\\$&')
+    .replace(/[^\u0000-\u007f]/g, '.{1,2}')
+  const whole = new RegExp('^' + prompt + '$')
+  // Wide characters take two columns.
+  const rows = Math.ceil((short.length * 2 + 3) / cols) + 1
+  let shown = ''
+  for (let i = row; i >= 0 && i > row - rows; i--) {
+    shown = text(i) + shown
+    if (whole.test(shown)) return true
+  }
+  return false
+}
 export function hasBreaks(raw: string) {
   return danger.test(raw)
 }

@@ -69,6 +69,8 @@ export class Workspace {
   constructor(state: State, events: Callbacks) {
     this.state = state
     this.events = events
+    for (const reached of ['pointerenter', 'focus'])
+      this.folder.addEventListener(reached, () => this.describeFolder())
     this.folder.setAttribute('aria-haspopup', 'dialog')
     this.folder.append(icon(Folder, 14), this.path, icon(ChevronDown, 13))
     $('#term-info').append(this.folder, this.status)
@@ -289,16 +291,21 @@ export class Workspace {
     return false
   }
   private async openFolder() {
-    if (this.folder.disabled || !this.hasRoom()) return
     const pane = this.active
+    const here = !!pane?.free
+    if (this.folder.disabled || (!here && !this.hasRoom())) return
     const current = pane?.cwd || this.state.prefs.startupFolder || this.state.data.home
     this.folder.disabled = true
     try {
-      const path = await invoke<string | null>('pick_folder', { current })
+      const path = await invoke<string | null>('pick_folder', { current, here })
       if (!path) return
       if (this.state.page !== 'terminal') this.state.show('terminal')
       if ($('#workspace').inert) this.events.run('assistant')
-      // Start a separate process with a literal cwd. The current PTY may be running an agent.
+      if (here && path === pane.cwd) return
+      // Without a free prompt, start a separate process with a literal cwd.
+      // The current PTY may be running an agent.
+      if (here && pane.changeFolder(path)) return
+      if (here) note('La sesión ya no está libre. La carpeta se abre en una pestaña nueva.')
       this.add(pane?.shell.id, path)
     } finally {
       this.folder.disabled = false
@@ -321,7 +328,7 @@ export class Workspace {
         },
         again: () => {
           this.remove(tab, p)
-          this.add(shell.id, folder)
+          this.add(shell.id, /^[a-z]:\\/i.test(p.cwd) ? p.cwd : folder)
         },
         close: () => void this.close(tab, p),
         rename: () => {
@@ -461,17 +468,24 @@ export class Workspace {
     )
     tabs.querySelector('.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
+  // Typing does not refresh the bar, so this also runs when the button is reached.
+  private describeFolder() {
+    const p = this.active
+    const kind = p && ['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual' : 'Carpeta inicial'
+    const action = p?.free
+      ? 'Cambiar la carpeta de esta pestaña'
+      : 'Abrir carpeta en una pestaña nueva' + (p ? ' de ' + p.shell.name : '')
+    this.folder.title = p ? kind + ' · ' + p.cwd + '\n' + action : action
+    this.folder.setAttribute('aria-label', p ? action + '. ' + kind + ' ' + p.cwd : action)
+  }
   private refresh() {
     const p = this.active
     this.last.replaceChildren()
-    const kind = p && ['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual' : 'Carpeta inicial'
-    const action = 'Abrir carpeta en una pestaña nueva' + (p ? ' de ' + p.shell.name : '')
     const path = p?.cwd || 'Abrir carpeta'
     const cut = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
     this.parent.textContent = cut > 0 ? path.slice(0, cut) : ''
     this.leaf.textContent = cut > 0 ? path.slice(cut) : path
-    this.folder.title = p ? kind + ' · ' + p.cwd + '\n' + action : action
-    this.folder.setAttribute('aria-label', p ? action + '. ' + kind + ' ' + p.cwd : action)
+    this.describeFolder()
     if (!p) {
       this.status.replaceChildren()
       return

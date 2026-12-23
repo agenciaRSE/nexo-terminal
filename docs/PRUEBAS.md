@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Cambiar la carpeta en la misma pestaña en la versión 0.18.2 · 23 de diciembre de 2026
+
+1. Con PowerShell libre, pulsa la carpeta de la barra inferior. El diálogo se titula **Cambiar la carpeta de esta pestaña** y al confirmar no aparece otra pestaña. Repite con nombres que lleven `[2]`, `&`, `'`, `’`, `$(calc)` y una ruta más larga que la ventana. `Get-Location` debe devolver la ruta literal.
+2. Escribe `dir foo` sin enviarlo. El botón ofrece una pestaña nueva y vuelve a ofrecer la misma al borrar el texto. Tampoco cambia la pestaña con una orden del historial recuperada, con `ping` en marcha ni con `cmd` abierto dentro de PowerShell.
+3. Cierra la sesión con `exit` y pulsa **Reabrir**. Empieza en la última carpeta.
+
+Windows PowerShell sustituye en pantalla los caracteres que faltan en su página de códigos, como `’`. `emptyPrompt` admite cualquier carácter en esas posiciones.
+
 ## Editar una comparación guardada en la versión 0.18.1 · 23 de diciembre de 2026
 
 1. Con un borrador en el formulario, abre una comparación guardada y pulsa **Editar tarea**. Aparecen su tarea, adjunto, formato y sesiones. ↑ recupera el borrador.

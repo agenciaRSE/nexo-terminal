@@ -17,6 +17,8 @@ import {
   parsePrompt,
   resumeCommand,
   safeCommand,
+  folderCommand,
+  emptyPrompt,
 } from './logic.ts'
 import type { State } from './state.ts'
 import {
@@ -113,6 +115,8 @@ export class Pane {
   private writing = Promise.resolve()
   private gl?: { dispose: () => void }
   private initialCommands: string[] = []
+  // PowerShell has shown its prompt and no line has been sent since.
+  private prompted = false
   session?: Conversation
   // While a restored client starts, keep its conversation until it reports one.
   private resuming = false
@@ -253,6 +257,33 @@ export class Pane {
     this.caption.textContent = title
     this.caption.title = title
     if (this.root.isConnected) this.actions.rename()
+  }
+
+  // Only PowerShell announces its prompt. Anything written while a program or
+  // an agent is running, or after a draft, would end up in their input.
+  get free() {
+    const screen = this.term.buffer.active
+    return (
+      this.prompted &&
+      this.ready &&
+      !this.ended &&
+      !this.disposed &&
+      !this.client &&
+      !this.resume &&
+      !this.resumeTimer &&
+      !this.reviewingPaste &&
+      screen.type === 'normal' &&
+      // Other providers, such as the registry, resolve paths differently.
+      /^(?:[a-z]:\\|\\\\)/i.test(this.cwd) &&
+      emptyPrompt(screen, this.cwd, this.state.data.home, this.term.cols)
+    )
+  }
+  changeFolder(path: string) {
+    const command = folderCommand(path)
+    if (!command || !this.free) return false
+    this.words.reset()
+    this.write(command + '\r')
+    return true
   }
 
   private copySelection() {
@@ -505,6 +536,7 @@ export class Pane {
       this.marker?.dispose()
     }
     this.marker = marker
+    this.prompted = true
     if (this.resume) this.startResume()
     else if (!this.resumeTimer) {
       this.resuming = false
@@ -564,6 +596,7 @@ export class Pane {
   }
   write(text: string) {
     if (!text || this.disposed || this.ended) return
+    if (/[\r\n]/.test(text)) this.prompted = false
     // Serialize writes so a fast paste cannot overtake preceding keystrokes.
     this.writing = this.writing
       .then(async () => {

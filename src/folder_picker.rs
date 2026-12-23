@@ -37,7 +37,7 @@ impl Drop for Apartment {
     }
 }
 
-fn choose(owner: HWND, initial: &Path) -> windows::core::Result<Option<String>> {
+fn choose(owner: HWND, initial: &Path, here: bool) -> windows::core::Result<Option<String>> {
     // SAFETY: all COM objects live on this worker and drop before the apartment.
     // The parent handle comes from the invoking Tauri window, never from JS.
     unsafe {
@@ -53,8 +53,19 @@ fn choose(owner: HWND, initial: &Path) -> windows::core::Result<Option<String>> 
                 | FOS_NOCHANGEDIR
                 | FOS_DONTADDTORECENT,
         )?;
-        dialog.SetTitle(w!("Abrir carpeta en una pestaña nueva"))?;
-        dialog.SetOkButtonLabel(w!("Abrir en Terminal"))?;
+        let (title, action) = if here {
+            (
+                w!("Cambiar la carpeta de esta pestaña"),
+                w!("Cambiar carpeta"),
+            )
+        } else {
+            (
+                w!("Abrir carpeta en una pestaña nueva"),
+                w!("Abrir en Terminal"),
+            )
+        };
+        dialog.SetTitle(title)?;
+        dialog.SetOkButtonLabel(action)?;
         // A removable drive can disappear between the directory check and Show.
         let path = HSTRING::from(initial.as_os_str());
         if let Ok(folder) = SHCreateItemFromParsingName::<_, _, IShellItem>(&path, None) {
@@ -77,6 +88,7 @@ fn choose(owner: HWND, initial: &Path) -> windows::core::Result<Option<String>> 
 pub(crate) async fn pick_folder(
     window: tauri::Window,
     current: String,
+    here: bool,
 ) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let owner = window
@@ -84,7 +96,7 @@ pub(crate) async fn pick_folder(
             .map_err(|_| "La ventana ya no está disponible.")?;
         let home = crate::paths::home();
         let initial = initial_folder(Path::new(&current), &home);
-        let folder = choose(owner, initial)
+        let folder = choose(owner, initial, here)
             .map_err(|error| format!("No se pudo elegir la carpeta. {error}"))?;
         if let Some(ref path) = folder
             && !Path::new(path).is_dir()
