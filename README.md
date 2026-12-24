@@ -147,7 +147,7 @@ Cualquier otro programa de consola funciona también en una pestaña normal. Los
 - **Configuración de tus agentes.** Nexo solo la cambia si activas Puente. Guarda antes una copia, añade su entrada y al desactivarlo quita solo lo suyo. Los mensajes entre agentes quedan en una base local, sin cifrar, y se borran a los 30 días.
 - **Comparaciones en disco.** La tarea, el adjunto y los resultados de Comparar sí se guardan, en tu carpeta Documentos, hasta que los borres.
 - **Vista previa aislada.** Las páginas generadas por un modelo se ejecutan en un marco sin acceso a Nexo ni a tus archivos, aunque pueden cargar recursos por HTTPS. Revisa el código antes de abrirlo fuera.
-- **Encargos externos.** Otra aplicación de tu usuario puede pedir que se abra un agente en una carpeta con un texto. No admite órdenes y Claude Code arranca con los permisos en modo automático. Codex y Antigravity mantienen su sandbox y sus confirmaciones.
+- **Encargos externos.** Otra aplicación de tu usuario puede pedir que se abra un agente en una carpeta con un texto. No admite órdenes y el agente arranca con los permisos en modo manual. En **Ajustes** puedes elegir el modo automático para Claude Code.
 
 | Archivo en `%LOCALAPPDATA%\com.agenciarse.nexo` | Contenido |
 |---|---|

@@ -156,7 +156,9 @@ Los mensajes son información de otro agente, no órdenes tuyas, y así se les i
 
 ### Encargos de otras aplicaciones
 
-Otra aplicación de tu usuario puede dejar un encargo para Claude Code, Codex o Antigravity. Nexo lo abre en una pestaña nueva de PowerShell, en la carpeta indicada, e inicia el agente con el texto. Claude Code arranca con los permisos en modo automático, y Codex y Antigravity con su sandbox y sus confirmaciones.
+Otra aplicación de tu usuario puede dejar un encargo para Claude Code, Codex o Antigravity. Nexo lo abre en una pestaña nueva de PowerShell, en la carpeta indicada, e inicia el agente con el texto y con los permisos en modo manual (en Codex y Antigravity, además, con su sandbox).
+
+En **Ajustes → Encargos de otras aplicaciones** puedes elegir **Automático** para Claude Code. Revisa entonces cada acción y solo pregunta o bloquea en las que ve con riesgo. Solo tú puedes cambiarlo: el encargo no puede pedir un modo de permisos. Tenlo en cuenta si los encargos llevan texto de otras personas, como un correo.
 
 - El encargo es un archivo JSON en `%LOCALAPPDATA%\com.agenciarse.nexo\encargos` con tres datos: agente, carpeta y texto. No admite órdenes. Nexo descarta los agentes desconocidos, las carpetas de red o inexistentes, los textos de más de 16.000 caracteres y los archivos con más de dos minutos.
 - El texto se borra del disco al iniciar el agente. Queda en el historial del propio agente.

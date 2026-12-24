@@ -142,6 +142,8 @@ export type Settings = {
   closeQuotes: boolean
   tabs: 'top' | 'side'
   notify: boolean
+  /** Permissions of Claude Code in tasks from other applications. */
+  orderMode: 'manual' | 'auto'
   bridgeAsked: boolean
 }
 /** `external` belongs to another installation of Puente. `blocked` cannot be changed safely. */

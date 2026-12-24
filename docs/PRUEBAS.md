@@ -1,5 +1,12 @@
 # Pruebas de Nexo
 
+## Permisos de los encargos en la versión 0.24.0 · 24 de diciembre de 2026
+
+1. Con un perfil nuevo, **Ajustes → Encargos de otras aplicaciones** muestra **Manual** y un encargo inicia `claude --permission-mode manual`, aunque su JSON pida otro modo.
+2. Al elegir **Automático**, el siguiente encargo usa `auto`. La elección se conserva al recargar.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64, a 1320, 390 y 320 px, interceptando la orden antes de abrir Claude Code.
+
 ## Agentes con el botón derecho en la versión 0.23.0 · 24 de diciembre de 2026
 
 1. Con PowerShell libre, haz clic derecho, baja con la flecha y pulsa Intro. El agente arranca en la misma pestaña. Al repetir, aparece seleccionado.

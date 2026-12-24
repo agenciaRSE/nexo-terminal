@@ -240,6 +240,7 @@ export function readSettings(raw: string | null): Settings {
     closeQuotes: val.closeQuotes !== false,
     tabs: val.tabs === 'side' ? 'side' : 'top',
     notify: val.notify !== false,
+    orderMode: val.orderMode === 'auto' ? 'auto' : 'manual',
     bridgeAsked: val.bridgeAsked === true,
     renderer: val.renderer === 'dom' ? 'dom' : 'auto',
     fontSize: int('fontSize', 11, 24, 14),
@@ -378,9 +379,13 @@ export function resumeCommand(session?: Conversation): string | null {
 }
 
 // The text is read into a variable, so nothing in it is parsed as a command.
-export function orderCommand({ agent, file }: Pick<Order, 'agent' | 'file'>): string | null {
+// Only the user chooses the permissions, in Settings. An order cannot ask for them.
+export function orderCommand(
+  { agent, file }: Pick<Order, 'agent' | 'file'>,
+  mode: Settings['orderMode'] = 'manual',
+): string | null {
   const agents: Record<string, string> = {
-    claude: "claude --permission-mode auto --name 'Encargo de Aura' -- $encargo",
+    claude: `claude --permission-mode ${mode} --name 'Encargo' -- $encargo`,
     codex: 'codex --sandbox workspace-write --ask-for-approval on-request -- $encargo',
     antigravity: 'agy --sandbox --prompt-interactive $encargo',
   }

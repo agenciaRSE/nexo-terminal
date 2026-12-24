@@ -480,7 +480,7 @@ export class Workspace {
   }
   // Windows PowerShell is always present, and the text is prepared for it.
   order(order: Order) {
-    const command = orderCommand(order)
+    const command = orderCommand(order, this.state.prefs.orderMode)
     if (!command || !this.hasRoom()) return false
     if (this.state.page !== 'terminal') this.state.show('terminal')
     if ($('#workspace').inert) this.events.run('assistant')

@@ -145,6 +145,15 @@ export function settings(state: State) {
     prefs.tabs,
     (v) => state.save({ tabs: v }),
   )
+  const orders = select<Settings['orderMode']>(
+    'Permisos de Claude Code en los encargos',
+    [
+      ['manual', 'Manual'],
+      ['auto', 'Automático'],
+    ],
+    prefs.orderMode,
+    (v) => state.save({ orderMode: v }),
+  )
   const terminal = el(
     'div',
     'group',
@@ -244,6 +253,16 @@ export function settings(state: State) {
     terminal,
     el('h2', 'group-label', 'Comunicación entre agentes'),
     bridgeGroup(state),
+    el('h2', 'group-label', 'Encargos de otras aplicaciones'),
+    el(
+      'div',
+      'group',
+      row(
+        'Permisos de Claude Code',
+        'En Manual te pide permiso para actuar. En Automático, Claude Code revisa cada acción y solo pregunta o bloquea en las que ve con riesgo. El texto del encargo puede ser de otra persona.',
+        orders,
+      ),
+    ),
     el('h2', 'group-label', 'Actualizaciones'),
     el(
       'div',
