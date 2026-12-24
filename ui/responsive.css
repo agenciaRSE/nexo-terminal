@@ -535,6 +535,9 @@
   .dialog-actions .danger {
     flex: 1;
   }
+  .browser-actions > :first-child {
+    flex: 1 0 100%;
+  }
   .option-row {
     padding: 8px;
   }

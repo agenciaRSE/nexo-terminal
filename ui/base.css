@@ -709,11 +709,49 @@ dialog::backdrop {
   border-color: var(--mint);
   color: var(--mint-strong);
 }
-.project-problem {
+.browser-dialog .dialog-body {
+  gap: 12px;
+}
+.browser-dialog .results {
+  height: min(38vh, 320px);
+}
+.browser-path,
+.browser-new {
+  display: flex;
+  gap: 8px;
+}
+.browser-new[hidden] {
+  display: none;
+}
+.browser-path input:not(.xterm-helper-textarea),
+.browser-new input:not(.xterm-helper-textarea) {
+  flex: 1;
+}
+.browser-path input:not(.xterm-helper-textarea) {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.browser-path .ico {
+  flex-shrink: 0;
+}
+.browser-actions {
+  flex-wrap: wrap;
+}
+.browser-actions > :first-child {
+  margin-right: auto;
+}
+.browser-dialog .palette-row {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.browser-dialog .palette-row > svg {
+  flex-shrink: 0;
+}
+.dialog-body .project-problem {
   color: var(--warn);
   overflow-wrap: anywhere;
 }
-.project-problem:empty {
+.dialog-body .project-problem:empty {
   display: none;
 }
 .agent-menu {

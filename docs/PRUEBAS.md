@@ -1,8 +1,8 @@
 # Pruebas de Nexo
 
-## Selector aparte, nuevo proyecto y tamaño de la ventana en la versión 0.25.0 · 24 de diciembre de 2026
+## Selector propio, nuevo proyecto y tamaño de la ventana en la versión 0.25.1 · 24 de diciembre de 2026
 
-1. Abre **Elegir otra carpeta…** y suspende el segundo proceso `Nexo.exe`. **Cancelar** lo termina, el botón vuelve a funcionar y las sesiones siguen. Si se cierra Nexo, el selector también.
+1. En **Elegir otra carpeta…**, entra, sube, filtra y crea una carpeta. Repite dentro de una carpeta sincronizada con su programa colgado: el selector de Windows se bloqueaba ahí y este no. Con una ubicación que no contesta aparece el error a los seis segundos y **Cancelar** funciona. Haz los clics con el ratón, no por código, para detectar botones tapados.
 2. En **Nuevo proyecto**, `a?b` y un nombre que ya existe se rechazan sin cerrar el formulario. `Diseño d'or & [2]` se crea y se abre en otra pestaña.
 3. Mueve la ventana y cambia su tamaño, termina el proceso sin cerrarlo y ábrelo: vuelve al mismo sitio. Repite maximizada y con un `window.json` dañado o de una pantalla que ya no está.
 

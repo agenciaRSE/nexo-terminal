@@ -500,7 +500,7 @@ async fn export_csv(
 pub fn run() {
     #[cfg(windows)]
     {
-        if crate::folder_picker::serve() || crate::updater::self_test() {
+        if crate::updater::self_test() {
             return;
         }
         crate::update::wait_for_previous();
@@ -538,7 +538,6 @@ pub fn run() {
             #[cfg(windows)]
             {
                 app.manage(crate::alerts::Alerts::default());
-                app.manage(crate::folder_picker::Picker::default());
                 app.manage(crate::new_project::Created::default());
             }
             let agents = Agents::new(store.clone(), Catalog::installed());
@@ -644,11 +643,9 @@ pub fn run() {
             bootstrap,
             refresh_models,
             #[cfg(windows)]
-            crate::folder_picker::pick_folder,
+            crate::folder_list::list_folders,
             #[cfg(windows)]
-            crate::folder_picker::cancel_folder,
-            #[cfg(windows)]
-            crate::folder_picker::folder_exists,
+            crate::folder_list::folder_exists,
             #[cfg(windows)]
             crate::new_project::create_project,
             #[cfg(windows)]

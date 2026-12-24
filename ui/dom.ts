@@ -116,6 +116,21 @@ export function modal(title: string, cls = '') {
   })
   return { dialog, body }
 }
+/** Tells that a location is slow, and later that it does not answer. The window
+ * stays usable, and the answer still counts if it arrives. */
+export async function waiting<T>(answer: Promise<T>, tell: (message: string, failed: boolean) => void) {
+  const soon = window.setTimeout(() => tell('Esperando a esa ubicación…', false), 700)
+  const late = window.setTimeout(
+    () => tell('Error: esa ubicación no responde. Puedes elegir otra o cancelar.', true),
+    6000,
+  )
+  try {
+    return await answer
+  } finally {
+    window.clearTimeout(soon)
+    window.clearTimeout(late)
+  }
+}
 export function confirmDialog(
   title: string,
   description: string,

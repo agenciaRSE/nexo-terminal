@@ -19,7 +19,8 @@ import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom
 import { hideAlert, showAlert } from './alerts.ts'
 import { agentMenu } from './agent-menu.ts'
 import { Folders } from './folders.ts'
-import { newProject, pickerNotice } from './new-project.ts'
+import { browseFolders } from './folder-browser.ts'
+import { newProject } from './new-project.ts'
 import {
   formatTime,
   inheritedFolder,
@@ -306,13 +307,12 @@ export class Workspace {
     return false
   }
   private openFolder() {
-    if (this.folder.disabled) return
     const current = this.active?.cwd ?? ''
     const dialog = this.folders.show(
       current,
       !!this.active?.free,
       (path, fresh) => this.goTo(path, fresh),
-      () => void this.pickFolder().catch(note),
+      () => this.pickFolder(),
       () => this.createProject(),
     )
     dialog.addEventListener('close', () => this.leaveFolder())
@@ -331,21 +331,18 @@ export class Workspace {
     if (this.state.page === 'terminal' && this.active && !$('#workspace').inert) this.focus()
     else this.folder.focus()
   }
-  private async pickFolder() {
-    const pane = this.active
-    const here = !!pane?.free
-    if (this.folder.disabled || (!here && !this.hasRoom())) return
-    const current = pane?.cwd || this.state.prefs.startupFolder || this.state.data.home
-    this.folder.disabled = true
-    const id = crypto.randomUUID()
-    const done = pickerNotice(() => void invoke('cancel_folder', { id }).catch(note))
-    try {
-      const path = await invoke<string | null>('pick_folder', { id, current, here }).finally(done)
-      if (path) this.goTo(path, !here, here)
-    } finally {
-      this.folder.disabled = false
-      this.leaveFolder()
-    }
+  private pickFolder() {
+    const here = !!this.active?.free
+    if (!here && !this.hasRoom()) return
+    browseFolders(
+      here ? 'Cambiar la carpeta de esta pestaña' : 'Abrir carpeta en una pestaña nueva',
+      here ? 'Cambiar carpeta' : 'Abrir en Terminal',
+      this.here || this.state.data.home,
+      this.folders.list,
+      this.state.data.home,
+      (path) => this.goTo(path, !here, here),
+      () => this.leaveFolder(),
+    )
   }
   private goTo(path: string, fresh: boolean, announced = false) {
     const pane = this.active

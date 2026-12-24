@@ -8,7 +8,7 @@ mod bridge;
 #[cfg(feature = "desktop")]
 mod desktop;
 #[cfg(all(windows, feature = "desktop"))]
-mod folder_picker;
+mod folder_list;
 #[cfg(feature = "desktop")]
 mod journal;
 #[cfg(all(windows, feature = "desktop"))]

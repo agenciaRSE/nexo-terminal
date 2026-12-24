@@ -81,12 +81,25 @@ export class Folders {
       }
       return root
     }
-    const draw = () => {
+    const draw = (restart = false) => {
       rows = []
       problem.hidden = true
       const found = this.list.filter(
         (f) => folderKey(f) !== folderKey(current) && queryMatch(f, query.value),
       )
+      const other = () => {
+        dialog.close()
+        pick()
+      }
+      const project = () => {
+        dialog.close()
+        create()
+      }
+      const fresh = button('Nuevo proyecto…', project, 'palette-row folder-browse', FolderPlus)
+      const browse = button('Elegir otra carpeta…', other, 'palette-row folder-browse', FolderOpen)
+      // Above the list, which can be long.
+      const actions = [track(fresh, project), track(browse, other)]
+      if (restart) selected = found.length ? actions.length : 0
       const items: Node[] = found.map((path) => {
         const { parent, leaf } = splitFolder(path)
         const main = button('', () => choose(path, false), 'folder-main', Folder, path)
@@ -114,24 +127,11 @@ export class Folders {
               : 'No hay más carpetas recientes.',
           ),
         )
-      const other = () => {
-        dialog.close()
-        pick()
-      }
-      const project = () => {
-        dialog.close()
-        create()
-      }
-      const fresh = button('Nuevo proyecto…', project, 'palette-row folder-browse', FolderPlus)
-      const browse = button('Elegir otra carpeta…', other, 'palette-row folder-browse', FolderOpen)
-      list.replaceChildren(...items, track(fresh, project), track(browse, other))
+      list.replaceChildren(...actions, ...items)
       selected = Math.min(selected, rows.length - 1)
       highlight()
     }
-    query.oninput = () => {
-      selected = 0
-      draw()
-    }
+    query.oninput = () => draw(true)
     query.onkeydown = (e) => {
       if (e.isComposing) return
       if (e.key === 'Enter') {
@@ -158,7 +158,7 @@ export class Folders {
       el('div', 'folder-hint', ...hint),
     )
     dialog.showModal()
-    draw()
+    draw(true)
     query.focus()
     return dialog
   }

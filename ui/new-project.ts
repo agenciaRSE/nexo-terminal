@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { FolderPlus } from 'lucide'
-import { button, el, icon, modal, note } from './dom.ts'
+import { button, el, icon, modal, note, waiting } from './dom.ts'
 import { folderKey, projectPlaces, splitFolder } from './logic.ts'
 
 const STORE = 'nexo-project-place-1'
@@ -61,49 +61,43 @@ export function newProject(
       submit,
     ),
   )
-  // The same identifier while nothing changes: a repeated request is served once.
-  const id = crypto.randomUUID()
+  let turn = 0
   form.onsubmit = async (e) => {
     e.preventDefault()
     if (submit.disabled) return
     submit.disabled = true
+    const mine = ++turn
+    // Tauri can repeat a request. The identifier makes it be served once.
+    const id = crypto.randomUUID()
     problem.textContent = ''
     const parent = place.value.trim()
     try {
-      const path = await invoke<string>('create_project', { id, parent, name: name.value })
+      const path = await waiting(
+        invoke<string>('create_project', { id, parent, name: name.value }),
+        (message, failed) => {
+          if (mine !== turn) return
+          problem.textContent = message
+          // Another location can be tried while this one does not answer.
+          if (failed) submit.disabled = false
+        },
+      )
       localStorage.setItem(STORE, parent)
       // The location took long and the user went on with something else.
-      if (!dialog.open) {
+      if (!dialog.open || mine !== turn) {
         note('Se ha creado ' + path)
         return
       }
       dialog.close()
       open(path)
     } catch (error) {
-      if (dialog.open) problem.textContent = String(error)
+      if (dialog.open && mine === turn) problem.textContent = String(error)
       else note(error)
     } finally {
-      submit.disabled = false
+      if (mine === turn) submit.disabled = false
     }
   }
   body.append(form)
   dialog.addEventListener('close', closed, { once: true })
   dialog.showModal()
   name.focus()
-}
-
-/** Shown while the Windows dialog, which is another process, is open. */
-export function pickerNotice(cancel: () => void) {
-  const { dialog, body } = modal('Selector de carpetas', 'confirm')
-  body.append(
-    el('p', '', 'Elige la carpeta en la ventana de Windows. Si no responde, cancela aquí.'),
-    el(
-      'div',
-      'dialog-actions',
-      button('Cancelar', () => dialog.close(), 'secondary'),
-    ),
-  )
-  dialog.addEventListener('close', cancel, { once: true })
-  dialog.showModal()
-  return () => dialog.close()
 }

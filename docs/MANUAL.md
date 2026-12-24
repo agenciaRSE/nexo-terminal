@@ -218,7 +218,7 @@ Sin ratón, usa **Abrir un agente** en la paleta de acciones.
 
 ### Nuevo proyecto
 
-**Nuevo proyecto** está en la lista de la carpeta de la barra inferior y en la paleta de acciones. Escribe el nombre, elige la ubicación y pulsa **Intro**: Nexo crea la carpeta y la abre en una pestaña nueva. Propone la última ubicación usada y las de tus carpetas recientes. No usa el selector de Windows y nunca sustituye una carpeta que ya existe.
+**Nuevo proyecto** está en la lista de la carpeta de la barra inferior y en la paleta de acciones. Escribe el nombre, elige la ubicación y pulsa **Intro**: Nexo crea la carpeta y la abre en una pestaña nueva. Propone la última ubicación usada y las de tus carpetas recientes. Nunca sustituye una carpeta que ya existe.
 
 ### Tamaño de la ventana
 
@@ -233,7 +233,7 @@ Nexo vuelve a abrirse con el tamaño y la posición que tenía, también maximiz
 - Una carpeta entra en la lista cuando la sesión permanece en ella dos segundos. Tu carpeta personal no se incluye. En CMD, Git Bash y WSL solo cuenta la carpeta inicial.
 - Si la carpeta ya no existe o está en un disco desconectado, Nexo lo indica y la conserva hasta que la quites.
 
-**Elegir otra carpeta…** abre el selector de Windows en un proceso aparte. Mientras está abierto, Nexo muestra un aviso con **Cancelar**, que lo cierra aunque no responda, sin afectar a las sesiones. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta inicial de Ajustes no cambia. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
+**Elegir otra carpeta…** muestra las carpetas dentro de Nexo. Escribe para filtrar, **Intro** entra en la carpeta, **Retroceso** sube un nivel y **Nueva carpeta** crea una. También puedes escribir o pegar la ruta. No usa el selector de Windows, que se bloquea si no responde un programa que añade opciones al Explorador, como los de sincronización. Si una ubicación no contesta, Nexo lo indica y puedes cancelar o elegir otra. Si PowerShell está libre y sin texto escrito, **Cambiar carpeta** la aplica en la misma pestaña con `Set-Location`. Con un agente o una orden en marcha, un texto a medias, CMD, Git Bash o WSL, **Abrir en Terminal** crea una pestaña con el mismo intérprete y conserva la sesión anterior. El botón y el diálogo indican cuál de las dos cosas va a pasar. Para abrir siempre otra pestaña usa **Elegir intérprete y carpeta**, junto a **+**. La carpeta inicial de Ajustes no cambia. Si cancelas, sigues en la vista actual. En PowerShell la barra sigue los cambios de carpeta. En los demás intérpretes muestra la carpeta inicial.
 
 [Ver una orden de PowerShell con su duración, resultado y salida](capturas/bloques.png)
 
