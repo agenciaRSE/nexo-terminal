@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Foco al seleccionar la ventana en la versión 0.25.2 · 24 de diciembre de 2026
+
+1. Deja el foco en un botón o en ninguna parte, pasa a otra aplicación y vuelve. El teclado queda en el panel activo de la terminal, también con la pestaña dividida.
+2. Haz clic en la barra inferior, la de título, **Maximizar** y la zona vacía de la barra lateral. Después de cada uno se puede escribir.
+3. Con la búsqueda, un diálogo o el campo del Asistente en uso, volver a la ventana no les quita el foco. Tab sigue recorriendo los botones.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64. Ese escritorio no tiene ventana en primer plano: para simular el cambio hay que unir las colas de entrada con `AttachThreadInput` y mover el foco. No se probó con Alt + Tab real.
+
 ## Selector propio, nuevo proyecto y tamaño de la ventana en la versión 0.25.1 · 24 de diciembre de 2026
 
 1. En **Elegir otra carpeta…**, entra, sube, filtra y crea una carpeta. Repite dentro de una carpeta sincronizada con su programa colgado: el selector de Windows se bloqueaba ahí y este no. Con una ubicación que no contesta aparece el error a los seis segundos y **Cancelar** funciona. Haz los clics con el ratón, no por código, para detectar botones tapados.

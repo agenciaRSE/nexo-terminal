@@ -5,7 +5,7 @@ Referencia completa de uso. Para una visión general, requisitos e instalación,
 ## Empezar
 
 1. Elige el paquete para **ARM64** o **x64**, extrae el ZIP y abre `Nexo.exe`. Se necesita Windows con ConPTY y WebView2 Runtime. El paquete es portátil y carece de firma de código.
-2. Escribe una orden en PowerShell. Con `Ctrl + Mayús + H` puedes revisar los bloques recientes. Si una orden falla, **Diagnosticar** abre una vista editable de lo que se adjuntará.
+2. Escribe una orden en PowerShell. Con `Ctrl + Mayús + H` puedes revisar los bloques recientes. Si una orden falla, **Diagnosticar** abre una vista editable de lo que se adjuntará. Al seleccionar la ventana de Nexo en la vista Terminal, el teclado vuelve a la sesión activa.
 3. En **Agentes → Probar asignación** puedes probar el selector sin enviar la pregunta a un proveedor. Incluso si no hay modelos instalados, Nexo te propone el especialista y el nivel de capacidad. Por ejemplo, prueba con *Revisa este cambio de Rust y busca regresiones*.
 4. Abre **Ajustes** para comprobar los modelos detectados. En **Terminal → Asistente**, revisa la propuesta antes de pulsar Intro. El selector permite elegir otro especialista, fijar un modelo o pedir una segunda opinión.
 5. En **Comparar**, escribe la tarea una vez y elige el agente, el proveedor y el modelo de cada sesión. Puedes comparar entre dos y cuatro respuestas o proyectos.

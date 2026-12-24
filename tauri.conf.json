@@ -1,6 +1,6 @@
 {
   "productName": "Nexo Terminal",
-  "version": "0.25.1",
+  "version": "0.25.2",
   "identifier": "com.agenciarse.nexo",
   "build": {
     "frontendDist": "dist",

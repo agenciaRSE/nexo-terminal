@@ -24,6 +24,7 @@ import { Analytics } from './analytics.ts'
 import { team } from './team.ts'
 import { settings } from './settings.ts'
 import { palette } from './palette.ts'
+import { keepTyping } from './focus.ts'
 import { shortcut } from './logic.ts'
 import { offerBridge } from './bridge.ts'
 import { watchFaults } from './faults.ts'
@@ -241,6 +242,10 @@ async function start() {
       if (!e.repeat || cmd === 'bigger' || cmd === 'smaller') run(cmd)
     },
     true,
+  )
+  keepTyping(
+    () => state.page === 'terminal',
+    () => workspace.focus(),
   )
   document.addEventListener('contextmenu', (e) => {
     if (!(e.target instanceof Element && e.target.closest('input,textarea,.answer,.prose,pre')))
