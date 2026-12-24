@@ -390,6 +390,22 @@ export function orderCommand({ agent, file }: Pick<Order, 'agent' | 'file'>): st
   return `$encargo = Get-Content -Raw -Encoding UTF8 -LiteralPath ${path}; Remove-Item -LiteralPath ${path}; ${start}`
 }
 
+// Keys of a menu. A letter goes to the next entry that starts with it.
+export function menuStep(key: string, at: number, labels: string[]): number | null {
+  const n = labels.length
+  if (!n) return null
+  if (key === 'ArrowDown') return (at + 1) % n
+  if (key === 'ArrowUp') return (Math.max(at, 0) - 1 + n) % n
+  if (key === 'Home') return 0
+  if (key === 'End') return n - 1
+  if (key.length !== 1) return null
+  for (let i = 1; i <= n; i++) {
+    const next = (at + i + n) % n
+    if (labels[next].toLowerCase().startsWith(key.toLowerCase())) return next
+  }
+  return null
+}
+
 export function moveItem<T>(items: readonly T[], from: number, to: number) {
   const next = [...items]
   next.splice(to, 0, ...next.splice(from, 1))

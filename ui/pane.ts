@@ -45,6 +45,7 @@ type Actions = {
   close: () => void
   again: () => void
   run: (id: string) => void
+  menu: (x: number, y: number) => void
 }
 let nextId = 0
 
@@ -167,7 +168,7 @@ export class Pane {
       tabStopWidth: 8,
       windowsPty: { backend: 'conpty' },
       logLevel: 'off',
-      rightClickSelectsWord: true,
+      rightClickSelectsWord: false,
     })
     this.words = new TerminalWords(this.term)
     this.heading.append(
@@ -292,6 +293,36 @@ export class Pane {
     return true
   }
 
+  launch(command: string) {
+    if (!this.free) return false
+    this.words.reset()
+    this.intro?.remove()
+    this.write(command + '\r')
+    return true
+  }
+
+  // The right button belongs to the menu of Nexo. Neither xterm nor a program
+  // that tracks the mouse may act on the same click.
+  private openMenu() {
+    for (const kind of ['mousedown', 'mouseup'] as const)
+      this.host.addEventListener(
+        kind,
+        (e) => {
+          if (e.button === 2) e.stopImmediatePropagation()
+        },
+        true,
+      )
+    this.host.addEventListener(
+      'contextmenu',
+      (e) => {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        this.actions.menu(e.clientX, e.clientY)
+      },
+      true,
+    )
+  }
+
   private copySelection() {
     // Programmatic selections (e.g. search matches) must never touch the clipboard.
     const options = { signal: this.selection.signal }
@@ -386,6 +417,7 @@ export class Pane {
       if (!data.startsWith('4;')) this.bell()
       return true
     })
+    this.openMenu()
     this.copySelection()
     term.parser.registerOscHandler(52, () => true)
     term.parser.registerOscHandler(633, (raw) => this.onPrompt(raw))

@@ -10,6 +10,7 @@ import {
   splitFolder,
   emptyPrompt,
   inheritedFolder,
+  menuStep,
   hasBreaks,
   parseAnswer,
   limitUtf8,
@@ -573,4 +574,17 @@ test('Puente se ofrece una vez y nunca encima de otra instalación', () => {
     assert.deepEqual(bridgeOffer([...fresh, agent('kimi', link)], false), [])
   assert.equal(readSettings(null).bridgeAsked, false)
   assert.equal(readSettings('{"bridgeAsked":true}').bridgeAsked, true)
+})
+
+test('el menú de agentes da la vuelta y salta a una letra', () => {
+  const labels = ['Claude Code', 'Codex', 'Kimi Code', 'Pegar']
+  assert.equal(menuStep('ArrowDown', 3, labels), 0)
+  assert.equal(menuStep('ArrowUp', 0, labels), 3)
+  assert.equal(menuStep('ArrowUp', -1, labels), 3)
+  assert.equal(menuStep('c', 0, labels), 1)
+  assert.equal(menuStep('C', 1, labels), 0)
+  assert.equal(menuStep('k', -1, labels), 2)
+  assert.equal(menuStep('x', 0, labels), null)
+  assert.equal(menuStep('Escape', 0, labels), null)
+  assert.equal(menuStep('ArrowDown', -1, []), null)
 })

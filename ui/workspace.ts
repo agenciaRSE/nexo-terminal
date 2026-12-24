@@ -17,6 +17,7 @@ import {
 } from 'lucide'
 import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom.ts'
 import { hideAlert, showAlert } from './alerts.ts'
+import { agentMenu } from './agent-menu.ts'
 import { Folders } from './folders.ts'
 import {
   folderKey,
@@ -32,6 +33,7 @@ import { Pane, type Signal } from './pane.ts'
 import type { State } from './state.ts'
 import type {
   Activity,
+  AgentCli,
   Conversation,
   Ended,
   Order,
@@ -413,6 +415,7 @@ export class Workspace {
           this.remember()
         },
         run: (cmd) => this.events.run(cmd),
+        menu: (x, y) => void this.openMenu(p, x, y).catch(note),
       },
       show,
       restored,
@@ -424,6 +427,27 @@ export class Workspace {
     this.focusTab(tab, false)
     p.mount()
     p.term.focus()
+  }
+  private async openMenu(p: Pane, x: number, y: number) {
+    const agents = await invoke<AgentCli[]>('agent_clis')
+    // The session may have been closed or hidden while the PATH was read.
+    if (this.active !== p || this.state.page !== 'terminal' || document.querySelector('dialog[open]'))
+      return
+    agentMenu(agents, x, y, {
+      here: p.free,
+      launch: (command, fresh) => this.launch(p, command, fresh),
+      copy: p.term.hasSelection() ? () => this.execute('copy') : undefined,
+      paste: p.ended ? undefined : () => this.execute('paste'),
+      closed: () => {
+        if (this.active === p && !document.querySelector('dialog[open],.agent-menu')) p.term.focus()
+      },
+    })
+  }
+  private launch(p: Pane, command: string, fresh: boolean) {
+    if (!fresh && p.launch(command)) return
+    // The agents are Windows programs. WSL would look for them in Linux.
+    const shell = p.shell.id === 'wsl' ? 'powershell' : p.shell.id
+    this.add(shell, undefined, false, { command, delay: 0 })
   }
   private get here() {
     return inheritedFolder(this.active, this.state.prefs.startupFolder)
@@ -631,6 +655,12 @@ export class Workspace {
         break
       case 'shell':
         openDialog(this.state, this.here, (s, folder) => this.add(s, folder))
+        break
+      case 'launch':
+        if (p) {
+          const box = p.host.getBoundingClientRect()
+          void this.openMenu(p, box.left + 24, box.top + 24).catch(note)
+        } else this.add()
         break
       case 'folders':
         this.openFolder()

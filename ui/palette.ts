@@ -1,4 +1,5 @@
 import {
+  Bot,
   ArrowLeftToLine,
   ArrowRight,
   ArrowRightToLine,
@@ -27,6 +28,7 @@ import { queryMatch } from './logic.ts'
 const actions: [string, string, string, typeof Command][] = [
   ['new', 'Nueva pestaña', 'Ctrl ⇧ T', Plus],
   ['shell', 'Elegir intérprete y carpeta', '', FolderOpen],
+  ['launch', 'Abrir un agente', 'Clic derecho', Bot],
   ['folders', 'Ir a una carpeta reciente', 'Ctrl ⇧ O', FolderClock],
   ['split', 'Dividir el panel', 'Ctrl ⇧ D', Columns2],
   ['move-left', 'Mover la pestaña a la izquierda', 'Ctrl ⇧ RePág', ArrowLeftToLine],

@@ -1,5 +1,14 @@
 # Pruebas de Nexo
 
+## Agentes con el botón derecho en la versión 0.23.0 · 24 de diciembre de 2026
+
+1. Con PowerShell libre, haz clic derecho, baja con la flecha y pulsa Intro. El agente arranca en la misma pestaña. Al repetir, aparece seleccionado.
+2. Con texto a medias, una orden en marcha o CMD, el título dice **en una pestaña nueva** y el agente se abre en otra con la misma carpeta, también si se llama `Proyecto d'or & [2]`.
+3. Con texto seleccionado aparece **Copiar** y la selección se conserva. Esc y un clic fuera cierran el menú y devuelven el teclado a la terminal.
+4. Un programa que activa el seguimiento del ratón no recibe el clic derecho.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64, a 1320, 390 y 320 px, con simuladores y con Claude Code real hasta su primera pantalla. No se probaron WSL ni Git Bash.
+
 ## Comunicación entre agentes en la versión 0.22.0 · 23 de diciembre de 2026
 
 En una compilación de depuración, `NEXO_QA_HOME` lleva también a esa carpeta la configuración de los agentes, y `NEXO_QA_AGENTS=claude,codex` indica cuáles se dan por instalados.

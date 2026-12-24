@@ -11,6 +11,8 @@ mod desktop;
 mod folder_picker;
 #[cfg(feature = "desktop")]
 mod journal;
+#[cfg(all(windows, feature = "desktop"))]
+mod launch;
 #[cfg(feature = "desktop")]
 mod library;
 #[cfg(all(windows, feature = "desktop"))]

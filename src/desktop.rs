@@ -632,6 +632,8 @@ pub fn run() {
             #[cfg(windows)]
             check_update,
             #[cfg(windows)]
+            crate::launch::agent_clis,
+            #[cfg(windows)]
             bridge_agents,
             #[cfg(windows)]
             set_bridge,

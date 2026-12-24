@@ -24,6 +24,8 @@ export type SavedTab = { panes: SavedPane[]; active: number }
 export type Saved = { tabs: SavedTab[]; selected: number }
 export type Ended = { pane: number; status: Status; delivered: boolean }
 export type Mark = '' | 'working' | 'done' | 'error' | 'waiting'
+/** An agent that can be started by typing `command` in a terminal. */
+export type AgentCli = { command: string; name: string }
 export type Shell = { id: string; name: string }
 export type Model = {
   provider: Provider

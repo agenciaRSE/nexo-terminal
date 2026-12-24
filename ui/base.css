@@ -685,6 +685,61 @@ dialog::backdrop {
 .folder-problem {
   padding: 0 12px;
 }
+.agent-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 264px;
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+  overflow-y: auto;
+  padding: 6px;
+  color: var(--body);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+}
+.agent-menu .palette-row {
+  align-items: center;
+  padding: 7px 9px;
+}
+/* The focus follows the pointer, so only one row is marked. */
+.agent-menu .palette-row:not(:focus) {
+  background: none;
+  color: var(--body);
+}
+.agent-menu .palette-row:focus {
+  background: #303e36;
+  color: var(--mint-strong);
+  outline: none;
+}
+.agent-menu hr {
+  margin: 6px 3px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+.agent-menu > p {
+  margin: 0;
+  padding: 6px 9px;
+}
+.menu-title,
+.menu-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px 7px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.menu-title strong {
+  color: var(--ink);
+}
+.menu-hint {
+  margin-top: 6px;
+  padding-bottom: 3px;
+  border-top: 1px solid var(--edge);
+}
 .folder-hint {
   display: flex;
   flex-wrap: wrap;

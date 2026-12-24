@@ -203,6 +203,17 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 - En PowerShell cuenta la carpeta actual. En CMD, Git Bash y WSL, la carpeta con la que se abrió la sesión.
 - La **Carpeta inicial** de Ajustes se usa cuando no hay ninguna sesión abierta, si la carpeta ya no existe o si la sesión está en una ruta de red o en otro proveedor de PowerShell, como el registro.
 
+### Abrir un agente con el botón derecho
+
+Haz **clic derecho** en la terminal, elige con las flechas o el ratón y pulsa **Intro**. El menú muestra los agentes de línea de comandos que Nexo encuentra en el `PATH`, como Claude Code, Codex, Antigravity, Kimi Code u OpenCode. El último que usaste aparece seleccionado.
+
+- Si PowerShell está libre y sin texto escrito, el agente se abre en la misma pestaña. Si no, y siempre en CMD, Git Bash y WSL, se abre una pestaña nueva en la misma carpeta. El título del menú lo indica.
+- **Ctrl + Intro** o **Ctrl + clic** abren siempre una pestaña nueva. Una letra salta al agente que empieza por ella y **Esc** cierra el menú.
+- También permite **Copiar** la selección y **Pegar**. El clic derecho ya no selecciona la palabra ni llega a los programas que usan el ratón.
+- Desde WSL, el agente se abre en PowerShell.
+
+Sin ratón, usa **Abrir un agente** en la paleta de acciones.
+
 ### Carpetas recientes
 
 **Ctrl + Mayús + O**, la **carpeta de la barra inferior** o la paleta de acciones abren la lista de las últimas 30 carpetas, desde cualquier vista. Escribe para filtrar y usa las flechas.
@@ -230,6 +241,7 @@ PowerShell y PowerShell 7 admiten bloques de comandos. Se inician sin perfil, co
 | Ctrl + Mayús + W | Cerrar el panel activo |
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |
+| Clic derecho | Elegir un agente instalado, copiar o pegar |
 | Ctrl + clic izquierdo | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
 | Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
 | Ctrl + V | Pegar texto o, en los agentes compatibles, una imagen |
