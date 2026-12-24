@@ -380,7 +380,7 @@ export function resumeCommand(session?: Conversation): string | null {
 // The text is read into a variable, so nothing in it is parsed as a command.
 export function orderCommand({ agent, file }: Pick<Order, 'agent' | 'file'>): string | null {
   const agents: Record<string, string> = {
-    claude: "claude --permission-mode manual --name 'Encargo de Aura' -- $encargo",
+    claude: "claude --permission-mode auto --name 'Encargo de Aura' -- $encargo",
     codex: 'codex --sandbox workspace-write --ask-for-approval on-request -- $encargo',
     antigravity: 'agy --sandbox --prompt-interactive $encargo',
   }

@@ -448,7 +448,7 @@ test('an order starts a known agent and never puts its text in the command line'
   const file = "C:\\Users\\O'Neil\\encargos\\a.txt"
   const claude = orderCommand({ agent: 'claude', file })
   assert.match(claude, /-LiteralPath 'C:\\Users\\O''Neil\\encargos\\a\.txt'; Remove-Item/)
-  assert.match(claude, /; claude --permission-mode manual .* -- \$encargo$/)
+  assert.match(claude, /; claude --permission-mode auto .* -- \$encargo$/)
   assert.match(
     orderCommand({ agent: 'codex', file }),
     /; codex --sandbox workspace-write .* -- \$encargo$/,
