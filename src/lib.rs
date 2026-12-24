@@ -17,6 +17,8 @@ mod launch;
 mod library;
 #[cfg(all(windows, feature = "desktop"))]
 mod live;
+#[cfg(all(windows, feature = "desktop"))]
+mod new_project;
 #[cfg(feature = "desktop")]
 mod notify;
 #[cfg(feature = "desktop")]
@@ -38,5 +40,7 @@ mod terminal_links;
 mod update;
 #[cfg(windows)]
 mod updater;
+#[cfg(all(windows, feature = "desktop"))]
+mod window_place;
 #[cfg(feature = "desktop")]
 pub use desktop::run;

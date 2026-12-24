@@ -19,8 +19,8 @@ import { $, button, confirmDialog, copy, el, empty, ib, icon, note } from './dom
 import { hideAlert, showAlert } from './alerts.ts'
 import { agentMenu } from './agent-menu.ts'
 import { Folders } from './folders.ts'
+import { newProject, pickerNotice } from './new-project.ts'
 import {
-  folderKey,
   formatTime,
   inheritedFolder,
   markText,
@@ -308,17 +308,24 @@ export class Workspace {
   private openFolder() {
     if (this.folder.disabled) return
     const current = this.active?.cwd ?? ''
-    if (!this.folders.list.some((f) => folderKey(f) !== folderKey(current))) {
-      void this.pickFolder().catch(note)
-      return
-    }
     const dialog = this.folders.show(
       current,
       !!this.active?.free,
       (path, fresh) => this.goTo(path, fresh),
       () => void this.pickFolder().catch(note),
+      () => this.createProject(),
     )
     dialog.addEventListener('close', () => this.leaveFolder())
+  }
+  private createProject() {
+    if (!this.hasRoom()) return
+    newProject(
+      this.here,
+      this.folders.list,
+      this.state.data.home,
+      (path) => this.goTo(path, true),
+      () => this.leaveFolder(),
+    )
   }
   private leaveFolder() {
     if (this.state.page === 'terminal' && this.active && !$('#workspace').inert) this.focus()
@@ -330,8 +337,10 @@ export class Workspace {
     if (this.folder.disabled || (!here && !this.hasRoom())) return
     const current = pane?.cwd || this.state.prefs.startupFolder || this.state.data.home
     this.folder.disabled = true
+    const id = crypto.randomUUID()
+    const done = pickerNotice(() => void invoke('cancel_folder', { id }).catch(note))
     try {
-      const path = await invoke<string | null>('pick_folder', { current, here })
+      const path = await invoke<string | null>('pick_folder', { id, current, here }).finally(done)
       if (path) this.goTo(path, !here, here)
     } finally {
       this.folder.disabled = false
@@ -664,6 +673,9 @@ export class Workspace {
         break
       case 'folders':
         this.openFolder()
+        break
+      case 'project':
+        this.createProject()
         break
       case 'split':
         this.add(p?.shell.id, undefined, true)

@@ -10,6 +10,7 @@ import {
   splitFolder,
   emptyPrompt,
   inheritedFolder,
+  projectPlaces,
   menuStep,
   hasBreaks,
   parseAnswer,
@@ -40,6 +41,17 @@ import {
 import { Inbox } from '../ui/inbox.ts'
 import { describeFault } from '../ui/faults.ts'
 
+test('offers the last place and the parents of the folders in use for a project', () => {
+  const home = 'C:\\Users\\ana'
+  assert.deepEqual(projectPlaces('D:\\Webs', 'C:\\dev\\uno', ['c:\\DEV\\dos', home + '\\Docs'], home), [
+    'D:\\Webs',
+    'C:\\dev',
+    'C:\\dev\\uno',
+    home,
+  ])
+  assert.deepEqual(projectPlaces('', home, ['C:\\'], home), [home])
+  assert.deepEqual(projectPlaces('', 'HKLM:\\SOFTWARE', [], home), [home])
+})
 test('keeps the last folders once each, without reordering the restored ones', () => {
   let list = addFolder([], 'C:\\dev\\uno')
   list = addFolder(list, 'C:\\dev\\dos')

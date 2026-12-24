@@ -41,6 +41,9 @@ struct Desktop {
     started: AtomicBool,
     #[cfg(windows)]
     updates: std::path::PathBuf,
+    /// Only in the first window. A second one would open exactly on top.
+    #[cfg(windows)]
+    place: Option<Arc<crate::window_place::Keeper>>,
     #[cfg(windows)]
     bridge: Arc<crate::bridge::Bridge>,
     #[cfg(windows)]
@@ -497,7 +500,7 @@ async fn export_csv(
 pub fn run() {
     #[cfg(windows)]
     {
-        if crate::updater::self_test() {
+        if crate::folder_picker::serve() || crate::updater::self_test() {
             return;
         }
         crate::update::wait_for_previous();
@@ -533,7 +536,11 @@ pub fn run() {
             let persistent = result.is_ok();
             let store = Arc::new(result.or_else(|_| Store::memory())?);
             #[cfg(windows)]
-            app.manage(crate::alerts::Alerts::default());
+            {
+                app.manage(crate::alerts::Alerts::default());
+                app.manage(crate::folder_picker::Picker::default());
+                app.manage(crate::new_project::Created::default());
+            }
             let agents = Agents::new(store.clone(), Catalog::installed());
             let terminals: Arc<Terminals> = Arc::default();
             #[cfg(windows)]
@@ -574,7 +581,18 @@ pub fn run() {
                     }
                 });
             }
+            let sessions = Arc::new(Sessions::open(&folder));
+            let window = app.get_webview_window("main");
+            #[cfg(windows)]
+            let place = window.clone().filter(|_| sessions.owned()).map(|window| {
+                let place = Arc::new(crate::window_place::Keeper::open(&folder));
+                place.restore(&window);
+                crate::window_place::watch(place.clone(), window);
+                place
+            });
             app.manage(Desktop {
+                #[cfg(windows)]
+                place,
                 orders,
                 terminals,
                 outboxes: Mutex::default(),
@@ -584,7 +602,7 @@ pub fn run() {
                 started: AtomicBool::new(false),
                 #[cfg(windows)]
                 updates: folder.join("updates"),
-                sessions: Arc::new(Sessions::open(&folder)),
+                sessions,
                 #[cfg(windows)]
                 bridge,
                 #[cfg(windows)]
@@ -595,9 +613,20 @@ pub fn run() {
                 store,
                 persistent,
             });
+            if let Some(window) = window {
+                window.show()?;
+                let _ = window.set_focus();
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(windows)]
+            if let tauri::WindowEvent::CloseRequested { .. } = event
+                && let Some(state) = window.try_state::<Desktop>()
+                && let (Some(place), Ok(handle)) = (&state.place, window.hwnd())
+            {
+                place.update(handle, true);
+            }
             if let tauri::WindowEvent::Destroyed = event
                 && let Some(state) = window.try_state::<Desktop>()
             {
@@ -617,7 +646,11 @@ pub fn run() {
             #[cfg(windows)]
             crate::folder_picker::pick_folder,
             #[cfg(windows)]
+            crate::folder_picker::cancel_folder,
+            #[cfg(windows)]
             crate::folder_picker::folder_exists,
+            #[cfg(windows)]
+            crate::new_project::create_project,
             #[cfg(windows)]
             crate::terminal_links::open_terminal_link,
             #[cfg(windows)]

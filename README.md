@@ -33,6 +33,7 @@ En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) con
 - **Reapertura al iniciar.** Vuelven las pestañas, los paneles y las carpetas. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes.
 - **Pestañas en la misma carpeta.** Una pestaña o un panel nuevos se abren donde está la sesión seleccionada, para trabajar en paralelo en el mismo proyecto.
 - **Agentes con el botón derecho.** Un clic derecho en la terminal muestra los agentes instalados. Elige con las flechas y pulsa Intro, sin escribir su nombre.
+- **Nuevo proyecto** desde la barra inferior: escribe el nombre y Nexo crea la carpeta y la abre en una pestaña.
 - **Carpetas recientes** con `Ctrl + Mayús + O` o desde la barra inferior, con buscador. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
 - **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
 - **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.
@@ -153,6 +154,7 @@ Cualquier otro programa de consola funciona también en una pestaña normal. Los
 |---|---|
 | `usage.sqlite3` | Métricas de uso. Se vacía con **Borrar métricas** |
 | `sessions.json` | Pestañas abiertas: intérprete, carpeta e identificador de conversación |
+| `window.json` | Tamaño y posición de la ventana |
 | `EBWebView` | Perfil local de WebView2, con las preferencias y las últimas 30 carpetas |
 | `nexo.log` | Arranques, cierres y fallos internos, sin órdenes ni salida |
 

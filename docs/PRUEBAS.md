@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Selector aparte, nuevo proyecto y tamaño de la ventana en la versión 0.25.0 · 24 de diciembre de 2026
+
+1. Abre **Elegir otra carpeta…** y suspende el segundo proceso `Nexo.exe`. **Cancelar** lo termina, el botón vuelve a funcionar y las sesiones siguen. Si se cierra Nexo, el selector también.
+2. En **Nuevo proyecto**, `a?b` y un nombre que ya existe se rechazan sin cerrar el formulario. `Diseño d'or & [2]` se crea y se abre en otra pestaña.
+3. Mueve la ventana y cambia su tamaño, termina el proceso sin cerrarlo y ábrelo: vuelve al mismo sitio. Repite maximizada y con un `window.json` dañado o de una pantalla que ya no está.
+
+Se probó en WebView2 sobre un escritorio aparte, en ARM64, a 1320, 390 y 320 px, con una sola pantalla. WebView2 no arranca en un escritorio oculto creado desde una terminal de administrador: hay que lanzar la prueba con los permisos normales del usuario.
+
 ## Permisos de los encargos en la versión 0.24.0 · 24 de diciembre de 2026
 
 1. Con un perfil nuevo, **Ajustes → Encargos de otras aplicaciones** muestra **Manual** y un encargo inicia `claude --permission-mode manual`, aunque su JSON pida otro modo.

@@ -1,6 +1,6 @@
 {
   "productName": "Nexo Terminal",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "identifier": "com.agenciarse.nexo",
   "build": {
     "frontendDist": "dist",
@@ -15,6 +15,7 @@
       "minWidth": 360,
       "minHeight": 460,
       "center": true,
+      "visible": false,
       "decorations": false,
       "shadow": true,
       "backgroundColor": "#171717",

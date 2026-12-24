@@ -685,6 +685,37 @@ dialog::backdrop {
 .folder-problem {
   padding: 0 12px;
 }
+.places-field {
+  gap: 8px;
+}
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.place {
+  max-width: 100%;
+  padding: 5px 10px;
+  border-color: var(--line);
+  color: var(--body);
+  font-size: 12px;
+}
+.place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint-strong);
+}
+.project-problem {
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.project-problem:empty {
+  display: none;
+}
 .agent-menu {
   position: fixed;
   inset: auto;

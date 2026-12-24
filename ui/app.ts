@@ -140,8 +140,8 @@ async function start() {
       assistant.show(!wasOpen)
       return
     }
-    // Cancelling the list of folders keeps the current view.
-    if (state.page !== 'terminal' && cmd !== 'folders') state.show('terminal')
+    // Cancelling the list of folders or a new project keeps the current view.
+    if (state.page !== 'terminal' && !['folders', 'project'].includes(cmd)) state.show('terminal')
     workspace.execute(cmd)
   }
   function status() {

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { CornerDownLeft, Folder, FolderOpen, History, Plus, X } from 'lucide'
+import { CornerDownLeft, Folder, FolderOpen, FolderPlus, History, Plus, X } from 'lucide'
 import { button, el, ib, icon, keycap, modal, note } from './dom.ts'
 import { addFolder, folderKey, queryMatch, readFolders, splitFolder } from './logic.ts'
 
@@ -31,7 +31,13 @@ export class Folders {
   }
 
   /** `here` tells whether the active tab can change its folder. */
-  show(current: string, here: boolean, open: (path: string, fresh: boolean) => void, pick: () => void) {
+  show(
+    current: string,
+    here: boolean,
+    open: (path: string, fresh: boolean) => void,
+    pick: () => void,
+    create: () => void,
+  ) {
     const { dialog, body } = modal('Carpetas recientes', 'palette folders')
     const query = el('input')
     query.setAttribute('aria-label', 'Buscar en las carpetas recientes')
@@ -112,8 +118,13 @@ export class Folders {
         dialog.close()
         pick()
       }
+      const project = () => {
+        dialog.close()
+        create()
+      }
+      const fresh = button('Nuevo proyecto…', project, 'palette-row folder-browse', FolderPlus)
       const browse = button('Elegir otra carpeta…', other, 'palette-row folder-browse', FolderOpen)
-      list.replaceChildren(...items, track(browse, other))
+      list.replaceChildren(...items, track(fresh, project), track(browse, other))
       selected = Math.min(selected, rows.length - 1)
       highlight()
     }

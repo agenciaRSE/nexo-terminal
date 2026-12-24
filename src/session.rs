@@ -101,6 +101,10 @@ impl Sessions {
             owner,
         }
     }
+    /// Whether this is the first window of Nexo, the one that is remembered.
+    pub fn owned(&self) -> bool {
+        self.owner.is_some()
+    }
     pub fn load(&self) -> Option<Saved> {
         self.owner.as_ref()?;
         let mut bytes = Vec::new();

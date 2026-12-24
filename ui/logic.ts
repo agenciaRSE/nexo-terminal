@@ -90,6 +90,15 @@ export function splitFolder(path: string) {
   if (cut < 2 || /^\\\\[^\\]+\\[^\\]+$/.test(clean)) return { parent: '', leaf: path }
   return { parent: cut === 2 ? clean.slice(0, 3) : clean.slice(0, cut), leaf: clean.slice(cut + 1) }
 }
+/** Where to offer a new project: the last place used and those of recent folders. */
+export function projectPlaces(last: string, current: string, recent: string[], home: string) {
+  // Next to the home folder there are only other users.
+  const parent = (f: string) => (folderKey(f) === folderKey(home) ? home : splitFolder(f).parent)
+  const list = [last, parent(current), current, ...recent.map(parent), home]
+  return list
+    .filter((f, i) => folderCommand(f) && list.findIndex((g) => folderKey(g) === folderKey(f)) === i)
+    .slice(0, 6)
+}
 // A folder that comes back with its tab is not a new visit. It only fills the end.
 export function addFolder(list: string[], path: string, restored = false): string[] {
   if (!folderCommand(path)) return list
