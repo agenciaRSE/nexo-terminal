@@ -626,3 +626,7 @@
 .bridge-agents .setting-row p:empty {
   display: none;
 }
+
+.language + .panel-title {
+  margin-top: 28px;
+}

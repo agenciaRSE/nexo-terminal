@@ -1,3 +1,4 @@
+import { language, t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -34,15 +35,26 @@ import { watchUpdates } from './updates.ts'
 watchFaults()
 
 async function start() {
+  document.documentElement.lang = language
+  $('nav').setAttribute('aria-label', t('Secciones'))
+  $('#terminal h1').textContent = t('Terminal de Nexo')
+  $('#tabs').setAttribute('aria-label', t('Sesiones'))
+  $('#veil').setAttribute('aria-label', t('Cerrar asistente'))
+  $('#assistant').setAttribute('aria-label', t('Asistente'))
+  $('#agents').setAttribute('aria-label', t('Agentes'))
+  $('#compare').setAttribute('aria-label', t('Comparar'))
+  $('#analytics').setAttribute('aria-label', t('Analíticas'))
+  $('#settings').setAttribute('aria-label', t('Ajustes'))
   const win = getCurrentWindow()
+  if (language === 'en') await invoke('use_english')
   const boot = await invoke<Boot>('bootstrap')
   const state = new State(boot)
   const nav = $('nav')
   const pages: [Page, string, typeof Square][] = [
     ['terminal', 'Terminal', SquareTerminal],
-    ['agents', 'Agentes', Workflow],
-    ['compare', 'Comparar', GitCompareArrows],
-    ['analytics', 'Analíticas', ChartNoAxesColumn],
+    ['agents', t('Agentes'), Workflow],
+    ['compare', t('Comparar'), GitCompareArrows],
+    ['analytics', t('Analíticas'), ChartNoAxesColumn],
   ]
   for (const [id, title, glyph] of pages) {
     const b = button(title, () => state.show(id), 'nav-link', glyph)
@@ -51,15 +63,15 @@ async function start() {
     b.title = title
     nav.append(b)
   }
-  const tool = ib(Command, 'Paleta de acciones · Ctrl + K', () => run('palette'), 'tool-command')
+  const tool = ib(Command, t('Paleta de acciones · Ctrl + K'), () => run('palette'), 'tool-command')
   tool.append(keycap('Ctrl K'))
-  const gear = ib(Settings2, 'Ajustes · Ctrl + ,', () => state.show('settings'))
+  const gear = ib(Settings2, t('Ajustes · Ctrl + ,'), () => state.show('settings'))
   gear.dataset.page = 'settings'
   $('#tools').append(tool, gear)
   $('#window').append(
-    ib(Minus, 'Minimizar', () => win.minimize()),
-    ib(Square, 'Maximizar o restaurar', () => win.toggleMaximize()),
-    ib(X, 'Cerrar Nexo', () => closeApp(), 'close-app'),
+    ib(Minus, t('Minimizar'), () => win.minimize()),
+    ib(Square, t('Maximizar o restaurar'), () => win.toggleMaximize()),
+    ib(X, t('Cerrar Nexo'), () => closeApp(), 'close-app'),
   )
   const workspace = new Workspace(state, {
     run,
@@ -88,7 +100,7 @@ async function start() {
       payload.ended,
       payload.sessions,
     )
-    if (payload.failed) note('No se pudo registrar la actividad de la terminal.')
+    if (payload.failed) note(t('No se pudo registrar la actividad de la terminal.'))
     state.dispatchEvent(new Event('usage'))
   })
   await listen<number>('focus-pane', ({ payload }) => workspace.reveal(payload))
@@ -102,12 +114,16 @@ async function start() {
       if (
         (needsConfirm || next) &&
         !(await confirmDialog(
-          next ? 'Reiniciar Nexo con la ' + next : 'Cerrar Nexo',
-          'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán los bloques, las conversaciones del Asistente y los resultados que no hayas guardado.' +
-            (state.prefs.restore
-              ? ' Al volver a abrir Nexo se recuperarán las pestañas y las conversaciones de Claude Code, Codex y Antigravity.'
-              : ''),
-          next ? 'Reiniciar' : 'Cerrar Nexo',
+          next ? t('Reiniciar Nexo con la {0}', next) : t('Cerrar Nexo'),
+          t(
+            'Se cerrarán las sesiones de terminal y se detendrán las tareas activas. Se perderán los bloques, las conversaciones del Asistente y los resultados que no hayas guardado.{0}',
+            state.prefs.restore
+              ? t(
+                  ' Al volver a abrir Nexo se recuperarán las pestañas y las conversaciones de Claude Code, Codex y Antigravity.',
+                )
+              : '',
+          ),
+          next ? t('Reiniciar') : t('Cerrar Nexo'),
           undefined,
           true,
         ))
@@ -150,26 +166,26 @@ async function start() {
     const n = new Set(active.map((m) => m.provider)).size
     const models = button(
       state.refreshing
-        ? 'Buscando modelos…'
-        : `${active.length} ${active.length === 1 ? 'modelo' : 'modelos'} · ${n} ${n === 1 ? 'proveedor' : 'proveedores'}`,
+        ? t('Buscando modelos…')
+        : `${active.length} ${active.length === 1 ? t('modelo') : t('modelos')} · ${n} ${n === 1 ? t('proveedor') : t('proveedores')}`,
       () => state.show('settings'),
       'model-count',
       Workflow,
     )
-    models.title = 'Modelos detectados. La disponibilidad depende de cada cuenta.'
+    models.title = t('Modelos detectados. La disponibilidad depende de cada cuenta.')
     const status = $('#app-info')
     status.replaceChildren()
     if (!state.data.persistent)
-      status.append(el('span', 'warn', icon(TriangleAlert, 14), 'Métricas temporales'))
+      status.append(el('span', 'warn', icon(TriangleAlert, 14), t('Métricas temporales')))
     if (installed) {
       const restart = button(
-        installed + ' lista · Reiniciar',
+        t('{0} lista · Reiniciar', installed),
         () => closeApp(installed),
         'new-version',
         RefreshCw,
-        `Tienes abierta la ${state.data.version}. Reinicia Nexo para usar la ${installed}.`,
+        t('Tienes abierta la {0}. Reinicia Nexo para usar la {1}.', state.data.version, installed),
       )
-      restart.setAttribute('aria-label', `Reiniciar Nexo con la versión ${installed}`)
+      restart.setAttribute('aria-label', t('Reiniciar Nexo con la versión {0}', installed))
       status.append(restart)
     }
     status.append(models)
@@ -269,11 +285,11 @@ async function start() {
 start().catch((e) => {
   $('main').replaceChildren(
     empty(
-      'No se pudo iniciar Nexo',
-      String(e),
+      t('No se pudo iniciar Nexo'),
+      tr(e),
       TriangleAlert,
-      button('Reintentar', () => location.reload(), 'primary'),
+      button(t('Reintentar'), () => location.reload(), 'primary'),
     ),
   )
-  note('Abre Nexo desde la aplicación de escritorio.')
+  note(t('Abre Nexo desde la aplicación de escritorio.'))
 })

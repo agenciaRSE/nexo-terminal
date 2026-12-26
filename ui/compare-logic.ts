@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { parseAnswer } from './logic.ts'
 import {
   providers,
@@ -66,15 +67,15 @@ export function formChoices(choices: Choice[], provider: Provider | null): Choic
 }
 
 export function validateComparison(choices: Choice[], models: Model[], prompt: string) {
-  if (choices.length < 2 || choices.length > 4) return 'Elige entre dos y cuatro sesiones.'
+  if (choices.length < 2 || choices.length > 4) return t('Elige entre dos y cuatro sesiones.')
   if (choices.some((c) => !models.some((m) => !m.unavailable && m.key === c.model)))
-    return 'Hay un modelo que ya no está disponible. Elige otro antes de comparar.'
+    return t('Hay un modelo que ya no está disponible. Elige otro antes de comparar.')
   if (
     choices.some((c, i) => choices.slice(0, i).some((o) => o.agent === c.agent && o.model === c.model))
   )
-    return 'Cambia el agente o el modelo de una de las sesiones repetidas.'
+    return t('Cambia el agente o el modelo de una de las sesiones repetidas.')
   if (new TextEncoder().encode(prompt).length > 16384)
-    return 'La tarea supera los 16 KiB. Acorta el texto.'
+    return t('La tarea supera los 16 KiB. Acorta el texto.')
   return ''
 }
 

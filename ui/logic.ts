@@ -1,3 +1,4 @@
+import { locale, t } from './i18n.ts'
 import type {
   Activity,
   BridgeAgent,
@@ -14,8 +15,8 @@ import { providers, type Provider } from './types.ts'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const danger = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
-const numberFormat = new Intl.NumberFormat('es-ES')
-const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
+const numberFormat = new Intl.NumberFormat(locale)
+const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 
 export function parsePrompt(data: string): CommandBlock | null {
   if (!data.startsWith('NEXO;') || data.length > 32768) return null
@@ -183,10 +184,10 @@ export function formatTokens(n: number | null) {
   return n === null ? '—' : numberFormat.format(n)
 }
 export function formatModel(id: string) {
-  if (id === 'default') return 'Predeterminado'
+  if (id === 'default') return t('Predeterminado')
   if (id.startsWith('gguf/')) return id.slice(5)
   const server = /^(\d{1,5})\/(.+)$/.exec(id)
-  if (server) return server[2] + ' · puerto ' + server[1]
+  if (server) return t('{0} · puerto {1}', server[2], server[1])
   const m = /^(?:claude-)?(haiku|sonnet|opus)(?:-(\d+)(?:-(\d{1,2}))?(?:-(\d{8}))?)?$/.exec(id)
   if (!m) return id.replace(/^gpt-/, 'GPT-')
   const family = m[1][0].toUpperCase() + m[1].slice(1)
@@ -237,6 +238,7 @@ export function readSettings(raw: string | null): Settings {
     return typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : fallback
   }
   return {
+    language: val.language === 'es' || val.language === 'en' ? val.language : 'auto',
     shell: typeof val.shell === 'string' ? val.shell : '',
     startupFolder: typeof val.startupFolder === 'string' ? val.startupFolder : '',
     screenReader: val.screenReader === true,
@@ -284,10 +286,10 @@ export function tabMark(panes: { activity: Activity; unread: '' | 'done' | 'erro
 }
 export const markText: Record<Mark, string> = {
   '': '',
-  working: 'Trabajando…',
-  done: 'Ha terminado',
-  error: 'Ha fallado',
-  waiting: 'Espera respuesta',
+  working: t('Trabajando…'),
+  done: t('Ha terminado'),
+  error: t('Ha fallado'),
+  waiting: t('Espera respuesta'),
 }
 
 // OSC titles are untrusted terminal output. Display them as plain text only.
@@ -394,7 +396,7 @@ export function orderCommand(
   mode: Settings['orderMode'] = 'manual',
 ): string | null {
   const agents: Record<string, string> = {
-    claude: `claude --permission-mode ${mode} --name 'Encargo' -- $encargo`,
+    claude: t("claude --permission-mode {0} --name 'Encargo' -- $encargo", mode),
     codex: 'codex --sandbox workspace-write --ask-for-approval on-request -- $encargo',
     antigravity: 'agy --sandbox --prompt-interactive $encargo',
   }

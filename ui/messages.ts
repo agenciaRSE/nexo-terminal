@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import {
   Check,
@@ -45,9 +46,9 @@ export function answerBody(text: string, insert?: (s: string) => void) {
     const tools = el(
       'div',
       'code-tools',
-      el('span', 'mono', block.lang || 'Código'),
+      el('span', 'mono', block.lang || t('Código')),
       el('span', 'spacer'),
-      ib(Clipboard, 'Copiar código', () => copy(block.text)),
+      ib(Clipboard, t('Copiar código'), () => copy(block.text)),
     )
     if (
       insert &&
@@ -55,7 +56,13 @@ export function answerBody(text: string, insert?: (s: string) => void) {
       /^(powershell|ps1?|pwsh|cmd|bash|console|shell|bat|sh|zsh)?$/i.test(block.lang ?? '')
     ) {
       tools.append(
-        button('Insertar', () => insert(block.text), 'mini', CornerDownLeft, 'Insertar sin ejecutar'),
+        button(
+          t('Insertar'),
+          () => insert(block.text),
+          'mini',
+          CornerDownLeft,
+          t('Insertar sin ejecutar'),
+        ),
       )
     }
     box.append(el('div', 'code-block', tools, el('pre', '', el('code', '', block.text))))
@@ -65,8 +72,8 @@ export function answerBody(text: string, insert?: (s: string) => void) {
 
 export function rating(task: number, agent: Agent, onChange: () => void) {
   let selected: boolean | null = null
-  const up = ib(ThumbsUp, 'Respuesta útil', () => change(true))
-  const down = ib(ThumbsDown, 'Respuesta poco útil', () => change(false))
+  const up = ib(ThumbsUp, t('Respuesta útil'), () => change(true))
+  const down = ib(ThumbsDown, t('Respuesta poco útil'), () => change(false))
   const box = el('div', 'rating', up, down)
   const render = () => {
     up.setAttribute('aria-pressed', String(selected === true))
@@ -116,7 +123,7 @@ export class Message {
     )
     this.meta.append(
       icon(LoaderCircle, 14),
-      el('span', '', review ? 'Contrastando el borrador…' : 'Preparando respuesta…'),
+      el('span', '', review ? t('Contrastando el borrador…') : t('Preparando respuesta…')),
     )
     this.root = el('article', 'message working', head, this.content, this.meta)
     this.content.append(this.partial)
@@ -125,7 +132,7 @@ export class Message {
     this.meta.replaceChildren(icon(LoaderCircle, 14), el('span', '', text))
   }
   append(delta: string) {
-    if (!this.text) this.progress('Respondiendo…')
+    if (!this.text) this.progress(t('Respondiendo…'))
     this.text += delta
     if (!this.refresh)
       this.refresh = requestAnimationFrame(() => {
@@ -142,7 +149,7 @@ export class Message {
     this.content.replaceChildren(
       good ? answerBody(this.text, this.insert) : el('div', 'partial', this.text),
     )
-    if (e.error) this.content.append(el('div', 'inline-error', icon(TriangleAlert, 16), e.error))
+    if (e.error) this.content.append(el('div', 'inline-error', icon(TriangleAlert, 16), tr(e.error)))
     const state = el('span', good ? 'good' : 'muted', statusLabel[e.status])
     this.meta.replaceChildren(
       good ? icon(Check, 14) : icon(TriangleAlert, 14),
@@ -153,7 +160,7 @@ export class Message {
       this.meta.append(el('span', '', formatTokens(e.usage.input + e.usage.output) + ' tokens'))
     const actions = el('div', 'response-tools')
     if (good && e.task !== null) actions.append(rating(e.task, this.agent, changed))
-    if (this.text) actions.append(ib(Clipboard, 'Copiar respuesta', () => copy(this.text)))
+    if (this.text) actions.append(ib(Clipboard, t('Copiar respuesta'), () => copy(this.text)))
     this.meta.append(actions)
     this.render()
   }

@@ -1,5 +1,13 @@
 # Pruebas de Nexo
 
+## Interfaz en inglés en la versión 0.26.0 · 26 de diciembre de 2026
+
+1. Con Windows en español la interfaz sale en español. En inglés o en cualquier otro idioma, en inglés.
+2. **Ajustes → Idioma** fija uno de los dos. Se aplica al volver a abrir Nexo y se conserva.
+3. Con la interfaz en inglés, los errores del motor, el motivo de la asignación y el CSV también salen en inglés.
+
+Un texto de la interfaz sin traducir no compila. `qa/i18n.test.mjs` comprueba además que cada mensaje del motor tenga su texto en inglés. Las pantallas se revisaron en Chromium con un motor simulado, a 1320, 768 y 390 px y sin desbordamiento horizontal. El cambio de idioma y un error real del motor se probaron en WebView2 sobre un escritorio aparte, en ARM64, con Windows en español. No se probó en un Windows en inglés.
+
 ## Foco al seleccionar la ventana en la versión 0.25.2 · 24 de diciembre de 2026
 
 1. Deja el foco en un botón o en ninguna parte, pasa a otra aplicación y vuelve. El teclado queda en el panel activo de la terminal, también con la pestaña dividida.

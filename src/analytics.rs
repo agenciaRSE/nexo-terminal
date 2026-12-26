@@ -196,9 +196,10 @@ impl Report {
             };
             format!("\"{prefix}{s}\"")
         }
-        let mut csv = String::from(
+        let mut csv = String::from(crate::lang::pick(
             "\u{feff}Desde;Hasta;Proveedor;Modelo;Llamadas;Correctas;Errores;Canceladas;Duración media (ms);P95 (ms);Llamadas con tokens;Entrada;Salida;En caché;Llamadas con coste;Coste comunicado (USD);Valoraciones;Útiles;En curso\r\n",
-        );
+            "\u{feff}From;To;Provider;Model;Calls;Successful;Errors;Cancelled;Average duration (ms);P95 (ms);Calls with tokens;Input;Output;Cached;Calls with cost;Reported cost (USD);Ratings;Helpful;In progress\r\n",
+        ));
         let from = self.days.first().map_or("", |d| d.name.as_str());
         let to = self.days.last().map_or("", |d| d.name.as_str());
         for g in &self.models {

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import {
   Terminal,
   CodeXml,
@@ -17,50 +18,57 @@ export const roles: Record<Agent, { name: string; glyph: IconNode; detail: strin
   shell: {
     name: 'Terminal',
     glyph: Terminal,
-    detail: 'Encuentra comandos y explica sus opciones.',
-    example: '¿Cómo puedo listar los diez archivos más grandes de esta carpeta y sus subcarpetas?',
+    detail: t('Encuentra comandos y explica sus opciones.'),
+    example: t('¿Cómo puedo listar los diez archivos más grandes de esta carpeta y sus subcarpetas?'),
   },
   code: {
-    name: 'Código',
+    name: t('Código'),
     glyph: CodeXml,
-    detail: 'Escribe funciones, scripts y pruebas.',
-    example:
+    detail: t('Escribe funciones, scripts y pruebas.'),
+    example: t(
       'Escribe una función en Rust que lea un fichero línea a línea con un límite de memoria y añade una prueba.',
+    ),
   },
   debug: {
-    name: 'Diagnóstico',
+    name: t('Diagnóstico'),
     glyph: Bug,
-    detail: 'Analiza errores y propone cómo aislar la causa.',
-    example: 'Ayúdame a diagnosticar este error. ¿Qué debería comprobar primero?',
+    detail: t('Analiza errores y propone cómo aislar la causa.'),
+    example: t('Ayúdame a diagnosticar este error. ¿Qué debería comprobar primero?'),
   },
   review: {
-    name: 'Revisión',
+    name: t('Revisión'),
     glyph: ScanSearch,
-    detail: 'Revisa cambios, detecta errores y sugiere pruebas.',
-    example:
+    detail: t('Revisa cambios, detecta errores y sugiere pruebas.'),
+    example: t(
       'Revisa este fragmento y señala los errores más importantes. Incluye una prueba para cada caso.',
+    ),
   },
   plan: {
-    name: 'Planificación',
+    name: t('Planificación'),
     glyph: Workflow,
-    detail: 'Organiza decisiones, riesgos y pasos de implementación.',
-    example:
+    detail: t('Organiza decisiones, riesgos y pasos de implementación.'),
+    example: t(
       'Planifica la migración de una aplicación de consola a Rust por etapas, con pruebas y una forma de volver atrás.',
+    ),
   },
 }
 export const agents = Object.keys(roles) as Agent[]
 export { providers }
 export const strategies: Record<Strategy, { label: string; glyph: IconNode; detail: string }> = {
-  fast: { label: 'Rápido', glyph: Zap, detail: 'Da prioridad a los modelos ligeros.' },
+  fast: { label: t('Rápido'), glyph: Zap, detail: t('Da prioridad a los modelos ligeros.') },
   balanced: {
-    label: 'Equilibrado',
+    label: t('Equilibrado'),
     glyph: Scale,
-    detail: 'Ajusta el modelo a la complejidad de cada tarea.',
+    detail: t('Ajusta el modelo a la complejidad de cada tarea.'),
   },
-  quality: { label: 'Preciso', glyph: BrainCircuit, detail: 'Prefiere modelos de mayor capacidad.' },
+  quality: {
+    label: t('Preciso'),
+    glyph: BrainCircuit,
+    detail: t('Prefiere modelos de mayor capacidad.'),
+  },
 }
-export const tiers = { quick: 'Ligero', standard: 'General', deep: 'Avanzado' }
-export const statusLabel = { ok: 'Completada', error: 'Error', cancelled: 'Cancelada' }
+export const tiers = { quick: t('Ligero'), standard: 'General', deep: t('Avanzado') }
+export const statusLabel = { ok: t('Completada'), error: 'Error', cancelled: t('Cancelada') }
 export { formatModel as modelName }
 export function modelLabel(m: Model) {
   const name = m.label ?? formatModel(m.id)

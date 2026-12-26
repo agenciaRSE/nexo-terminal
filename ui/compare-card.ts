@@ -1,3 +1,4 @@
+import { locale, t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import {
   FolderOpen,
@@ -48,7 +49,7 @@ function metrics({ duration, usage }: Finish) {
   const { input, output, usd } = usage
   const tokens = input === null || output === null ? null : input + output
   const cost =
-    usd === null ? '—' : new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6 }).format(usd)
+    usd === null ? '—' : new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(usd)
   const data = el(
     'div',
     'compare-metrics',
@@ -56,8 +57,9 @@ function metrics({ duration, usage }: Finish) {
     el('span', '', formatTokens(tokens) + ' tokens'),
     el('span', '', cost + ' USD'),
   )
-  data.title =
-    'Duración, tokens y coste comunicado por el proveedor. La raya indica un dato desconocido.'
+  data.title = t(
+    'Duración, tokens y coste comunicado por el proveedor. La raya indica un dato desconocido.',
+  )
   return data
 }
 
@@ -73,7 +75,7 @@ export class ResultCard {
   text = ''
   private files: ProjectFile[] = []
   pages: string[] = []
-  private phase = 'Preparando…'
+  private phase = t('Preparando…')
   private clock = 0
   private started = false
   private stopping = false
@@ -82,8 +84,8 @@ export class ResultCard {
   private elapsed = el('span', 'compare-clock')
   private label = el('span', '', this.phase)
   private live = el('div', 'compare-state loading', icon(LoaderCircle, 14), this.label, this.elapsed)
-  private stopButton = button('Detener', () => this.cancel(), 'mini', Square)
-  private star = ib(Star, 'Marcar como favorita', () => this.actions.favorite())
+  private stopButton = button(t('Detener'), () => this.cancel(), 'mini', Square)
+  private star = ib(Star, t('Marcar como favorita'), () => this.actions.favorite())
   private body = el('div', 'message-content compare-body')
   private partial = el('pre', 'partial')
   private tools = el('div', 'compare-controls')
@@ -104,13 +106,13 @@ export class ResultCard {
     this.target = target
     this.actions = actions
     this.model.textContent = modelLabel(target.model)
-    this.root.setAttribute('aria-label', 'Sesión ' + letter + ' · ' + this.model.textContent)
+    this.root.setAttribute('aria-label', t('Sesión {0} · {1}', letter, this.model.textContent))
     this.star.hidden = true
     this.mark(false)
-    this.stopButton.setAttribute('aria-label', 'Detener sesión ' + letter)
+    this.stopButton.setAttribute('aria-label', t('Detener sesión {0}', letter))
     this.body.tabIndex = 0
     this.body.setAttribute('role', 'region')
-    this.body.setAttribute('aria-label', 'Resultado ' + letter)
+    this.body.setAttribute('aria-label', t('Resultado {0}', letter))
     this.body.append(this.partial)
     this.meta.append(this.live, this.stopButton)
     this.root.append(
@@ -129,7 +131,7 @@ export class ResultCard {
   mark(selected: boolean) {
     this.root.classList.toggle('is-favorite', selected)
     this.star.setAttribute('aria-pressed', String(selected))
-    this.star.title = selected ? 'Quitar favorita' : 'Marcar como favorita'
+    this.star.title = selected ? t('Quitar favorita') : t('Marcar como favorita')
     this.star.setAttribute('aria-label', this.star.title + ' · ' + this.letter)
   }
   static restore(slot: number, saved: SavedCard, actions: Actions) {
@@ -157,7 +159,7 @@ export class ResultCard {
     if (this.status) return
     this.stopping = true
     this.stopButton.disabled = true
-    this.label.textContent = 'Deteniendo…'
+    this.label.textContent = t('Deteniendo…')
     if (!this.started) return
     try {
       await invoke('cancel', { id: this.id })
@@ -176,9 +178,9 @@ export class ResultCard {
         this.elapsed.textContent = formatTime(Math.floor((Date.now() - from) / 1000) * 1000)
       }, 1000)
       if (this.stopping) void this.cancel()
-      else this.say('En curso')
+      else this.say(t('En curso'))
     } else if (event.kind === 'text') {
-      if (this.phase !== 'En curso' && !this.stopping) this.say('En curso')
+      if (this.phase !== t('En curso') && !this.stopping) this.say(t('En curso'))
       this.text += event.delta
       if (!this.frame)
         this.frame = requestAnimationFrame(() => {
@@ -190,7 +192,7 @@ export class ResultCard {
     else if (event.kind === 'project') this.project = event.project
     else if (event.kind === 'notice') note(event.message)
     else if (event.kind === 'progress') {
-      if (!this.stopping) this.say(event.message)
+      if (!this.stopping) this.say(tr(event.message))
     } else if (event.kind === 'finish') this.finish(event)
   }
   fail(message: string) {
@@ -205,7 +207,7 @@ export class ResultCard {
     this.error = error ?? event?.error ?? undefined
     if (event && event.model !== this.target.model.id) {
       this.model.textContent = modelName(event.model)
-      this.model.title = 'Modelo solicitado · ' + modelLabel(this.target.model)
+      this.model.title = t('Modelo solicitado · {0}', modelLabel(this.target.model))
     }
     this.meta.replaceChildren(el('span', this.status, statusLabel[this.status]))
     if (event) this.meta.append(metrics(event))
@@ -218,13 +220,13 @@ export class ResultCard {
         this.tools.append(rating(event.task, this.target.agent, this.actions.rated))
     } else {
       if (this.resumable) {
-        const go = button('Continuar', () => this.actions.retry(this.text), 'secondary', Play)
-        go.title = 'Completar el texto recibido con el mismo modelo'
+        const go = button(t('Continuar'), () => this.actions.retry(this.text), 'secondary', Play)
+        go.title = t('Completar el texto recibido con el mismo modelo')
         this.tools.append(go)
       }
-      const again = button('Reintentar', () => this.actions.retry(''), 'secondary', RotateCcw)
-      again.title = 'Empezar de nuevo con el mismo modelo'
-      this.tools.append(again, button('Cambiar modelo', this.actions.change, 'secondary', Replace))
+      const again = button(t('Reintentar'), () => this.actions.retry(''), 'secondary', RotateCcw)
+      again.title = t('Empezar de nuevo con el mismo modelo')
+      this.tools.append(again, button(t('Cambiar modelo'), this.actions.change, 'secondary', Replace))
     }
     this.actions.finished()
   }
@@ -236,9 +238,9 @@ export class ResultCard {
       el(
         'div',
         'compare-open',
-        this.pages.length > 0 && ib(Globe, 'Abrir en el navegador', () => this.browse()),
-        ib(FolderOpen, 'Abrir carpeta', () => this.actions.saved()),
-        ib(Terminal, 'Abrir en Terminal', this.actions.terminal),
+        this.pages.length > 0 && ib(Globe, t('Abrir en el navegador'), () => this.browse()),
+        ib(FolderOpen, t('Abrir carpeta'), () => this.actions.saved()),
+        ib(Terminal, t('Abrir en Terminal'), this.actions.terminal),
       ),
     )
   }
@@ -249,7 +251,7 @@ export class ResultCard {
     return this.actions.saved(this.pick(path))
   }
   stage(path: string, device: Device) {
-    return new Stage(this.slot, this.files, this.pick(path), 'Vista previa ' + this.name, device)
+    return new Stage(this.slot, this.files, this.pick(path), t('Vista previa {0}', this.name), device)
   }
   show(view: View, changes?: Set<number>) {
     if (!this.status) return
@@ -263,11 +265,11 @@ export class ResultCard {
     this.view = page ? this.stage(page, view.device) : undefined
     this.body.classList.toggle('has-page', !!page)
     this.body.replaceChildren()
-    if (this.error) this.body.append(el('div', 'inline-error', this.error))
+    if (this.error) this.body.append(el('div', 'inline-error', tr(this.error)))
     if (this.view)
       this.body.append(
         this.view.root,
-        ib(Maximize2, 'Ampliar vista previa ' + this.letter, this.actions.zoom, 'preview-zoom'),
+        ib(Maximize2, t('Ampliar vista previa {0}', this.letter), this.actions.zoom, 'preview-zoom'),
       )
     else if (this.project)
       this.body.append(projectBody(this.project, path, this.actions.select, changes))
@@ -282,14 +284,12 @@ export class ResultCard {
     const measured = this.last
     const usage = measured?.usage
     const report = [
-      roles[agent].name + ' · ' + modelLabel(model) + (this.favorite ? ' · Favorita' : ''),
-      measured && measured.model !== model.id ? 'Modelo comunicado · ' + measured.model : '',
+      roles[agent].name + ' · ' + modelLabel(model) + (this.favorite ? t(' · Favorita') : ''),
+      measured && measured.model !== model.id ? t('Modelo comunicado · {0}', measured.model) : '',
       statusLabel[this.status ?? 'error'],
-      measured ? 'Duración · ' + measured.duration + ' ms' : '',
-      usage
-        ? 'Tokens de entrada · ' + (usage.input ?? '—') + ' | Salida · ' + (usage.output ?? '—')
-        : '',
-      usage?.usd != null ? 'Coste comunicado · ' + usage.usd + ' USD' : '',
+      measured ? t('Duración · {0} ms', measured.duration) : '',
+      usage ? t('Tokens de entrada · {0} | Salida · {1}', usage.input ?? '—', usage.output ?? '—') : '',
+      usage?.usd != null ? t('Coste comunicado · {0} USD', usage.usd) : '',
       this.error,
       this.project?.summary ?? this.text,
     ]

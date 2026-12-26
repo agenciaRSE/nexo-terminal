@@ -4,7 +4,7 @@
 
 Terminal de escritorio para Windows pensada para trabajar con agentes de IA. Abre Claude Code, Codex, Antigravity y otros clientes en pestañas, te avisa cuando terminan o esperan respuesta, compara modelos con la misma tarea y mide el uso en tu propio equipo.
 
-El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría, y se actualiza sola cuando se publica una versión. La interfaz está en español.
+El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría, y se actualiza sola cuando se publica una versión. La interfaz está en español y en inglés: sigue el idioma de Windows y se cambia en **Ajustes → Idioma**.
 
 En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) contamos por qué dejamos Warp y cómo la hicimos ([in English](https://agenciarse.com/en/custom-software/nexo-terminal/)).
 
@@ -247,7 +247,7 @@ Las pruebas de agentes usan procesos locales y respuestas de protocolo controlad
 
 ## Limitaciones conocidas
 
-- Solo funciona en Windows y la interfaz solo está en español.
+- Solo funciona en Windows. La interfaz está en español y en inglés, y cada agente mantiene el idioma de su propio cliente.
 - El ejecutable no lleva firma de código de Windows. Las actualizaciones sí se comprueban con la clave del proyecto.
 - Los bloques de comandos y el seguimiento de la carpeta requieren PowerShell. CMD, Git Bash y WSL funcionan como consolas normales.
 - Al reabrir Nexo no se recuperan la salida anterior ni los procesos en marcha.

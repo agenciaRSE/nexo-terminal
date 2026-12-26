@@ -1,3 +1,4 @@
+import { locale, t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import {
   Activity,
@@ -27,19 +28,23 @@ import { modelName, providers, roles, statusLabel } from './meta.ts'
 import type { State } from './state.ts'
 import type { Agent, Group, Provider, Report, Stats } from './types.ts'
 
-const priced = new Intl.NumberFormat('es-ES', {
+const priced = new Intl.NumberFormat(locale, {
   style: 'currency',
   currency: 'USD',
   maximumFractionDigits: 5,
 })
-const stamp = new Intl.DateTimeFormat('es-ES', {
+const stamp = new Intl.DateTimeFormat(locale, {
   day: '2-digit',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 })
 type By = 'models' | 'providers' | 'agents'
-const groupTitle: Record<By, string> = { models: 'Modelos', providers: 'Proveedores', agents: 'Agentes' }
+const groupTitle: Record<By, string> = {
+  models: t('Modelos'),
+  providers: t('Proveedores'),
+  agents: t('Agentes'),
+}
 const colors = ['mint', 'blue', 'amber', 'coral', 'lavender']
 function statsHeader(report: Report) {
   const s = report.summary
@@ -56,29 +61,29 @@ function statsHeader(report: Report) {
     'div',
     'metrics',
     item(
-      'Tareas',
+      t('Tareas'),
       formatTokens(report.tasks),
-      `${s.calls} ${s.calls === 1 ? 'llamada' : 'llamadas'} · ${s.ok} ${s.ok === 1 ? 'correcta' : 'correctas'}`,
+      `${s.calls} ${s.calls === 1 ? t('llamada') : t('llamadas')} · ${s.ok} ${s.ok === 1 ? t('correcta') : t('correctas')}`,
       Layers,
     ),
     item(
       'Tokens',
       s.measured ? formatTokens(s.tokens) : '—',
       s.measured
-        ? `${formatTokens(s.input)} entrada · ${formatTokens(s.output)} salida`
-        : 'Sin datos comunicados',
+        ? t('{0} entrada · {1} salida', formatTokens(s.input), formatTokens(s.output))
+        : t('Sin datos comunicados'),
       Activity,
     ),
     item(
-      'Tiempo medio',
+      t('Tiempo medio'),
       s.timed ? formatTime(s.meanMs) : '—',
-      s.timed ? 'Percentil 95 · ' + formatTime(s.p95Ms) : 'Sin duraciones disponibles',
+      s.timed ? t('Percentil 95 · {0}', formatTime(s.p95Ms)) : t('Sin duraciones disponibles'),
       Clock3,
     ),
     item(
-      'Coste comunicado',
+      t('Coste comunicado'),
       s.billed ? priced.format(s.usd) : '—',
-      s.billed ? `${s.billed} de ${s.calls} llamadas con coste` : 'Sin costes comunicados',
+      s.billed ? t('{0} de {1} llamadas con coste', s.billed, s.calls) : t('Sin costes comunicados'),
       Coins,
     ),
   )
@@ -88,12 +93,12 @@ function timeline(days: Group[]) {
   const panel = el('section', 'chart-panel')
   const details = el('span', 'chart-value')
   const metric = select<Measure>(
-    'Métrica diaria',
+    t('Métrica diaria'),
     [
-      ['calls', 'Llamadas'],
+      ['calls', t('Llamadas')],
       ['tokens', 'Tokens'],
-      ['meanMs', 'Tiempo medio'],
-      ['usd', 'Coste comunicado'],
+      ['meanMs', t('Tiempo medio')],
+      ['usd', t('Coste comunicado')],
     ],
     'calls',
     (key) => {
@@ -101,11 +106,11 @@ function timeline(days: Group[]) {
       draw()
     },
   )
-  const head = el('div', 'panel-title', el('h2', '', 'Actividad diaria'), details, metric)
+  const head = el('div', 'panel-title', el('h2', '', t('Actividad diaria')), details, metric)
   const chart = el('div', 'daily-chart')
   chart.role = 'group'
-  chart.setAttribute('aria-label', 'Actividad por día. Usa las flechas para cambiar de fecha.')
-  const tag = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' })
+  chart.setAttribute('aria-label', t('Actividad por día. Usa las flechas para cambiar de fecha.'))
+  const tag = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const dayLabels = () => days.map((day) => tag.format(new Date(day.name + 'T12:00:00')))
   let values = dayLabels()
   let measure: Measure = 'calls'
@@ -114,13 +119,13 @@ function timeline(days: Group[]) {
     const s = day.stats
     switch (measure) {
       case 'calls':
-        return formatTokens(s.calls) + (s.calls === 1 ? ' llamada' : ' llamadas')
+        return formatTokens(s.calls) + (s.calls === 1 ? t(' llamada') : t(' llamadas'))
       case 'tokens':
-        return s.measured ? formatTokens(s.tokens) + ' tokens' : 'Sin datos'
+        return s.measured ? formatTokens(s.tokens) + ' tokens' : t('Sin datos')
       case 'meanMs':
-        return s.timed ? formatTime(s.meanMs) : 'Sin datos'
+        return s.timed ? formatTime(s.meanMs) : t('Sin datos')
       case 'usd':
-        return s.billed ? priced.format(s.usd) : 'Sin datos'
+        return s.billed ? priced.format(s.usd) : t('Sin datos')
     }
   }
   function draw() {
@@ -189,45 +194,53 @@ function timeline(days: Group[]) {
 }
 
 function detail(g: Group, title: string, days: number) {
-  const { dialog, body } = modal('Detalle de uso', 'stats-detail')
+  const { dialog, body } = modal(t('Detalle de uso'), 'stats-detail')
   const s = g.stats
   const lines = [
-    ['En curso', formatTokens(s.running)],
-    ['Llamadas completadas', formatTokens(s.ok) + ' de ' + formatTokens(s.calls)],
-    ['Errores y cancelaciones', s.errors + ' / ' + s.cancelled],
-    ['Tiempo medio', s.timed ? formatTime(s.meanMs) : '—'],
-    ['Percentil 95', s.timed ? formatTime(s.p95Ms) : '—'],
-    ['Tokens de entrada', formatTokens(s.measured ? s.input : null)],
-    ['Tokens de salida', formatTokens(s.measured ? s.output : null)],
-    ['Entrada en caché', formatTokens(s.cacheMeasured ? s.cached : null)],
-    ['Coste comunicado', s.billed ? priced.format(s.usd) : '—'],
-    ['Respuestas útiles', s.rated ? s.helpful + ' de ' + s.rated + ' valoradas' : 'Sin valoraciones'],
+    [t('En curso'), formatTokens(s.running)],
+    [t('Llamadas completadas'), t('{0} de {1}', formatTokens(s.ok), formatTokens(s.calls))],
+    [t('Errores y cancelaciones'), s.errors + ' / ' + s.cancelled],
+    [t('Tiempo medio'), s.timed ? formatTime(s.meanMs) : '—'],
+    [t('Percentil 95'), s.timed ? formatTime(s.p95Ms) : '—'],
+    [t('Tokens de entrada'), formatTokens(s.measured ? s.input : null)],
+    [t('Tokens de salida'), formatTokens(s.measured ? s.output : null)],
+    [t('Entrada en caché'), formatTokens(s.cacheMeasured ? s.cached : null)],
+    [t('Coste comunicado'), s.billed ? priced.format(s.usd) : '—'],
+    [
+      t('Respuestas útiles'),
+      s.rated ? t('{0} de {1} valoradas', s.helpful, s.rated) : t('Sin valoraciones'),
+    ],
   ]
   const list = el('dl', 'detail-list')
   for (const [key, value] of lines) list.append(el('dt', '', key), el('dd', '', value))
   body.append(
     el('h3', '', title),
-    el('p', 'muted', (g.provider ? providerName(g.provider) + ' · ' : '') + 'Últimos ' + days + ' días'),
+    el('p', 'muted', t('{0}Últimos {1} días', g.provider ? providerName(g.provider) + ' · ' : '', days)),
     list,
     el(
       'p',
       'footnote',
-      `Con tokens ${s.measured}/${s.calls} · Con coste ${s.billed}/${s.calls}`,
+      t('Con tokens {0}/{1} · Con coste {2}/{3}', s.measured, s.calls, s.billed, s.calls),
       s.ok > 0 && el('br'),
       s.ok > 0 &&
-        `Duración registrada en ${s.timed} de ${s.ok} ${s.ok === 1 ? 'llamada completada' : 'llamadas completadas'}.`,
+        t(
+          'Duración registrada en {0} de {1} {2}.',
+          s.timed,
+          s.ok,
+          s.ok === 1 ? t('llamada completada') : t('llamadas completadas'),
+        ),
     ),
   )
   dialog.showModal()
 }
 
 const labels: Record<RankBy, string> = {
-  calls: 'Llamadas',
+  calls: t('Llamadas'),
   tokens: 'Tokens',
-  meanMs: 'Tiempo medio',
-  errors: 'Errores',
-  usd: 'Coste informado',
-  helpful: 'Útiles',
+  meanMs: t('Tiempo medio'),
+  errors: t('Errores'),
+  usd: t('Coste informado'),
+  helpful: t('Útiles'),
 }
 function statistic(s: Stats, key: RankBy, total: Stats) {
   const n = rankValue(s, key)
@@ -238,7 +251,7 @@ function statistic(s: Stats, key: RankBy, total: Stats) {
   }
   if (key === 'meanMs') return el('span', '', formatTime(n))
   if (key === 'usd') return el('span', '', priced.format(n))
-  if (key === 'helpful') return el('span', '', s.helpful + ' de ' + s.rated)
+  if (key === 'helpful') return el('span', '', t('{0} de {1}', s.helpful, s.rated))
   return el('span', '', formatTokens(n))
 }
 // Only the average time puts the smallest figure first.
@@ -269,7 +282,7 @@ function ranking(
     el('span', '', groupTitle[by]),
     ...columns.map((k) => {
       const b = button(labels[k], () => sort(k), 'rank-sort', k === order ? sortIcon(k) : undefined)
-      b.title = 'Ordenar por ' + labels[k].toLowerCase()
+      b.title = t('Ordenar por {0}', labels[k].toLowerCase())
       b.setAttribute('aria-pressed', String(k === order))
       return b
     }),
@@ -292,7 +305,7 @@ function ranking(
       () => detail(g, name, days),
       'ranking-line data-row',
       undefined,
-      'Ver detalle de ' + name,
+      t('Ver detalle de {0}', name),
     )
     row.removeAttribute('aria-label')
     row.append(
@@ -314,12 +327,12 @@ function ranking(
   if (by === 'providers') {
     const missing = inactiveProviders(groups)
     if (missing.length) {
-      const names = new Intl.ListFormat('es-ES').format(missing.map(providerName))
+      const names = new Intl.ListFormat(locale).format(missing.map(providerName))
       table.append(
         el(
           'p',
           'footnote missing-providers',
-          'Sin actividad registrada en este periodo para ' + names + '.',
+          t('Sin actividad registrada en este periodo para {0}.', names),
         ),
       )
     }
@@ -336,11 +349,11 @@ function recent(report: Report, expanded: boolean, expand: () => void) {
   const summary = el(
     'div',
     'panel-title',
-    el('h2', '', 'Últimas llamadas'),
+    el('h2', '', t('Últimas llamadas')),
     el(
       'span',
       'muted',
-      `${report.summary.errors} ${report.summary.errors === 1 ? 'error' : 'errores'} · ${report.summary.cancelled} ${report.summary.cancelled === 1 ? 'cancelada' : 'canceladas'}`,
+      `${report.summary.errors} ${report.summary.errors === 1 ? 'error' : t('errores')} · ${report.summary.cancelled} ${report.summary.cancelled === 1 ? t('cancelada') : t('canceladas')}`,
     ),
   )
   const list = el('div', 'recent-list')
@@ -353,13 +366,13 @@ function recent(report: Report, expanded: boolean, expand: () => void) {
         'span',
         'ellipsis',
         r.origin === 'local'
-          ? 'Historial local'
+          ? t('Historial local')
           : r.origin === 'terminal'
-            ? 'Terminal Nexo'
+            ? t('Terminal Nexo')
             : roles[r.agent].name,
       ),
       el('span', 'ellipsis', r.model === 'default' ? providers[r.provider] : modelName(r.model)),
-      el('span', 'result ' + r.status, r.status === 'running' ? 'En curso' : statusLabel[r.status]),
+      el('span', 'result ' + r.status, r.status === 'running' ? t('En curso') : statusLabel[r.status]),
       r.origin === 'local' && !r.duration && r.status !== 'running'
         ? el('span', 'elapsed', '—')
         : elapsed(r.started, r.duration, r.status === 'running'),
@@ -369,7 +382,7 @@ function recent(report: Report, expanded: boolean, expand: () => void) {
   box.append(summary, list)
   if (!expanded && rows.length > 6) {
     const show = button(
-      'Ver más llamadas',
+      t('Ver más llamadas'),
       () => {
         expand()
         list.append(...rows.slice(6))
@@ -437,10 +450,10 @@ export class Analytics {
       this.fingerprint = ''
       this.panel.replaceChildren(
         empty(
-          'No se pudieron leer las métricas',
-          String(error),
+          t('No se pudieron leer las métricas'),
+          tr(error),
           Activity,
-          button('Reintentar', () => this.show(), 'secondary', RefreshCw),
+          button(t('Reintentar'), () => this.show(), 'secondary', RefreshCw),
         ),
       )
     }
@@ -450,47 +463,49 @@ export class Analytics {
     this.fingerprint = ''
     const holder = el('div', 'page-body')
     const scope = select(
-      'Origen de actividad',
+      t('Origen de actividad'),
       [
-        ['device', 'Todo el equipo'],
-        ['nexo', 'Solo Nexo'],
+        ['device', t('Todo el equipo')],
+        ['nexo', t('Solo Nexo')],
       ],
       this.device ? 'device' : 'nexo',
       (v) => {
         this.device = v === 'device'
         this.show()
-        this.panel.querySelector<HTMLSelectElement>('[aria-label="Origen de actividad"]')?.focus()
+        this.panel
+          .querySelector<HTMLSelectElement>(`[aria-label="${t('Origen de actividad')}"]`)
+          ?.focus()
       },
     )
     const period = select(
-      'Periodo',
+      t('Periodo'),
       [
-        ['7', 'Últimos 7 días'],
-        ['30', 'Últimos 30 días'],
-        ['90', 'Últimos 90 días'],
+        ['7', t('Últimos 7 días')],
+        ['30', t('Últimos 30 días')],
+        ['90', t('Últimos 90 días')],
       ],
       String(this.days),
       (v) => {
         this.days = Number(v)
         this.show()
-        this.panel.querySelector<HTMLSelectElement>('[aria-label="Periodo"]')?.focus()
+        this.panel.querySelector<HTMLSelectElement>(`[aria-label="${t('Periodo')}"]`)?.focus()
       },
     )
     const download = button(
-      'Exportar CSV',
+      t('Exportar CSV'),
       async () => {
         const path = await invoke<string>('export_csv', { days: this.days, device: this.device })
-        note('Informe guardado en ' + path)
+        note(t('Informe guardado en {0}', path))
       },
       'secondary',
       Download,
     )
     download.disabled = true
     const headingRow = heading(
-      'Analíticas',
+      t('Analíticas'),
       this.device
-        ? 'Nexo e historiales de este equipo.'
-        : 'Terminal, asistente y comparaciones de Nexo.',
+        ? t('Nexo e historiales de este equipo.')
+        : t('Terminal, asistente y comparaciones de Nexo.'),
       el('div', 'row-actions activity-filters', scope, period, download),
     )
     const live = el('span', 'live-usage')
@@ -501,7 +516,7 @@ export class Analytics {
       'div',
       'loading',
       icon(LoaderCircle),
-      this.device ? 'Leyendo los historiales de este equipo…' : 'Leyendo actividad…',
+      this.device ? t('Leyendo los historiales de este equipo…') : t('Leyendo actividad…'),
     )
     holder.append(headingRow, loading)
     this.panel.replaceChildren(holder)
@@ -510,8 +525,12 @@ export class Analytics {
       'footnote usage-note',
       icon(ShieldCheck, 16),
       this.device
-        ? 'Incluye los turnos registrados por Nexo y los historiales compatibles de otras aplicaciones. Cada turno se cuenta una vez. Una raya indica que falta el dato.'
-        : 'Incluye solo tareas registradas por Nexo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas.',
+        ? t(
+            'Incluye los turnos registrados por Nexo y los historiales compatibles de otras aplicaciones. Cada turno se cuenta una vez. Una raya indica que falta el dato.',
+          )
+        : t(
+            'Incluye solo tareas registradas por Nexo. Cada sesión de Comparar cuenta como una tarea. Segunda opinión incluye dos llamadas.',
+          ),
     )
     let metrics: HTMLElement = loading
     let report: Report
@@ -520,14 +539,14 @@ export class Analytics {
     let last: HTMLElement | undefined
     const title = el('div', 'segmented')
     const order = select<RankBy>(
-      'Orden de la clasificación',
+      t('Orden de la clasificación'),
       [
-        ['calls', 'Más llamadas'],
-        ['tokens', 'Más tokens'],
-        ['meanMs', 'Menor tiempo medio'],
-        ['errors', 'Más errores'],
-        ['usd', 'Mayor coste comunicado'],
-        ['helpful', 'Mejor valoración'],
+        ['calls', t('Más llamadas')],
+        ['tokens', t('Más tokens')],
+        ['meanMs', t('Menor tiempo medio')],
+        ['errors', t('Más errores')],
+        ['usd', t('Mayor coste comunicado')],
+        ['helpful', t('Mejor valoración')],
       ],
       this.order,
       (key) => {
@@ -535,7 +554,7 @@ export class Analytics {
         draw()
       },
     )
-    const sort = el('label', 'rank-order', el('span', '', 'Ordenar por'), order)
+    const sort = el('label', 'rank-order', el('span', '', t('Ordenar por')), order)
     const ranks = el('section', 'report-section ranks', el('div', 'ranks-head', title, sort))
     const rows = el('div', 'rank-rows')
     ranks.append(rows)
@@ -559,8 +578,8 @@ export class Analytics {
       if (!report[this.by].some((g) => rankValue(g.stats, this.order) !== null)) {
         const text =
           this.order === 'helpful'
-            ? 'Todavía no hay valoraciones en este periodo.'
-            : 'No se ha comunicado esta métrica en el periodo elegido.'
+            ? t('Todavía no hay valoraciones en este periodo.')
+            : t('No se ha comunicado esta métrica en el periodo elegido.')
         rows.prepend(el('p', 'footnote', text))
       }
     }
@@ -578,20 +597,20 @@ export class Analytics {
       if (this.device && data.external) {
         const times =
           data.external === 1
-            ? '1 turno del historial local'
-            : formatTokens(data.external) + ' turnos del historial local'
+            ? t('1 turno del historial local')
+            : t('{0} turnos del historial local', formatTokens(data.external))
         const n = data.providers.length
         headingRow.querySelector('p')!.textContent =
-          n + (n === 1 ? ' proveedor activo' : ' proveedores activos') + ' · ' + times
+          n + (n === 1 ? t(' proveedor activo') : t(' proveedores activos')) + ' · ' + times
       } else if (this.device)
-        headingRow.querySelector('p')!.textContent = 'Nexo e historiales de este equipo.'
+        headingRow.querySelector('p')!.textContent = t('Nexo e historiales de este equipo.')
       if (!holder.isConnected) this.panel.replaceChildren(holder)
       const next = statsHeader(data)
       metrics.replaceWith(next)
       metrics = next
       const n = data.summary.running
       live.hidden = false
-      const status = n ? n + ' en curso' : 'En directo'
+      const status = n ? t('{0} en curso', n) : t('En directo')
       if (live.textContent !== status) live.textContent = status
       download.disabled = !data.summary.calls
       if (!data.summary.calls) {
@@ -602,21 +621,25 @@ export class Analytics {
           metrics,
           empty(
             this.device
-              ? 'Todavía no hay actividad en este periodo'
-              : 'Nexo no ha registrado tareas en este periodo',
+              ? t('Todavía no hay actividad en este periodo')
+              : t('Nexo no ha registrado tareas en este periodo'),
             this.device
-              ? 'Consulta al asistente con un modelo local o de la nube, o inicia una sesión con un agente compatible.'
-              : 'Las versiones anteriores no registraban los turnos de la terminal. Puedes consultarlos en el historial del equipo.',
+              ? t(
+                  'Consulta al asistente con un modelo local o de la nube, o inicia una sesión con un agente compatible.',
+                )
+              : t(
+                  'Las versiones anteriores no registraban los turnos de la terminal. Puedes consultarlos en el historial del equipo.',
+                ),
             ChartNoAxesColumn,
             this.device
-              ? button('Abrir el asistente', this.launch, 'primary', ArrowRight)
+              ? button(t('Abrir el asistente'), this.launch, 'primary', ArrowRight)
               : button(
-                  'Ver historial del equipo',
+                  t('Ver historial del equipo'),
                   () => {
                     this.device = true
                     this.show()
                     this.panel
-                      .querySelector<HTMLSelectElement>('[aria-label="Origen de actividad"]')
+                      .querySelector<HTMLSelectElement>(`[aria-label="${t('Origen de actividad')}"]`)
                       ?.focus()
                   },
                   'primary',

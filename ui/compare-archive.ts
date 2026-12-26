@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { Clipboard, FolderOpen, RotateCcw, Terminal } from 'lucide'
 import { comparisonId, type Brief } from './compare-logic.ts'
@@ -58,7 +59,7 @@ export class ComparisonArchive {
       })
       card.stored = true
     } catch (e) {
-      note('No se pudo guardar la versión ' + card.letter + '. ' + e)
+      note(t('No se pudo guardar la versión {0}. {1}', card.letter, e))
     } finally {
       this.active--
       this.draw()
@@ -66,12 +67,12 @@ export class ComparisonArchive {
   }
   draw() {
     const failed = this.cards().filter((c) => c.status && !c.stored)
-    if (this.saving) this.root.replaceChildren(el('small', '', 'Guardando…'))
+    if (this.saving) this.root.replaceChildren(el('small', '', t('Guardando…')))
     else if (failed.length)
       this.root.replaceChildren(
-        el('small', 'warn', 'Hay resultados sin guardar.'),
+        el('small', 'warn', t('Hay resultados sin guardar.')),
         button(
-          'Guardar de nuevo',
+          t('Guardar de nuevo'),
           () => Promise.all(failed.map((c) => this.save(c))),
           'secondary',
           RotateCcw,
@@ -79,10 +80,10 @@ export class ComparisonArchive {
       )
     else if (this.path)
       this.root.replaceChildren(
-        el('small', '', 'Guardado automáticamente en ', el('span', 'good', this.path)),
-        ib(Clipboard, 'Copiar ruta de la comparación', () => copy(this.path)),
-        ib(FolderOpen, 'Abrir carpeta', () => invoke('open_saved', { id: this.id })),
-        ib(Terminal, 'Abrir en Terminal', () => this.open(this.path)),
+        el('small', '', t('Guardado automáticamente en '), el('span', 'good', this.path)),
+        ib(Clipboard, t('Copiar ruta de la comparación'), () => copy(this.path)),
+        ib(FolderOpen, t('Abrir carpeta'), () => invoke('open_saved', { id: this.id })),
+        ib(Terminal, t('Abrir en Terminal'), () => this.open(this.path)),
       )
     else this.root.replaceChildren()
   }

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { Bot, ClipboardPaste, Copy } from 'lucide'
 import { el, icon, note } from './dom.ts'
 import { menuStep } from './logic.ts'
@@ -19,7 +20,7 @@ export function agentMenu(agents: AgentCli[], x: number, y: number, actions: Act
   const menu = el('div', 'agent-menu')
   menu.popover = 'auto'
   menu.role = 'menu'
-  menu.setAttribute('aria-label', 'Abrir un agente')
+  menu.setAttribute('aria-label', t('Abrir un agente'))
   const items: { node: HTMLButtonElement; text: string; go: (fresh: boolean) => void }[] = []
   const add = (glyph: typeof Bot, label: string, detail: string, go: (fresh: boolean) => void) => {
     const node = el(
@@ -46,8 +47,8 @@ export function agentMenu(agents: AgentCli[], x: number, y: number, actions: Act
     el(
       'div',
       'menu-title',
-      el('strong', '', 'Abrir agente'),
-      el('span', '', actions.here ? 'en esta pestaña' : 'en una pestaña nueva'),
+      el('strong', '', t('Abrir agente')),
+      el('span', '', actions.here ? t('en esta pestaña') : t('en una pestaña nueva')),
     ),
   )
   for (const { command, name } of agents)
@@ -61,12 +62,12 @@ export function agentMenu(agents: AgentCli[], x: number, y: number, actions: Act
         actions.launch(command, fresh)
       }),
     )
-  if (!agents.length) menu.append(el('p', 'muted', 'No se encontró ningún agente instalado.'))
+  if (!agents.length) menu.append(el('p', 'muted', t('No se encontró ningún agente instalado.')))
   if (actions.copy || actions.paste) menu.append(el('hr'))
-  if (actions.copy) menu.append(add(Copy, 'Copiar', 'Ctrl C', actions.copy))
-  if (actions.paste) menu.append(add(ClipboardPaste, 'Pegar', 'Ctrl V', actions.paste))
+  if (actions.copy) menu.append(add(Copy, t('Copiar'), 'Ctrl C', actions.copy))
+  if (actions.paste) menu.append(add(ClipboardPaste, t('Pegar'), 'Ctrl V', actions.paste))
   if (agents.length && actions.here)
-    menu.append(el('div', 'menu-hint', el('kbd', '', 'Ctrl ↵'), 'Pestaña nueva'))
+    menu.append(el('div', 'menu-hint', el('kbd', '', 'Ctrl ↵'), t('Pestaña nueva')))
   menu.onkeydown = (e) => {
     if (e.isComposing || e.altKey || e.metaKey) return
     const at = items.findIndex((i) => i.node === document.activeElement)
@@ -103,5 +104,5 @@ export function agentMenu(agents: AgentCli[], x: number, y: number, actions: Act
   menu.style.top = Math.max(6, Math.min(y, innerHeight - box.height - 6)) + 'px'
   const last = agents.findIndex((a) => a.command === localStorage.getItem(STORE))
   if (items.length) items[Math.max(0, last)].node.focus()
-  else note('Instala un agente y vuelve a abrir el menú.')
+  else note(t('Instala un agente y vuelve a abrir el menú.'))
 }

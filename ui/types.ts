@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 export type Agent = 'shell' | 'code' | 'debug' | 'review' | 'plan'
 export const providers = {
   codex: 'Codex',
@@ -7,7 +8,7 @@ export const providers = {
   kimi: 'Kimi Code',
   deepseek: 'DeepSeek Harness',
   warp: 'Warp',
-  local: 'Locales',
+  local: t('Locales'),
   ollama: 'Ollama',
 } as const
 export type Provider = keyof typeof providers
@@ -124,6 +125,8 @@ export type Report = {
   recent: Recent[]
 }
 export type Settings = {
+  /** `auto` follows Windows. */
+  language: 'auto' | 'es' | 'en'
   fontSize: number
   screenReader: boolean
   panel: boolean

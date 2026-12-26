@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { ArrowRight, FileText, FolderCode, Paperclip, Plus, RefreshCw, Settings2, X } from 'lucide'
 import { attachDialog } from './agent-options.ts'
 import { button, el, ib, select } from './dom.ts'
@@ -32,7 +33,7 @@ export class CompareForm {
   private error = el('p', 'warn')
   private output: Brief['output'] = 'project'
   private drawFormat: () => void
-  private launch = button('Comparar', () => this.submit(), 'primary', ArrowRight)
+  private launch = button(t('Comparar'), () => this.submit(), 'primary', ArrowRight)
   private cost = el('small')
   private start: (brief: Brief, targets: Target[]) => Promise<void>
 
@@ -42,23 +43,23 @@ export class CompareForm {
     this.start = start
     const format = el('div', 'segmented compare-format')
     format.setAttribute('role', 'group')
-    format.setAttribute('aria-label', 'Tipo de resultado')
+    format.setAttribute('aria-label', t('Tipo de resultado'))
     const help = el('p')
     const draw = () => {
       for (const b of format.querySelectorAll('button'))
         b.setAttribute('aria-pressed', String(b.dataset.format === this.output))
       const project = this.output === 'project'
       help.textContent = project
-        ? 'Compara proyectos de hasta 64 archivos de texto y 512 KiB por versión.'
-        : 'Cada sesión recibe la misma tarea, sin compartir borradores ni historial.'
+        ? t('Compara proyectos de hasta 64 archivos de texto y 512 KiB por versión.')
+        : t('Cada sesión recibe la misma tarea, sin compartir borradores ni historial.')
       this.prompt.placeholder = project
-        ? 'Ej. Crea una lista de tareas en HTML, CSS y JavaScript con filtros y guardado local.'
-        : 'Ej. Revisa el código adjunto y propón una solución con pruebas.'
+        ? t('Ej. Crea una lista de tareas en HTML, CSS y JavaScript con filtros y guardado local.')
+        : t('Ej. Revisa el código adjunto y propón una solución con pruebas.')
     }
     for (const key of ['project', 'answer'] as const) {
       const project = key === 'project'
       const b = button(
-        project ? 'Proyecto' : 'Respuesta',
+        project ? t('Proyecto') : t('Respuesta'),
         () => {
           this.output = key
           draw()
@@ -73,10 +74,10 @@ export class CompareForm {
     draw()
     this.prompt.rows = 4
     this.prompt.maxLength = 16384
-    this.prompt.setAttribute('aria-label', 'Tarea común')
+    this.prompt.setAttribute('aria-label', t('Tarea común'))
     this.prompt.setAttribute(
       'aria-description',
-      'Usa las flechas arriba y abajo para recuperar tareas comparadas y volver al borrador.',
+      t('Usa las flechas arriba y abajo para recuperar tareas comparadas y volver al borrador.'),
     )
     this.prompt.oninput = () => this.check()
     this.prompt.onkeydown = (event) => {
@@ -97,12 +98,12 @@ export class CompareForm {
     }
     this.drawAttachment()
     this.error.setAttribute('role', 'status')
-    this.launch.title = 'Comparar · Ctrl + Intro'
+    this.launch.title = t('Comparar · Ctrl + Intro')
     this.root.append(
       el(
         'section',
         'compare-brief',
-        el('div', 'panel-title', el('h2', '', 'Tarea común'), format),
+        el('div', 'panel-title', el('h2', '', t('Tarea común')), format),
         help,
         this.prompt,
         this.attachment,
@@ -157,7 +158,7 @@ export class CompareForm {
   }
   private drawAttachment() {
     const attach = button(
-      this.context ? 'Editar contexto' : 'Adjuntar contexto',
+      this.context ? t('Editar contexto') : t('Adjuntar contexto'),
       () => {
         attachDialog(this.workspace.active, this.context, (text) => {
           this.context = text
@@ -171,8 +172,8 @@ export class CompareForm {
     this.attachment.replaceChildren(attach)
     if (this.context) {
       this.attachment.append(
-        el('small', '', this.context.length + ' caracteres'),
-        ib(X, 'Quitar contexto', () => {
+        el('small', '', t('{0} caracteres', this.context.length)),
+        ib(X, t('Quitar contexto'), () => {
           this.context = ''
           this.drawAttachment()
           this.focus()
@@ -196,19 +197,19 @@ export class CompareForm {
     const disk = this.choices.filter((c) => c.model.startsWith('local:gguf/')).length
     this.cost.textContent = models.length
       ? disk === this.choices.length
-        ? 'Los modelos GGUF se cargan de uno en uno para ahorrar memoria.'
-        : this.choices.length + ' llamadas independientes. Cada proveedor puede consumir cuota.'
-      : 'Configura al menos un modelo para empezar.'
+        ? t('Los modelos GGUF se cargan de uno en uno para ahorrar memoria.')
+        : t('{0} llamadas independientes. Cada proveedor puede consumir cuota.', this.choices.length)
+      : t('Configura al menos un modelo para empezar.')
   }
   private refresh() {
     const models = this.models
     const provider = this.state.prefs.provider
     const catalog = this.state.data.models
-    const label = provider ? 'Solo ' + providers[provider] : 'Todos los proveedores'
+    const label = provider ? t('Solo {0}', providers[provider]) : t('Todos los proveedores')
     this.sessions.replaceChildren()
     const settings = button(label, () => this.state.show('settings'), 'mini', Settings2)
     const detect = button(
-      this.state.refreshing ? 'Buscando…' : 'Detectar de nuevo',
+      this.state.refreshing ? t('Buscando…') : t('Detectar de nuevo'),
       async () => {
         await this.state.refresh()
         this.sessions.querySelector<HTMLButtonElement>('.detect-models')?.focus({ preventScroll: true })
@@ -218,7 +219,7 @@ export class CompareForm {
     )
     detect.disabled = this.state.refreshing
     this.sessions.append(
-      el('div', 'panel-title', el('h2', '', 'Sesiones'), el('div', 'row-actions', settings, detect)),
+      el('div', 'panel-title', el('h2', '', t('Sesiones')), el('div', 'row-actions', settings, detect)),
     )
     if (!models.length) {
       this.sessions.append(
@@ -229,11 +230,13 @@ export class CompareForm {
             'p',
             '',
             this.state.refreshing
-              ? 'Buscando modelos…'
-              : (catalog.find((m) => (!provider || m.provider === provider) && m.unavailable)
-                  ?.unavailable ?? 'No hay modelos disponibles para esta selección.'),
+              ? t('Buscando modelos…')
+              : tr(
+                  catalog.find((m) => (!provider || m.provider === provider) && m.unavailable)
+                    ?.unavailable ?? t('No hay modelos disponibles para esta selección.'),
+                ),
           ),
-          button('Ver proveedores', () => this.state.show('settings'), 'secondary', Settings2),
+          button(t('Ver proveedores'), () => this.state.show('settings'), 'secondary', Settings2),
         ),
       )
       this.check()
@@ -245,7 +248,7 @@ export class CompareForm {
       const letter = 'ABCD'[index]
       const glyph = el('span', '', roleIcon(choice.agent))
       const agent = select(
-        'Agente ' + letter,
+        t('Agente {0}', letter),
         agents.map((a) => [a, roles[a].name] as const),
         choice.agent,
         (value) => {
@@ -256,14 +259,14 @@ export class CompareForm {
       )
       const current = choice.model.split(':', 1)[0] as Provider
       const source = select(
-        'Proveedor ' + letter,
+        t('Proveedor {0}', letter),
         providerChoices(catalog, provider, choice.model).map((p) => {
           const count = models.filter((m) => m.provider === p).length
           const status = count
             ? String(count)
             : catalog.some((m) => m.provider === p)
-              ? 'Configurar'
-              : 'No disponible'
+              ? t('Configurar')
+              : t('No disponible')
           return [p, providers[p] + ' · ' + status] as const
         }),
         current,
@@ -279,7 +282,7 @@ export class CompareForm {
           choice.model = next
           this.refresh()
           this.sessions
-            .querySelector<HTMLSelectElement>(`[aria-label="Proveedor ${letter}"]`)
+            .querySelector<HTMLSelectElement>(`[aria-label="${t('Proveedor {0}', letter)}"]`)
             ?.focus({ preventScroll: true })
         },
       )
@@ -290,11 +293,12 @@ export class CompareForm {
         (m) =>
           [
             m.key,
-            m.unavailable && m.id === 'default' ? 'Sin configurar' : (m.label ?? modelName(m.id)),
+            m.unavailable && m.id === 'default' ? t('Sin configurar') : (m.label ?? modelName(m.id)),
           ] as const,
       )
-      if (!byKey.has(choice.model)) options.unshift([choice.model, 'No disponible · ' + choice.model])
-      const model = select('Modelo ' + letter, options, choice.model, (value) => {
+      if (!byKey.has(choice.model))
+        options.unshift([choice.model, t('No disponible · {0}', choice.model)])
+      const model = select(t('Modelo {0}', letter), options, choice.model, (value) => {
         choice.model = value
         model.title = model.selectedOptions[0].text
         if (!byKey.get(value)?.unavailable) {
@@ -304,7 +308,7 @@ export class CompareForm {
         }
         this.check()
       })
-      model.title = model.selectedOptions[0]?.text ?? 'Modelo ' + letter
+      model.title = model.selectedOptions[0]?.text ?? t('Modelo {0}', letter)
       const ready = group.some((m) => !m.unavailable)
       model.disabled = !ready && group.length <= 1
       for (const option of model.options) {
@@ -315,13 +319,13 @@ export class CompareForm {
         'div',
         'compare-row',
         el('span', 'compare-letter', letter),
-        el('label', 'field', 'Agente', el('span', 'compare-agent', glyph, agent)),
-        el('label', 'field', 'Proveedor', source),
-        el('label', 'field', 'Modelo', model),
+        el('label', 'field', t('Agente'), el('span', 'compare-agent', glyph, agent)),
+        el('label', 'field', t('Proveedor'), source),
+        el('label', 'field', t('Modelo'), model),
       )
       if (this.choices.length > 2)
         row.append(
-          ib(X, 'Quitar sesión ' + letter, () => {
+          ib(X, t('Quitar sesión {0}', letter), () => {
             this.choices.splice(index, 1)
             this.refresh()
             this.sessions.querySelector<HTMLButtonElement>('.compare-add')?.focus()
@@ -329,7 +333,7 @@ export class CompareForm {
         )
       const reason = byKey.get(choice.model)?.unavailable
       if (reason) {
-        const hint = el('p', 'warn compare-unconfigured', reason)
+        const hint = el('p', 'warn compare-unconfigured', tr(reason))
         hint.id = 'provider-hint-' + letter
         hint.setAttribute('role', 'status')
         source.setAttribute('aria-describedby', hint.id)
@@ -342,7 +346,7 @@ export class CompareForm {
     if (this.choices.length < 4)
       this.sessions.append(
         button(
-          'Añadir sesión',
+          t('Añadir sesión'),
           () => {
             this.customized = true
             this.choices.push(suggest(this.choices, models))

@@ -11,6 +11,8 @@ Referencia completa de uso. Para una visión general, requisitos e instalación,
 5. En **Comparar**, escribe la tarea una vez y elige el agente, el proveedor y el modelo de cada sesión. Puedes comparar entre dos y cuatro respuestas o proyectos.
 6. En **Analíticas**, haz clic en un modelo, agente o proveedor para ver su desglose. **Todo el equipo** recupera los turnos interactivos del historial local, incluso al abrir Nexo por primera vez.
 
+La interfaz usa el idioma de Windows: español si Windows está en español e inglés en los demás casos. Para fijar uno, elígelo en **Ajustes → Idioma** y vuelve a abrir Nexo.
+
 ## Proveedores y modelos
 
 Al arrancar, Nexo consulta en paralelo las instalaciones compatibles, los catálogos de las CLI y los servidores locales. En **Comparar → Sesiones** puedes cambiar de proveedor en cada fila. La cifra indica cuántas opciones puedes elegir. **Configurar** indica una instalación pendiente y explica qué falta. Pulsa **Detectar de nuevo** después de iniciar sesión, arrancar un servidor o conectar un disco con modelos. Si desaparece una elección manual, se conserva marcada para que elijas otra.

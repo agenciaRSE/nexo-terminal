@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { ArrowLeft, ChevronRight, Code, Eye, Paperclip, Plus, Square } from 'lucide'
 import { collectEvents } from './agent-stream.ts'
@@ -93,12 +94,12 @@ export class Compare {
   }
   private edit() {
     const back = this.cards.length
-      ? button('Ver resultados', () => this.results(), 'secondary', ChevronRight)
+      ? button(t('Ver resultados'), () => this.results(), 'secondary', ChevronRight)
       : undefined
     this.page.replaceChildren(
       heading(
-        'Comparar modelos',
-        'Elige de dos a cuatro sesiones para que resuelvan la misma tarea por separado.',
+        t('Comparar modelos'),
+        t('Elige de dos a cuatro sesiones para que resuelvan la misma tarea por separado.'),
         back,
       ),
       this.form.root,
@@ -120,29 +121,34 @@ export class Compare {
   private available(targets: Target[]) {
     const models = allowedModels(this.state.data.models, this.state.prefs.provider)
     if (targets.every((t) => models.some((m) => m.key === t.model.key))) return true
-    note('El modelo ya no está disponible. Revisa los proveedores y la selección.')
+    note(t('El modelo ya no está disponible. Revisa los proveedores y la selección.'))
     return false
   }
   private async start(brief: Brief, targets: Target[]) {
-    if (this.running) return note('Espera a que termine la comparación en curso o detenla.')
-    if (this.archive.saving) return note('Espera a que termine el guardado.')
+    if (this.running) return note(t('Espera a que termine la comparación en curso o detenla.'))
+    if (this.archive.saving) return note(t('Espera a que termine el guardado.'))
     if (!this.available(targets)) return
     const disk = targets.filter((t) => t.model.key.startsWith('local:gguf/')).length
     const detail = [
       ...targets.map((t, i) => LETTERS[i] + ' · ' + roles[t.agent].name + ' · ' + modelLabel(t.model)),
       '',
       brief.context
-        ? 'Se incluirá el contexto adjunto en cada envío.'
-        : 'Se enviará la tarea sin el historial del chat.',
+        ? t('Se incluirá el contexto adjunto en cada envío.')
+        : t('Se enviará la tarea sin el historial del chat.'),
       disk === targets.length
-        ? 'Los archivos GGUF se procesarán en este equipo, uno cada vez.'
-        : 'Se harán ' +
-          targets.length +
-          ' llamadas independientes. Cada proveedor puede consumir cuota.',
-      ...(disk > 1 && disk !== targets.length ? ['Los archivos GGUF se cargarán de uno en uno.'] : []),
-      ...(this.unsaved ? ['Se perderán los resultados anteriores que no se han podido guardar.'] : []),
+        ? t('Los archivos GGUF se procesarán en este equipo, uno cada vez.')
+        : t(
+            'Se harán {0} llamadas independientes. Cada proveedor puede consumir cuota.',
+            targets.length,
+          ),
+      ...(disk > 1 && disk !== targets.length
+        ? [t('Los archivos GGUF se cargarán de uno en uno.')]
+        : []),
+      ...(this.unsaved
+        ? [t('Se perderán los resultados anteriores que no se han podido guardar.')]
+        : []),
     ].join('\n')
-    if (!(await this.ask('Confirmar comparación', detail, 'Iniciar comparación'))) return
+    if (!(await this.ask(t('Confirmar comparación'), detail, t('Iniciar comparación')))) return
     this.brief = brief
     this.form.remember(brief.prompt)
     this.archive.start(brief)
@@ -156,7 +162,7 @@ export class Compare {
   private async launch(slot: number, target: Target, partial = '') {
     if (!this.available([target])) return
     if (this.cards.filter((c) => !c.status).length >= AT_ONCE)
-      return note('Nexo admite cuatro sesiones simultáneas. Espera a que termine una.')
+      return note(t('Nexo admite cuatro sesiones simultáneas. Espera a que termine una.'))
     const card = this.card(slot, target, partial)
     if (this.cards[slot]) this.cards[slot].root.replaceWith(card.root)
     else this.grid.append(card.root)
@@ -166,16 +172,16 @@ export class Compare {
   }
   private async retry(slot: number, target: Target, partial: string) {
     const accepted = await this.ask(
-      partial ? 'Continuar sesión' : 'Reintentar sesión',
-      LETTERS[slot] +
-        ' · ' +
-        modelLabel(target.model) +
-        '\n' +
-        (partial
-          ? 'Recibirá la tarea y el texto que quedó a medias para completarlo.'
-          : 'Empezará de nuevo con la misma tarea.') +
-        ' Es una llamada y puede consumir cuota.',
-      partial ? 'Continuar' : 'Reintentar',
+      partial ? t('Continuar sesión') : t('Reintentar sesión'),
+      t(
+        '{0} · {1}\n{2} Es una llamada y puede consumir cuota.',
+        LETTERS[slot],
+        modelLabel(target.model),
+        partial
+          ? t('Recibirá la tarea y el texto que quedó a medias para completarlo.')
+          : t('Empezará de nuevo con la misma tarea.'),
+      ),
+      partial ? t('Continuar') : t('Reintentar'),
     )
     if (accepted) await this.launch(slot, target, partial)
   }
@@ -186,8 +192,8 @@ export class Compare {
     const card = this.cards[slot]
     const picked = await pickSession(
       this.state,
-      'Cambiar el modelo de ' + card.letter,
-      'Iniciar',
+      t('Cambiar el modelo de {0}', card.letter),
+      t('Iniciar'),
       this.choices,
       this.choices[slot],
       card.resumable,
@@ -199,8 +205,8 @@ export class Compare {
     const models = allowedModels(this.state.data.models, this.state.prefs.provider)
     const picked = await pickSession(
       this.state,
-      'Añadir otro modelo',
-      'Añadir',
+      t('Añadir otro modelo'),
+      t('Añadir'),
       this.choices,
       suggest(this.choices, models),
       false,
@@ -234,7 +240,7 @@ export class Compare {
         ({ id, event }) => {
           const card = pending.get(id)
           if (card && event.kind === 'end') {
-            if (!card.status) card.fail('La sesión terminó sin entregar el resultado.')
+            if (!card.status) card.fail(t('La sesión terminó sin entregar el resultado.'))
             pending.delete(id)
           } else card?.receive(event)
           return !pending.size
@@ -245,7 +251,7 @@ export class Compare {
     } finally {
       this.running--
       this.update()
-      if (!this.running && this.state.page !== 'compare') note('La comparación ha terminado.')
+      if (!this.running && this.state.page !== 'compare') note(t('La comparación ha terminado.'))
     }
   }
   private handlers(slot: number, card: () => ResultCard) {
@@ -282,12 +288,16 @@ export class Compare {
     return card
   }
   private async load(id: string) {
-    if (this.running) return note('Espera a que termine la comparación en curso o detenla.')
-    if (this.archive.saving) return note('Espera a que termine el guardado.')
+    if (this.running) return note(t('Espera a que termine la comparación en curso o detenla.'))
+    if (this.archive.saving) return note(t('Espera a que termine el guardado.'))
     if (this.cards.length && this.archive.id === id) return this.results()
     if (
       this.unsaved &&
-      !(await this.ask('Abrir comparación', 'Hay resultados sin guardar y se perderán.', 'Abrir'))
+      !(await this.ask(
+        t('Abrir comparación'),
+        t('Hay resultados sin guardar y se perderán.'),
+        t('Abrir'),
+      ))
     )
       return
     const { path, task, versions } = await invoke<Loaded>('load_comparison', { id })
@@ -303,7 +313,7 @@ export class Compare {
       else {
         const model = { provider: 'claude', id: 'default', key: '', tier: 'standard' } as const
         card = new ResultCard(slot, { agent: 'code', model }, { ...actions, finished: () => {} })
-        card.fail('Esta sesión se cerró antes de terminar. Elige un modelo para repetirla.')
+        card.fail(t('Esta sesión se cerró antes de terminar. Elige un modelo para repetirla.'))
         card.stored = true
       }
       card.mark(slot === favorite)
@@ -321,9 +331,9 @@ export class Compare {
       el('summary', '', el('span', 'ellipsis', brief.prompt), brief.context && icon(Paperclip, 15)),
       el('pre', '', brief.prompt),
     )
-    if (brief.context) task.append(el('strong', '', 'Contexto adjunto'), el('pre', '', brief.context))
+    if (brief.context) task.append(el('strong', '', t('Contexto adjunto')), el('pre', '', brief.context))
     const header = heading(
-      brief.output === 'project' ? 'Comparar proyectos' : 'Comparar respuestas',
+      brief.output === 'project' ? t('Comparar proyectos') : t('Comparar respuestas'),
       '',
       this.actions,
     )
@@ -338,7 +348,9 @@ export class Compare {
       el(
         'p',
         'footnote',
-        'Una raya indica que el proveedor no comunicó el dato. La vista previa ejecuta la página aislada de Nexo y de tus archivos.',
+        t(
+          'Una raya indica que el proveedor no comunicó el dato. La vista previa ejecuta la página aislada de Nexo y de tus archivos.',
+        ),
       ),
     )
     $('#compare').scrollTop = 0
@@ -351,32 +363,39 @@ export class Compare {
     const good = this.cards.filter((c) => c.status === 'ok').length
     const total = this.cards.length
     this.progress.textContent = pending.length
-      ? total - pending.length + ' de ' + total + ' sesiones finalizadas'
-      : good + ' de ' + total + ' sesiones completadas con éxito'
+      ? t('{0} de {1} sesiones finalizadas', total - pending.length, total)
+      : t('{0} de {1} sesiones completadas con éxito', good, total)
     this.actions.replaceChildren()
     if (pending.length)
       this.actions.append(
-        button('Detener todas', () => Promise.all(pending.map((c) => c.cancel())), 'secondary', Square),
+        button(
+          t('Detener todas'),
+          () => Promise.all(pending.map((c) => c.cancel())),
+          'secondary',
+          Square,
+        ),
       )
     if (this.cards.length && this.cards.length < LETTERS.length)
-      this.actions.append(button('Añadir otro modelo', () => this.add(), 'secondary', Plus))
+      this.actions.append(button(t('Añadir otro modelo'), () => this.add(), 'secondary', Plus))
     if (!pending.length && !this.running)
       this.actions.append(
-        button('Editar tarea', () => this.editTask(), 'secondary', ArrowLeft),
-        button('Nueva comparación', () => this.reset(), 'secondary', Plus),
+        button(t('Editar tarea'), () => this.editTask(), 'secondary', ArrowLeft),
+        button(t('Nueva comparación'), () => this.reset(), 'secondary', Plus),
       )
     this.archive.draw()
     this.render({})
   }
   private async reset() {
-    if (this.archive.saving) return note('Espera a que termine el guardado.')
+    if (this.archive.saving) return note(t('Espera a que termine el guardado.'))
     if (
       !(await confirmDialog(
-        'Nueva comparación',
+        t('Nueva comparación'),
         this.unsaved
-          ? 'Hay resultados sin guardar y se perderán.'
-          : 'La comparación actual queda en Comparaciones guardadas. Se vaciará el cuadro de la tarea.',
-        'Empezar de nuevo',
+          ? t('Hay resultados sin guardar y se perderán.')
+          : t(
+              'La comparación actual queda en Comparaciones guardadas. Se vaciará el cuadro de la tarea.',
+            ),
+        t('Empezar de nuevo'),
       ))
     )
       return
@@ -400,21 +419,22 @@ export class Compare {
     const focused = this.files.contains(document.activeElement)
       ? document.activeElement?.closest('[aria-label]')?.getAttribute('aria-label')
       : undefined
-    const label = preview ? 'Página' : 'Comparar archivo'
+    const label = preview ? t('Página') : t('Comparar archivo')
     const hint = el('small')
     this.files.replaceChildren(
       ...[
         pages.length > 0 &&
           segmented(
-            'Vista',
+            t('Vista'),
             [
-              ['preview', 'Vista previa', Eye],
-              ['code', 'Código', Code],
+              ['preview', t('Vista previa'), Eye],
+              ['code', t('Código'), Code],
             ] as const,
             this.view.mode,
             (mode) => this.render({ mode, path: '' }),
           ),
-        preview && segmented('Pantalla', devices, this.view.device, (device) => this.render({ device })),
+        preview &&
+          segmented(t('Pantalla'), devices, this.view.device, (device) => this.render({ device })),
         paths.length > 0 &&
           el(
             'label',
@@ -422,7 +442,7 @@ export class Compare {
             label,
             select(
               label,
-              [['', preview ? 'Inicio' : 'Vista general'], ...paths.map((s) => [s, s] as const)],
+              [['', preview ? t('Inicio') : t('Vista general')], ...paths.map((s) => [s, s] as const)],
               this.view.path,
               (path) => this.render({ path }),
             ),
@@ -460,10 +480,10 @@ export class Compare {
         highlights.set(other.card, diff[1])
       }
       hint.textContent = !highlights.size
-        ? 'Archivo grande. Se muestra sin resaltar.'
+        ? t('Archivo grande. Se muestra sin resaltar.')
         : [...highlights.values()].some((s) => s.size)
-          ? 'Se resaltan los cambios respecto a ' + first.card.letter + '.'
-          : 'El contenido coincide en las versiones que incluyen este archivo.'
+          ? t('Se resaltan los cambios respecto a {0}.', first.card.letter)
+          : t('El contenido coincide en las versiones que incluyen este archivo.')
     }
     for (const card of this.cards) card.show({ ...this.view, mode: 'code' }, highlights.get(card))
   }

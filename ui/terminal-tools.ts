@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import {
   ArrowDown,
   ArrowUp,
@@ -20,9 +21,9 @@ import type { State } from './state.ts'
 import type { Block, Pane } from './pane.ts'
 
 export function openDialog(state: State, folder: string, open: (shell: string, folder: string) => void) {
-  const { dialog, body } = modal('Nueva sesión', 'session-dialog')
+  const { dialog, body } = modal(t('Nueva sesión'), 'session-dialog')
   const shell = select(
-    'Intérprete',
+    t('Intérprete'),
     state.data.shells.map((s) => [s.id, s.name]),
     state.prefs.shell,
     () => {},
@@ -35,15 +36,15 @@ export function openDialog(state: State, folder: string, open: (shell: string, f
   const form = el(
     'form',
     'fields',
-    el('label', 'field', 'Intérprete', shell),
-    el('label', 'field', 'Carpeta inicial', path),
+    el('label', 'field', t('Intérprete'), shell),
+    el('label', 'field', t('Carpeta inicial'), path),
   )
-  const submit = el('button', 'primary', icon(ArrowUpRight), 'Abrir terminal')
+  const submit = el('button', 'primary', icon(ArrowUpRight), t('Abrir terminal'))
   form.append(
     el(
       'div',
       'dialog-actions',
-      button('Cancelar', () => dialog.close(), 'secondary'),
+      button(t('Cancelar'), () => dialog.close(), 'secondary'),
       submit,
     ),
   )
@@ -63,8 +64,8 @@ export class Finder {
   pane?: Pane
   private subscription?: { dispose: () => void }
   constructor() {
-    this.field.placeholder = 'Buscar en la sesión'
-    this.field.setAttribute('aria-label', 'Buscar en la sesión')
+    this.field.placeholder = t('Buscar en la sesión')
+    this.field.setAttribute('aria-label', t('Buscar en la sesión'))
     this.field.oninput = () => this.go(1, true)
     this.field.onkeydown = (e) => {
       if (e.key === 'Escape') {
@@ -80,9 +81,9 @@ export class Finder {
       icon(Search),
       this.field,
       this.count,
-      ib(ArrowUp, 'Coincidencia anterior', () => this.go(-1)),
-      ib(ArrowDown, 'Coincidencia siguiente', () => this.go(1)),
-      ib(X, 'Cerrar búsqueda', () => this.close()),
+      ib(ArrowUp, t('Coincidencia anterior'), () => this.go(-1)),
+      ib(ArrowDown, t('Coincidencia siguiente'), () => this.go(1)),
+      ib(X, t('Cerrar búsqueda'), () => this.close()),
     )
   }
   open(pane: Pane) {
@@ -128,17 +129,17 @@ export class Finder {
 }
 
 export function history(pane: Pane, attach: (text: string, diagnose?: boolean) => void) {
-  const { dialog, body } = modal('Bloques de comandos', 'history-dialog')
+  const { dialog, body } = modal(t('Bloques de comandos'), 'history-dialog')
   const search = el('input')
-  search.placeholder = 'Filtrar comandos'
-  search.setAttribute('aria-label', 'Filtrar comandos')
+  search.placeholder = t('Filtrar comandos')
+  search.setAttribute('aria-label', t('Filtrar comandos'))
   const list = el('div', 'block-list')
   const draw = (b: Block) => {
     const info = el(
       'div',
       'block-info',
       icon(b.error ? X : Check, 14),
-      el('span', b.error ? 'bad' : 'good', b.error ? 'Error' : 'Completado'),
+      el('span', b.error ? 'bad' : 'good', b.error ? 'Error' : t('Completado')),
       icon(Clock3, 13),
       formatTime(b.duration),
       el('span', 'spacer'),
@@ -148,15 +149,15 @@ export function history(pane: Pane, attach: (text: string, diagnose?: boolean) =
     const actions = el(
       'div',
       'row-actions',
-      ib(Clipboard, 'Copiar comando', () => copy(b.command)),
-      ib(ArrowUpRight, 'Adjuntar al asistente', () => {
+      ib(Clipboard, t('Copiar comando'), () => copy(b.command)),
+      ib(ArrowUpRight, t('Adjuntar al asistente'), () => {
         dialog.close()
         attach([b.command, b.output].filter(Boolean).join('\n'))
       }),
     )
     if (safeCommand(b.command))
       actions.append(
-        ib(CornerDownLeft, 'Insertar sin ejecutar', () => {
+        ib(CornerDownLeft, t('Insertar sin ejecutar'), () => {
           dialog.close()
           pane.insert(b.command)
         }),
@@ -171,13 +172,13 @@ export function history(pane: Pane, attach: (text: string, diagnose?: boolean) =
     const details = el(
       'details',
       '',
-      el('summary', '', b.partial ? 'Ver salida parcial' : 'Ver salida'),
+      el('summary', '', b.partial ? t('Ver salida parcial') : t('Ver salida')),
       el('pre', '', b.output),
     )
     const diagnose =
       b.error &&
       button(
-        'Diagnosticar',
+        t('Diagnosticar'),
         () => {
           dialog.close()
           attach([b.command, b.output].filter(Boolean).join('\n'), true)
@@ -190,7 +191,7 @@ export function history(pane: Pane, attach: (text: string, diagnose?: boolean) =
   function filter() {
     list.replaceChildren(...pane.blocks.filter((b) => queryMatch(b.command, search.value)).map(draw))
     if (!list.childElementCount)
-      list.append(empty('Sin coincidencias', 'Prueba con otra parte del comando.', Search))
+      list.append(empty(t('Sin coincidencias'), t('Prueba con otra parte del comando.'), Search))
   }
   if (pane.blocks.length) {
     search.oninput = filter
@@ -200,15 +201,15 @@ export function history(pane: Pane, attach: (text: string, diagnose?: boolean) =
     const supported = ['powershell', 'pwsh'].includes(pane.shell.id)
     body.append(
       empty(
-        supported ? 'Todavía no hay comandos' : 'Historial por bloques en PowerShell',
+        supported ? t('Todavía no hay comandos') : t('Historial por bloques en PowerShell'),
         supported
-          ? 'Después de ejecutar un comando aparecerán aquí la salida, el estado y la duración.'
-          : 'Puedes seleccionar texto de esta consola para adjuntarlo al asistente.',
+          ? t('Después de ejecutar un comando aparecerán aquí la salida, el estado y la duración.')
+          : t('Puedes seleccionar texto de esta consola para adjuntarlo al asistente.'),
         supported ? History : SquareTerminal,
       ),
     )
   }
-  body.append(el('p', 'footnote', 'Estos bloques se descartan al cerrar la sesión.'))
+  body.append(el('p', 'footnote', t('Estos bloques se descartan al cerrar la sesión.')))
   dialog.showModal()
   if (pane.blocks.length) search.focus()
 }
@@ -220,6 +221,6 @@ export async function clipboardIn(pane: Pane) {
     const items = await navigator.clipboard.read()
     if (items.some((item) => item.types.some((type) => type.startsWith('image/')))) pane.pasteImage()
   } catch {
-    note('No se pudo leer el portapapeles. Prueba con Mayús + Insert.')
+    note(t('No se pudo leer el portapapeles. Prueba con Mayús + Insert.'))
   }
 }

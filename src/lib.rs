@@ -11,6 +11,7 @@ mod desktop;
 mod folder_list;
 #[cfg(feature = "desktop")]
 mod journal;
+mod lang;
 #[cfg(all(windows, feature = "desktop"))]
 mod launch;
 #[cfg(feature = "desktop")]

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { Check, ChevronRight, Paperclip, Route } from 'lucide'
 import { button, el, icon, modal, note, select, toggle } from './dom.ts'
 import { limitUtf8 } from './logic.ts'
@@ -9,29 +10,29 @@ import type { Pane } from './pane.ts'
 
 export type Choice = { agent: Agent | null; model: string | null; review: boolean }
 export function optionsDialog(state: State, current: Choice, save: (next: Choice) => void) {
-  const { dialog, body } = modal('Asignación de la tarea', 'route-dialog')
+  const { dialog, body } = modal(t('Asignación de la tarea'), 'route-dialog')
   let agent = current.agent
   let review = current.review
   let strategy = state.prefs.strategy
   const allowed = allowedModels(state.data.models, state.prefs.provider)
   const model = select(
-    'Modelo',
+    t('Modelo'),
     [
-      ['', 'Automático según la tarea'],
+      ['', t('Automático según la tarea')],
       ...allowed.map((m) => [m.key, modelLabel(m) + ' · ' + tiers[m.tier]] as const),
     ],
     current.model ?? '',
     () => {},
   )
   if (current.model && !allowed.some((m) => m.key === current.model)) {
-    const previous = el('option', '', 'No disponible · ' + current.model)
+    const previous = el('option', '', t('No disponible · {0}', current.model))
     previous.value = current.model
     previous.disabled = true
     model.prepend(previous)
     model.value = current.model
   }
   const mode = select<Strategy>(
-    'Prioridad',
+    t('Prioridad'),
     (['fast', 'balanced', 'quality'] as const).map((s) => [s, strategies[s].label]),
     strategy,
     (s) => {
@@ -55,8 +56,8 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
       el(
         'div',
         '',
-        el('strong', '', a ? roles[a].name : 'Automático'),
-        el('small', '', a ? roles[a].detail : 'Detecta qué necesitas a partir del mensaje.'),
+        el('strong', '', a ? roles[a].name : t('Automático')),
+        el('small', '', a ? roles[a].detail : t('Detecta qué necesitas a partir del mensaje.')),
       ),
       icon(Check, 16),
     )
@@ -65,21 +66,21 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
   }
   const provider = state.prefs.provider
     ? providers[state.prefs.provider]
-    : 'Cualquier proveedor disponible'
+    : t('Cualquier proveedor disponible')
   const doubleCheck = el(
     'div',
     'setting-row',
     el(
       'div',
       '',
-      el('strong', '', 'Segunda opinión'),
+      el('strong', '', t('Segunda opinión')),
       el(
         'p',
         '',
-        'Otro agente revisa el borrador. Son dos llamadas que pueden usar proveedores distintos.',
+        t('Otro agente revisa el borrador. Son dos llamadas que pueden usar proveedores distintos.'),
       ),
     ),
-    toggle('Segunda opinión', review, (on) => {
+    toggle(t('Segunda opinión'), review, (on) => {
       review = on
     }),
   )
@@ -88,8 +89,8 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
     el(
       'div',
       'field-grid',
-      el('label', 'field', 'Prioridad', mode),
-      el('label', 'field', 'Modelo', model),
+      el('label', 'field', t('Prioridad'), mode),
+      el('label', 'field', t('Modelo'), model),
     ),
     el('p', 'footnote', provider),
     doubleCheck,
@@ -99,10 +100,10 @@ export function optionsDialog(state: State, current: Choice, save: (next: Choice
       'div',
       'dialog-actions',
       button(
-        'Aplicar',
+        t('Aplicar'),
         () => {
           if (model.selectedOptions[0]?.disabled)
-            return note('El modelo ya no está disponible. Elige otro o selecciona Automático.')
+            return note(t('El modelo ya no está disponible. Elige otro o selecciona Automático.'))
           dialog.close()
           save({ agent, model: model.value || null, review })
           if (strategy !== state.prefs.strategy) state.save({ strategy })
@@ -123,16 +124,16 @@ export function attachDialog(
   diagnose = false,
 ) {
   const { dialog, body } = modal(
-    diagnose ? 'Preparar diagnóstico' : 'Adjuntar contexto',
+    diagnose ? t('Preparar diagnóstico') : t('Adjuntar contexto'),
     'attach-dialog',
   )
   const field = el('textarea', 'mono')
-  field.setAttribute('aria-label', 'Texto que se enviará al modelo')
-  field.placeholder = 'Pega la salida o el fragmento de código que quieras analizar.'
+  field.setAttribute('aria-label', t('Texto que se enviará al modelo'))
+  field.placeholder = t('Pega la salida o el fragmento de código que quieras analizar.')
   field.spellcheck = false
   const count = el('span', 'footnote')
   const apply = button(
-    diagnose ? 'Preparar' : 'Adjuntar',
+    diagnose ? t('Preparar') : t('Adjuntar'),
     () => {
       if (!field.value.trim()) return
       dialog.close()
@@ -148,7 +149,7 @@ export function attachDialog(
   }
   function fill(text: string) {
     field.value = limitUtf8(text, 32768)
-    if (field.value !== text) note('Se muestran los primeros 32 KiB.')
+    if (field.value !== text) note(t('Se muestran los primeros 32 KiB.'))
     change()
     field.focus()
   }
@@ -158,9 +159,9 @@ export function attachDialog(
   const last = block ? [block.command, block.output].join('\n') : ''
   const options = el('div', 'attach-sources')
   const sources = [
-    ['Selección', selected],
-    ['Último bloque', last],
-    ['Pantalla visible', pane?.visibleText() ?? ''],
+    [t('Selección'), selected],
+    [t('Último bloque'), last],
+    [t('Pantalla visible'), pane?.visibleText() ?? ''],
   ]
   for (const [label, text] of sources) {
     const b = button(label, () => fill(text), 'secondary', ChevronRight)
@@ -168,7 +169,11 @@ export function attachDialog(
     options.append(b)
   }
   body.append(
-    el('p', '', 'Revisa qué vas a compartir. Elimina las claves y los datos privados antes de enviar.'),
+    el(
+      'p',
+      '',
+      t('Revisa qué vas a compartir. Elimina las claves y los datos privados antes de enviar.'),
+    ),
     options,
     field,
     el(
@@ -176,7 +181,7 @@ export function attachDialog(
       'dialog-actions',
       count,
       el('span', 'spacer'),
-      button('Cancelar', () => dialog.close(), 'secondary'),
+      button(t('Cancelar'), () => dialog.close(), 'secondary'),
       apply,
     ),
   )

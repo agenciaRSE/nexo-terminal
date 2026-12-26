@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import type { Boot, Model, Page, Settings } from './types.ts'
 import { readSettings } from './logic.ts'
@@ -19,7 +20,7 @@ export class State extends EventTarget {
     try {
       localStorage.setItem('nexo-prefs-1', JSON.stringify(this.prefs))
     } catch {
-      note('No se pudieron guardar las preferencias.')
+      note(t('No se pudieron guardar las preferencias.'))
     }
     this.dispatchEvent(new CustomEvent('prefs', { detail: next }))
   }

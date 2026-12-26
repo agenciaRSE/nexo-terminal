@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { FolderPlus } from 'lucide'
 import { button, el, icon, modal, note, waiting } from './dom.ts'
@@ -13,7 +14,7 @@ export function newProject(
   open: (path: string) => void,
   closed: () => void,
 ) {
-  const { dialog, body } = modal('Nuevo proyecto', 'project-dialog')
+  const { dialog, body } = modal(t('Nuevo proyecto'), 'project-dialog')
   const places = projectPlaces(localStorage.getItem(STORE) ?? '', current, recent, home)
   const name = el('input')
   const place = el('input')
@@ -44,20 +45,20 @@ export function newProject(
   mark()
   const problem = el('p', 'project-problem')
   problem.setAttribute('role', 'alert')
-  const submit = el('button', 'primary', icon(FolderPlus), 'Crear y abrir')
+  const submit = el('button', 'primary', icon(FolderPlus), t('Crear y abrir'))
   const list = el('div', 'places', ...options)
   list.setAttribute('role', 'group')
-  list.setAttribute('aria-label', 'Ubicaciones usadas')
+  list.setAttribute('aria-label', t('Ubicaciones usadas'))
   const form = el(
     'form',
     'fields',
-    el('label', 'field', 'Nombre', name),
-    el('div', 'fields places-field', el('label', 'field', 'Ubicación', place), list),
+    el('label', 'field', t('Nombre'), name),
+    el('div', 'fields places-field', el('label', 'field', t('Ubicación'), place), list),
     problem,
     el(
       'div',
       'dialog-actions',
-      button('Cancelar', () => dialog.close(), 'secondary'),
+      button(t('Cancelar'), () => dialog.close(), 'secondary'),
       submit,
     ),
   )
@@ -84,13 +85,13 @@ export function newProject(
       localStorage.setItem(STORE, parent)
       // The location took long and the user went on with something else.
       if (!dialog.open || mine !== turn) {
-        note('Se ha creado ' + path)
+        note(t('Se ha creado {0}', path))
         return
       }
       dialog.close()
       open(path)
     } catch (error) {
-      if (dialog.open && mine === turn) problem.textContent = String(error)
+      if (dialog.open && mine === turn) problem.textContent = tr(error)
       else note(error)
     } finally {
       if (mine === turn) submit.disabled = false

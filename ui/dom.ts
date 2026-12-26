@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { createElement, type IconNode, X, Check } from 'lucide'
 export type Child = Node | string | false | null | undefined
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -86,14 +87,14 @@ export function toggle(label: string, on: boolean, change: (value: boolean) => u
 let timeout = 0
 export function note(message: unknown) {
   const area = $('#toast')
-  area.textContent = String(message)
+  area.textContent = tr(message)
   area.hidden = false
   window.clearTimeout(timeout)
   timeout = window.setTimeout(() => (area.hidden = true), 4400)
 }
 export async function copy(text: string) {
   await navigator.clipboard.writeText(text)
-  note('Copiado al portapapeles')
+  note(t('Copiado al portapapeles'))
 }
 export function modal(title: string, cls = '') {
   const dialog = el('dialog', cls)
@@ -102,7 +103,7 @@ export function modal(title: string, cls = '') {
     'div',
     'dialog-head',
     el('h2', '', title),
-    ib(X, 'Cerrar', () => dialog.close()),
+    ib(X, t('Cerrar'), () => dialog.close()),
   )
   const body = el('div', 'dialog-body')
   dialog.append(head, body)
@@ -119,9 +120,9 @@ export function modal(title: string, cls = '') {
 /** Tells that a location is slow, and later that it does not answer. The window
  * stays usable, and the answer still counts if it arrives. */
 export async function waiting<T>(answer: Promise<T>, tell: (message: string, failed: boolean) => void) {
-  const soon = window.setTimeout(() => tell('Esperando a esa ubicación…', false), 700)
+  const soon = window.setTimeout(() => tell(t('Esperando a esa ubicación…'), false), 700)
   const late = window.setTimeout(
-    () => tell('Error: esa ubicación no responde. Puedes elegir otra o cancelar.', true),
+    () => tell(t('Error: esa ubicación no responde. Puedes elegir otra o cancelar.'), true),
     6000,
   )
   try {
@@ -142,7 +143,7 @@ export function confirmDialog(
   const { dialog, body } = modal(title, 'confirm')
   body.append(el('p', '', description))
   if (raw) body.append(el('pre', 'preview-text', raw))
-  const cancel = button('Cancelar', () => dialog.close(), 'secondary')
+  const cancel = button(t('Cancelar'), () => dialog.close(), 'secondary')
   const go = button(
     action,
     () => dialog.close('ok'),

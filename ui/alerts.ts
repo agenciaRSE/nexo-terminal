@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { Bell, CircleAlert, CircleCheck, X } from 'lucide'
 import { $, button, el, ib, icon } from './dom.ts'
 import type { Signal } from './pane.ts'
@@ -21,7 +22,7 @@ export function showAlert(pane: number, kind: Signal, heading: string, title: st
     'div',
     'alert',
     go,
-    ib(X, 'Descartar aviso', () => hideAlert(pane)),
+    ib(X, t('Descartar aviso'), () => hideAlert(pane)),
   )
   card.dataset.kind = kind
   card.role = kind === 'waiting' ? 'alert' : 'status'

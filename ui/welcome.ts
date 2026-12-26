@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { Command, Columns2, Sparkles, X } from 'lucide'
 import { button, el, ib, keycap } from './dom.ts'
 
@@ -42,9 +43,9 @@ export function welcome(version: string, shell: string, arch: string, action: (i
   const shortcuts = el(
     'div',
     'welcome-actions',
-    item('Acciones', 'Ctrl K', Command, 'palette'),
-    item('Dividir', 'Ctrl ⇧ D', Columns2, 'split'),
-    item('Asistente', 'Ctrl ⇧ A', Sparkles, 'assistant'),
+    item(t('Acciones'), 'Ctrl K', Command, 'palette'),
+    item(t('Dividir'), 'Ctrl ⇧ D', Columns2, 'split'),
+    item(t('Asistente'), 'Ctrl ⇧ A', Sparkles, 'assistant'),
   )
   const area: HTMLDivElement = el(
     'div',
@@ -53,7 +54,7 @@ export function welcome(version: string, shell: string, arch: string, action: (i
     header,
     detail,
     shortcuts,
-    ib(X, 'Ocultar bienvenida', () => area.remove(), 'dismiss'),
+    ib(X, t('Ocultar bienvenida'), () => area.remove(), 'dismiss'),
   )
   return area
 }

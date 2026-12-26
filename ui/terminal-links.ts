@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import type { Terminal } from '@xterm/xterm'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 
@@ -18,7 +19,7 @@ export function installTerminalLinks(term: Terminal, host: HTMLElement, open: (u
     },
     hover(_event: MouseEvent, url: string) {
       // OSC 8 labels can hide the real destination. Keep login parameters private.
-      host.title = 'Ctrl + clic para abrir ' + new URL(url).origin
+      host.title = t('Ctrl + clic para abrir {0}', new URL(url).origin)
     },
     leave() {
       host.title = ''

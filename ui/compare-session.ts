@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import {
   allowedModels,
   providerChoices,
@@ -34,9 +35,9 @@ export function pickSession(
       el(
         'label',
         'field',
-        'Agente',
+        t('Agente'),
         select(
-          'Agente',
+          t('Agente'),
           agents.map((a) => [a, roles[a].name] as const),
           choice.agent,
           (value) => (choice.agent = value),
@@ -45,9 +46,9 @@ export function pickSession(
       el(
         'label',
         'field',
-        'Proveedor',
+        t('Proveedor'),
         select(
-          'Proveedor',
+          t('Proveedor'),
           providerChoices(models, state.prefs.provider, choice.model).map(
             (p) => [p, providers[p]] as const,
           ),
@@ -55,16 +56,16 @@ export function pickSession(
           (value) => {
             choice.model = switchProvider(models, used, value, choice.agent)
             draw()
-            fields.querySelector<HTMLSelectElement>('[aria-label="Proveedor"]')?.focus()
+            fields.querySelector<HTMLSelectElement>(`[aria-label="${t('Proveedor')}"]`)?.focus()
           },
         ),
       ),
       el(
         'label',
         'field',
-        'Modelo',
+        t('Modelo'),
         select(
-          'Modelo',
+          t('Modelo'),
           models
             .filter((m) => m.provider === provider)
             .map((m) => [m.key, m.label ?? modelName(m.id)] as const),
@@ -85,18 +86,18 @@ export function pickSession(
         el(
           'div',
           '',
-          el('strong', '', 'Continuar lo recibido'),
-          el('p', '', 'El modelo elegido completa el texto que quedó a medias.'),
+          el('strong', '', t('Continuar lo recibido')),
+          el('p', '', t('El modelo elegido completa el texto que quedó a medias.')),
         ),
-        toggle('Continuar lo recibido', false, (value) => (resume = value)),
+        toggle(t('Continuar lo recibido'), false, (value) => (resume = value)),
       ),
     )
   body.append(
-    el('p', '', 'Recibirá la misma tarea. Es una llamada y puede consumir cuota.'),
+    el('p', '', t('Recibirá la misma tarea. Es una llamada y puede consumir cuota.')),
     el(
       'div',
       'dialog-actions',
-      button('Cancelar', () => dialog.close(), 'secondary'),
+      button(t('Cancelar'), () => dialog.close(), 'secondary'),
       go,
     ),
   )

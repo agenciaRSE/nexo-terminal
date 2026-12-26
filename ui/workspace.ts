@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import {
   Bug,
@@ -109,27 +110,27 @@ export class Workspace {
       },
       { passive: false },
     )
-    const add = ib(Plus, 'Nueva pestaña · Ctrl + Mayús + T', () => this.add())
+    const add = ib(Plus, t('Nueva pestaña · Ctrl + Mayús + T'), () => this.add())
     add.id = 'new-tab'
     $('#add-tab').append(
-      el('span', 'tabs-label', 'Sesiones'),
+      el('span', 'tabs-label', t('Sesiones')),
       add,
-      ib(ChevronDown, 'Elegir intérprete y carpeta', () => this.execute('shell')),
+      ib(ChevronDown, t('Elegir intérprete y carpeta'), () => this.execute('shell')),
       this.layout,
     )
     this.place()
-    const split = ib(Columns2, 'Dividir panel · Ctrl + Mayús + D', () => this.execute('split'))
+    const split = ib(Columns2, t('Dividir panel · Ctrl + Mayús + D'), () => this.execute('split'))
     split.id = 'split'
     const panel = ib(
       PanelRightOpen,
-      'Abrir asistente · Ctrl + Mayús + A',
+      t('Abrir asistente · Ctrl + Mayús + A'),
       () => events.run('assistant'),
       'show-assistant',
     )
     $('#session-actions').append(
       this.last,
-      ib(History, 'Bloques de comandos · Ctrl + Mayús + H', () => this.execute('history')),
-      ib(Search, 'Buscar · Ctrl + Mayús + F', () => this.execute('find')),
+      ib(History, t('Bloques de comandos · Ctrl + Mayús + H'), () => this.execute('history')),
+      ib(Search, t('Buscar · Ctrl + Mayús + F'), () => this.execute('find')),
       split,
       panel,
     )
@@ -152,7 +153,10 @@ export class Workspace {
   private place() {
     const side = this.state.prefs.tabs === 'side'
     $('#workspace').classList.toggle('side', side)
-    const label = (side ? 'Pestañas arriba' : 'Pestañas en la barra lateral') + ' · Ctrl + Mayús + B'
+    const label = t(
+      '{0} · Ctrl + Mayús + B',
+      side ? t('Pestañas arriba') : t('Pestañas en la barra lateral'),
+    )
     this.layout.title = label
     this.layout.setAttribute('aria-label', label)
     this.layout.replaceChildren(icon(side ? PanelTop : PanelLeft))
@@ -259,10 +263,10 @@ export class Workspace {
     const heading =
       p.agent +
       {
-        waiting: ' espera tu respuesta',
-        done: ' ha terminado',
-        error: ' ha fallado',
-        bell: ' te avisa',
+        waiting: t(' espera tu respuesta'),
+        done: t(' ha terminado'),
+        error: t(' ha fallado'),
+        bell: t(' te avisa'),
       }[kind]
     showAlert(p.id, kind, heading, p.title, () => this.reveal(p.id))
     if (document.hasFocus()) return
@@ -303,7 +307,7 @@ export class Workspace {
   }
   private hasRoom() {
     if (this.liveCount < 16) return true
-    note('Se permiten hasta 16 sesiones abiertas.')
+    note(t('Se permiten hasta 16 sesiones abiertas.'))
     return false
   }
   private openFolder() {
@@ -335,8 +339,8 @@ export class Workspace {
     const here = !!this.active?.free
     if (!here && !this.hasRoom()) return
     browseFolders(
-      here ? 'Cambiar la carpeta de esta pestaña' : 'Abrir carpeta en una pestaña nueva',
-      here ? 'Cambiar carpeta' : 'Abrir en Terminal',
+      here ? t('Cambiar la carpeta de esta pestaña') : t('Abrir carpeta en una pestaña nueva'),
+      here ? t('Cambiar carpeta') : t('Abrir en Terminal'),
       this.here || this.state.data.home,
       this.folders.list,
       this.state.data.home,
@@ -353,7 +357,7 @@ export class Workspace {
     }
     // Without a free prompt, start a separate process with a literal cwd.
     // The current PTY may be running an agent.
-    if (announced) note('La sesión ya no está libre. La carpeta se abre en una pestaña nueva.')
+    if (announced) note(t('La sesión ya no está libre. La carpeta se abre en una pestaña nueva.'))
     this.add(pane?.shell.id, path)
   }
   // A folder counts once the session stays in it, not while passing through.
@@ -464,13 +468,13 @@ export class Workspace {
     folder ??= this.here
     const shell = this.state.data.shells.find((s) => s.id === id)
     if (!shell) {
-      note('No se encontró el intérprete. Revisa los ajustes.')
+      note(t('No se encontró el intérprete. Revisa los ajustes.'))
       return
     }
     if (!this.hasRoom()) return
     if (split && this.tab) {
       if (this.tab.panes.length === 2) {
-        note('Esta pestaña ya tiene dos paneles.')
+        note(t('Esta pestaña ya tiene dos paneles.'))
         return
       }
       this.tab.root.classList.add('split')
@@ -519,7 +523,7 @@ export class Workspace {
     button.title = state ? name + '\n' + state : name
     button.setAttribute(
       'aria-label',
-      'Pestaña ' + (index + 1) + ' · ' + name + (state ? ' · ' + state : ''),
+      t('Pestaña {0} · {1}{2}', index + 1, name, state ? ' · ' + state : ''),
     )
   }
   private move(from: number, to: number) {
@@ -532,21 +536,21 @@ export class Workspace {
     this.cancelDrag()
     const tabs = $('#tabs')
     tabs.replaceChildren(
-      ...this.tabs.map((t, i) => {
-        const select = button('', () => this.focusTab(t), 'tab-name', Terminal)
-        const mark = tabMark(t.panes)
+      ...this.tabs.map((tab, i) => {
+        const select = button('', () => this.focusTab(tab), 'tab-name', Terminal)
+        const mark = tabMark(tab.panes)
         select.append(
           el('span', 'tab-text', el('span', 'tab-title'), el('small', 'tab-state', markText[mark])),
         )
-        this.label(select, t.active, i)
-        select.setAttribute('aria-pressed', String(t === this.tab))
+        this.label(select, tab.active, i)
+        select.setAttribute('aria-pressed', String(tab === this.tab))
         select.dataset.index = String(i + 1)
-        if (t.panes.length === 2) select.append(icon(Columns2, 14))
-        const close = ib(X, 'Cerrar pestaña ' + (i + 1), () => this.close(t))
-        const row = el('div', 'tab' + (this.tab === t ? ' selected' : ''), select, close)
+        if (tab.panes.length === 2) select.append(icon(Columns2, 14))
+        const close = ib(X, t('Cerrar pestaña {0}', i + 1), () => this.close(tab))
+        const row = el('div', 'tab' + (this.tab === tab ? ' selected' : ''), select, close)
         row.dataset.mark = mark
         row.onauxclick = (e) => {
-          if (e.button === 1) void this.close(t)
+          if (e.button === 1) void this.close(tab)
         }
         return row
       }),
@@ -556,17 +560,18 @@ export class Workspace {
   // Typing does not refresh the bar, so this also runs when the button is reached.
   private describeFolder() {
     const p = this.active
-    const kind = p && ['powershell', 'pwsh'].includes(p.shell.id) ? 'Carpeta actual' : 'Carpeta inicial'
+    const kind =
+      p && ['powershell', 'pwsh'].includes(p.shell.id) ? t('Carpeta actual') : t('Carpeta inicial')
     const action = p?.free
-      ? 'Cambiar la carpeta de esta pestaña'
-      : 'Abrir carpeta en una pestaña nueva' + (p ? ' de ' + p.shell.name : '')
-    this.folder.title = (p ? kind + ' · ' + p.cwd + '\n' : '') + action + ' · Ctrl + Mayús + O'
+      ? t('Cambiar la carpeta de esta pestaña')
+      : t('Abrir carpeta en una pestaña nueva{0}', p ? t(' de {0}', p.shell.name) : '')
+    this.folder.title = t('{0}{1} · Ctrl + Mayús + O', p ? kind + ' · ' + p.cwd + '\n' : '', action)
     this.folder.setAttribute('aria-label', p ? action + '. ' + kind + ' ' + p.cwd : action)
   }
   private refresh() {
     const p = this.active
     this.last.replaceChildren()
-    const path = p?.cwd || 'Abrir carpeta'
+    const path = p?.cwd || t('Abrir carpeta')
     const cut = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
     this.parent.textContent = cut > 0 ? path.slice(0, cut) : ''
     this.leaf.textContent = cut > 0 ? path.slice(cut) : path
@@ -579,18 +584,18 @@ export class Workspace {
     if (recent) {
       const action = recent.error
         ? button(
-            'Diagnosticar',
+            t('Diagnosticar'),
             () => this.events.attach([recent.command, recent.output].filter(Boolean).join('\n'), true),
             'last-failed',
             Bug,
-            'Preparar diagnóstico del último error',
+            t('Preparar diagnóstico del último error'),
           )
         : button(
             formatTime(recent.duration),
             () => this.execute('history'),
             'last-success',
             Check,
-            'Último comando completado. Ver bloques.',
+            t('Último comando completado. Ver bloques.'),
           )
       this.last.append(action)
     }
@@ -599,42 +604,42 @@ export class Workspace {
       el('span', 'status-sep'),
       el('span', 'status-shell', p.shell.name),
       dims,
-      el('span', 'renderer', p.ended ? 'Finalizada' : p.ready ? p.renderer : 'Iniciando…'),
+      el('span', 'renderer', p.ended ? t('Finalizada') : p.ready ? p.renderer : t('Iniciando…')),
     )
   }
-  private async close(t: Tab, pane?: Pane) {
-    const living = pane ? !pane.ended : t.panes.some((p) => !p.ended)
+  private async close(tab: Tab, pane?: Pane) {
+    const living = pane ? !pane.ended : tab.panes.some((p) => !p.ended)
     if (
       living &&
       this.state.prefs.confirmClose &&
       !(await confirmDialog(
-        pane ? 'Cerrar panel' : 'Cerrar pestaña',
-        'Se terminarán los procesos de esta sesión y se descartarán sus bloques de comandos.',
-        'Cerrar sesión',
+        pane ? t('Cerrar panel') : t('Cerrar pestaña'),
+        t('Se terminarán los procesos de esta sesión y se descartarán sus bloques de comandos.'),
+        t('Cerrar sesión'),
         undefined,
         true,
       ))
     )
       return
-    this.remove(t, pane)
+    this.remove(tab, pane)
   }
-  private remove(t: Tab, pane?: Pane) {
-    const index = this.tabs.indexOf(t)
+  private remove(tab: Tab, pane?: Pane) {
+    const index = this.tabs.indexOf(tab)
     if (index < 0) return
     this.finder.close(false)
-    const targets = pane ? [pane] : t.panes
+    const targets = pane ? [pane] : tab.panes
     targets.forEach((p) => {
       p.dispose()
       this.dismiss(p)
     })
-    t.panes = t.panes.filter((p) => !targets.includes(p))
-    if (!t.panes.length) {
-      t.root.remove()
+    tab.panes = tab.panes.filter((p) => !targets.includes(p))
+    if (!tab.panes.length) {
+      tab.root.remove()
       this.tabs.splice(index, 1)
-      if (this.tab === t) this.tab = this.tabs[Math.min(index, this.tabs.length - 1)]
+      if (this.tab === tab) this.tab = this.tabs[Math.min(index, this.tabs.length - 1)]
     } else {
-      t.active = t.panes[0]
-      t.root.classList.remove('split')
+      tab.active = tab.panes[0]
+      tab.root.classList.remove('split')
     }
     if (this.tab) {
       this.focusTab(this.tab)
@@ -645,10 +650,10 @@ export class Workspace {
     this.remember()
     this.host.append(
       empty(
-        'Abre una terminal',
-        'Elige el intérprete y la carpeta de trabajo para empezar.',
+        t('Abre una terminal'),
+        t('Elige el intérprete y la carpeta de trabajo para empezar.'),
         SquareTerminal,
-        button('Nueva sesión', () => this.execute('shell'), 'primary', Plus),
+        button(t('Nueva sesión'), () => this.execute('shell'), 'primary', Plus),
       ),
     )
     this.events.changed()
@@ -698,7 +703,7 @@ export class Workspace {
         break
       case 'copy':
         if (p?.term.hasSelection()) void copy(p.term.getSelection()).catch(note)
-        else note('Selecciona el texto que quieras copiar.')
+        else note(t('Selecciona el texto que quieras copiar.'))
         break
       case 'clear':
         p?.clear()

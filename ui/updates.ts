@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { note } from './dom.ts'
 import type { State } from './state.ts'
@@ -12,7 +13,9 @@ export async function findUpdate(state: State, asked = false) {
     state.dispatchEvent(new Event('version'))
     if (asked)
       note(
-        version ? `Nexo ${version} está lista. Reinicia cuando quieras.` : 'Tienes la última versión.',
+        version
+          ? t('Nexo {0} está lista. Reinicia cuando quieras.', version)
+          : t('Tienes la última versión.'),
       )
   } catch (e) {
     // Being offline is normal. The engine keeps the reason in its log.

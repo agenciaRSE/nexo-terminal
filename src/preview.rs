@@ -65,7 +65,10 @@ impl Previews {
 }
 
 pub fn missing() -> Response<Vec<u8>> {
-    let page = "<!doctype html><meta charset=utf-8><body style=\"font:16px system-ui;padding:2rem;background:#fff;color:#222\">Esta página no está incluida en la entrega.";
+    let page = crate::lang::pick(
+        "<!doctype html><meta charset=utf-8><body style=\"font:16px system-ui;padding:2rem;background:#fff;color:#222\">Esta página no está incluida en la entrega.",
+        "<!doctype html><meta charset=utf-8><body style=\"font:16px system-ui;padding:2rem;background:#fff;color:#222\">This page is not included in the result.",
+    );
     respond(404, "text/html; charset=utf-8", "'none'", page.into())
 }
 

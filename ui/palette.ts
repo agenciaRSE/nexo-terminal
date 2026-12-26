@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import {
   Bot,
   ArrowLeftToLine,
@@ -27,33 +28,33 @@ import { button, el, icon, keycap, modal } from './dom.ts'
 import { queryMatch } from './logic.ts'
 
 const actions: [string, string, string, typeof Command][] = [
-  ['new', 'Nueva pestaña', 'Ctrl ⇧ T', Plus],
-  ['shell', 'Elegir intérprete y carpeta', '', FolderOpen],
-  ['launch', 'Abrir un agente', 'Clic derecho', Bot],
-  ['folders', 'Ir a una carpeta reciente', 'Ctrl ⇧ O', FolderClock],
-  ['project', 'Nuevo proyecto', '', FolderPlus],
-  ['split', 'Dividir el panel', 'Ctrl ⇧ D', Columns2],
-  ['move-left', 'Mover la pestaña a la izquierda', 'Ctrl ⇧ RePág', ArrowLeftToLine],
-  ['move-right', 'Mover la pestaña a la derecha', 'Ctrl ⇧ AvPág', ArrowRightToLine],
-  ['close-tab', 'Cerrar la pestaña', 'Ctrl W', X],
-  ['sidebar', 'Pestañas en la barra lateral o arriba', 'Ctrl ⇧ B', PanelLeft],
-  ['find', 'Buscar en la sesión', 'Ctrl ⇧ F', Search],
-  ['history', 'Ver bloques de comandos', 'Ctrl ⇧ H', History],
-  ['assistant', 'Mostrar u ocultar el asistente', 'Ctrl ⇧ A', Sparkles],
-  ['copy', 'Copiar selección de la terminal', 'Ctrl C', Copy],
-  ['paste', 'Pegar en la terminal', 'Ctrl V', ClipboardPaste],
-  ['clear', 'Limpiar la consola', 'Ctrl ⇧ L', Trash2],
-  ['terminal', 'Ir a Terminal', '', Terminal],
-  ['agents', 'Abrir Agentes', '', Workflow],
-  ['compare', 'Comparar agentes y modelos', '', GitCompareArrows],
-  ['analytics', 'Consultar Analíticas', '', ChartNoAxesColumn],
-  ['settings', 'Abrir Ajustes', 'Ctrl ,', Settings2],
+  ['new', t('Nueva pestaña'), 'Ctrl ⇧ T', Plus],
+  ['shell', t('Elegir intérprete y carpeta'), '', FolderOpen],
+  ['launch', t('Abrir un agente'), t('Clic derecho'), Bot],
+  ['folders', t('Ir a una carpeta reciente'), 'Ctrl ⇧ O', FolderClock],
+  ['project', t('Nuevo proyecto'), '', FolderPlus],
+  ['split', t('Dividir el panel'), 'Ctrl ⇧ D', Columns2],
+  ['move-left', t('Mover la pestaña a la izquierda'), t('Ctrl ⇧ RePág'), ArrowLeftToLine],
+  ['move-right', t('Mover la pestaña a la derecha'), t('Ctrl ⇧ AvPág'), ArrowRightToLine],
+  ['close-tab', t('Cerrar la pestaña'), 'Ctrl W', X],
+  ['sidebar', t('Pestañas en la barra lateral o arriba'), 'Ctrl ⇧ B', PanelLeft],
+  ['find', t('Buscar en la sesión'), 'Ctrl ⇧ F', Search],
+  ['history', t('Ver bloques de comandos'), 'Ctrl ⇧ H', History],
+  ['assistant', t('Mostrar u ocultar el asistente'), 'Ctrl ⇧ A', Sparkles],
+  ['copy', t('Copiar selección de la terminal'), 'Ctrl C', Copy],
+  ['paste', t('Pegar en la terminal'), 'Ctrl V', ClipboardPaste],
+  ['clear', t('Limpiar la consola'), 'Ctrl ⇧ L', Trash2],
+  ['terminal', t('Ir a Terminal'), '', Terminal],
+  ['agents', t('Abrir Agentes'), '', Workflow],
+  ['compare', t('Comparar agentes y modelos'), '', GitCompareArrows],
+  ['analytics', t('Consultar Analíticas'), '', ChartNoAxesColumn],
+  ['settings', t('Abrir Ajustes'), 'Ctrl ,', Settings2],
 ]
 export function palette(run: (cmd: string) => void) {
-  const { dialog, body } = modal('Acciones', 'palette')
+  const { dialog, body } = modal(t('Acciones'), 'palette')
   const query = el('input')
-  query.setAttribute('aria-label', 'Buscar acciones')
-  query.placeholder = 'Buscar una acción…'
+  query.setAttribute('aria-label', t('Buscar acciones'))
+  query.placeholder = t('Buscar una acción…')
   query.spellcheck = false
   const list = el('div', 'results')
   let current = 0
@@ -85,7 +86,7 @@ export function palette(run: (cmd: string) => void) {
       })
     list.replaceChildren(...buttons)
     highlight()
-    if (!buttons.length) list.append(el('p', 'muted', 'Ninguna acción coincide con la búsqueda.'))
+    if (!buttons.length) list.append(el('p', 'muted', t('Ninguna acción coincide con la búsqueda.')))
   }
   query.oninput = draw
   query.onkeydown = (e) => {

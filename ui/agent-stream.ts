@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { Channel, invoke } from '@tauri-apps/api/core'
 
 // Both views use the same Rust job registry. ID 0 is never a live request.
@@ -29,7 +30,7 @@ export async function collectEvents<Event, Result = void>(
       received,
       new Promise<never>((_, reject) => {
         timer = window.setTimeout(
-          () => reject(new Error('Se interrumpió la entrega de la respuesta.')),
+          () => reject(new Error(t('Se interrumpió la entrega de la respuesta.'))),
           8000,
         )
       }),

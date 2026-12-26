@@ -95,6 +95,11 @@ async fn refresh_models(state: State<'_, Desktop>) -> Result<Vec<Model>, String>
     Ok(state.agents.refresh().await)
 }
 
+/// The interface decides the language before it asks for anything else.
+#[tauri::command]
+fn use_english() {
+    crate::lang::use_english();
+}
 #[tauri::command]
 fn log_fault(state: State<'_, Desktop>, kind: Fault, detail: String) {
     state.journal.fault(kind, &detail);
@@ -655,6 +660,7 @@ pub fn run() {
             #[cfg(windows)]
             crate::alerts::dismiss_alert,
             log_fault,
+            use_english,
             #[cfg(windows)]
             pending_version,
             #[cfg(windows)]

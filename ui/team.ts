@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { ArrowRight, Check, FlaskConical, Route } from 'lucide'
 import { $, button, el, heading, icon } from './dom.ts'
@@ -10,13 +11,13 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
   const list = el('div', 'agent-list')
   const controls = el('div', 'strategy-options')
   const field = el('textarea')
-  field.placeholder = 'Ej. Revisa este diff de Rust y busca regresiones'
+  field.placeholder = t('Ej. Revisa este diff de Rust y busca regresiones')
   field.rows = 3
   field.maxLength = 4096
-  field.setAttribute('aria-label', 'Tarea de prueba')
+  field.setAttribute('aria-label', t('Tarea de prueba'))
   const route = el('div', 'simulation')
   const deliver = button(
-    'Llevar al asistente',
+    t('Llevar al asistente'),
     () => {
       if (match) choose(match, field.value)
     },
@@ -33,7 +34,12 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
     match = undefined
     if (!field.value.trim()) {
       route.replaceChildren(
-        el('div', 'simulation-placeholder', icon(Route, 17), 'Escribe una tarea para ver la selección.'),
+        el(
+          'div',
+          'simulation-placeholder',
+          icon(Route, 17),
+          t('Escribe una tarea para ver la selección.'),
+        ),
       )
       return
     }
@@ -59,12 +65,16 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
             roleIcon(rec.agent),
             el('strong', '', roles[rec.agent].name),
             icon(ArrowRight, 14),
-            el('span', '', 'Perfil ' + tiers[rec.tier].toLowerCase()),
+            el('span', '', t('Perfil {0}', tiers[rec.tier].toLowerCase())),
           )
           route.replaceChildren(
             row,
-            el('small', '', rec.reason + '. Para obtener una respuesta necesitas un modelo disponible.'),
-            button('Ver proveedores', () => state.show('settings'), 'mini', ArrowRight),
+            el(
+              'small',
+              '',
+              t('{0}. Para obtener una respuesta necesitas un modelo disponible.', tr(rec.reason)),
+            ),
+            button(t('Ver proveedores'), () => state.show('settings'), 'mini', ArrowRight),
           )
           match = rec.agent
           deliver.disabled = false
@@ -82,10 +92,10 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
           icon(ArrowRight, 14),
           el('span', '', modelLabel(step.model)),
         )
-        route.replaceChildren(row, el('small', '', result.reason + '. ' + step.reason + '.'))
+        route.replaceChildren(row, el('small', '', tr(result.reason) + '. ' + tr(step.reason) + '.'))
         deliver.disabled = false
       } catch (e) {
-        if (id === seq) route.replaceChildren(el('p', 'warn', String(e)))
+        if (id === seq) route.replaceChildren(el('p', 'warn', tr(e)))
       }
     }, 125)
   }
@@ -129,20 +139,25 @@ export function team(state: State, choose: (agent: Agent, text: string) => void)
   const demo = el(
     'section',
     'lab',
-    el('div', 'panel-title', el('h2', '', icon(FlaskConical, 17), 'Probar asignación')),
-    el('p', '', 'Esta prueba se realiza en el equipo y no consume tokens.'),
+    el('div', 'panel-title', el('h2', '', icon(FlaskConical, 17), t('Probar asignación'))),
+    el('p', '', t('Esta prueba se realiza en el equipo y no consume tokens.')),
     field,
     route,
     deliver,
   )
   page.append(
-    heading('Agentes', 'Elige la prioridad de las respuestas o abre una tarea con un especialista.'),
+    heading(
+      t('Agentes'),
+      t('Elige la prioridad de las respuestas o abre una tarea con un especialista.'),
+    ),
     controls,
-    el('div', 'team-columns', el('div', '', el('h2', '', 'Especialistas'), list), demo),
+    el('div', 'team-columns', el('div', '', el('h2', '', t('Especialistas')), list), demo),
     el(
       'p',
       'footnote',
-      'Nexo compara la tarea con la capacidad estimada de los modelos. A partir de cinco llamadas por agente y modelo en 30 días tiene en cuenta los errores y la duración. Con tres valoraciones también usa tus votos.',
+      t(
+        'Nexo compara la tarea con la capacidad estimada de los modelos. A partir de cinco llamadas por agente y modelo en 30 días tiene en cuenta los errores y la duración. Con tres valoraciones también usa tus votos.',
+      ),
     ),
   )
   $('#agents').replaceChildren(page)

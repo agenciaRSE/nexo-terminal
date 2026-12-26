@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { Terminal, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -174,7 +175,7 @@ export class Pane {
     this.heading.append(
       icon(SquareTerminal, 15),
       this.caption,
-      ib(X, 'Cerrar panel', () => actions.close()),
+      ib(X, t('Cerrar panel'), () => actions.close()),
     )
     this.refreshTitle()
     this.root.append(this.heading)
@@ -212,7 +213,7 @@ export class Pane {
     this.refreshTitle()
   }
   get agent() {
-    return this.client?.provider ? providers[this.client.provider] : 'El agente'
+    return this.client?.provider ? providers[this.client.provider] : t('El agente')
   }
   setActivity(reported: Activity, ended: { status: Status; delivered: boolean }[]) {
     if (this.ended || this.disposed) return
@@ -351,7 +352,7 @@ export class Pane {
         if (text)
           void navigator.clipboard
             .writeText(text)
-            .catch(() => note('No se pudo copiar la selección. Usa Ctrl + C.'))
+            .catch(() => note(t('No se pudo copiar la selección. Usa Ctrl + C.')))
       },
       options,
     )
@@ -365,7 +366,9 @@ export class Pane {
       void invoke('open_terminal_link', { url }).catch(note)
     })
     term.open(this.host)
-    term.element?.querySelector('textarea')?.setAttribute('aria-label', 'Entrada de ' + this.shell.name)
+    term.element
+      ?.querySelector('textarea')
+      ?.setAttribute('aria-label', t('Entrada de ') + this.shell.name)
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown' || !this.ready || this.ended) return true
       const data = this.words.key(event, this.editor)
@@ -437,7 +440,7 @@ export class Pane {
     this.observer.observe(this.host)
     window.addEventListener('resize', () => this.scheduleFit(), { signal: this.selection.signal })
     this.configureRenderer()
-    void this.start().catch((e) => this.end(String(e)))
+    void this.start().catch((e) => this.end(tr(e)))
   }
   private async configureRenderer() {
     if (this.state.prefs.renderer !== 'auto') return
@@ -484,13 +487,13 @@ export class Pane {
         if (data instanceof Uint8Array) {
           this.term.write(data, () => this.ack(data.length))
         } else if (!data) {
-          fault('message', 'formato inesperado')
+          fault('message', t('formato inesperado'))
         } else if ('exit' in data) {
-          this.end('Sesión finalizada · código ' + data.exit)
+          this.end(t('Sesión finalizada · código {0}', data.exit))
           void invoke('terminal_close', { id: this.id })
         } else {
-          fault('message', `bloque perdido · ${data.lost} bytes`)
-          this.term.write('\r\n[Nexo: falta parte de la salida]\r\n', () => this.ack(data.lost))
+          fault('message', t('bloque perdido · {0} bytes', data.lost))
+          this.term.write(t('\r\n[Nexo: falta parte de la salida]\r\n'), () => this.ack(data.lost))
         }
       },
       () => !this.disposed,
@@ -529,7 +532,7 @@ export class Pane {
       this.scheduleFit()
       this.actions.update()
     } catch (e) {
-      this.end(String(e))
+      this.end(tr(e))
     }
   }
   private ack(bytes: number) {
@@ -564,7 +567,7 @@ export class Pane {
         const budget = 32768 - new TextEncoder().encode(block.command).length - 64
         const sample = readRows((i) => buf.getLine(i), first, marker.line - 1, Math.max(0, budget))
         partial = lost || sample.partial
-        output = partial && sample.text ? '[Salida parcial]\n' + sample.text : sample.text
+        output = partial && sample.text ? t('[Salida parcial]\n{0}', sample.text) : sample.text
       }
       this.blocks.unshift({ ...block, cwd: this.cwd, output, partial, marker: previous })
       if (this.blocks.length > 80) this.blocks.pop()?.marker?.dispose()
@@ -578,7 +581,7 @@ export class Pane {
         deco?.onRender((node) => {
           node.classList.add('command-mark')
           node.dataset.error = String(block.error)
-          node.title = (block.error ? 'Error' : 'Completado') + ' · ' + formatTime(block.duration)
+          node.title = (block.error ? 'Error' : t('Completado')) + ' · ' + formatTime(block.duration)
         })
       }
       this.intro?.remove()
@@ -610,7 +613,7 @@ export class Pane {
       buf.viewportY + this.term.rows - 1,
       32736,
     )
-    return sample.partial ? '[Salida parcial]\n' + sample.text : sample.text
+    return sample.partial ? t('[Salida parcial]\n{0}', sample.text) : sample.text
   }
   end(message: string) {
     if (this.ended || this.disposed) return
@@ -623,7 +626,7 @@ export class Pane {
         'session-end',
         icon(CircleAlert, 16),
         el('span', '', message),
-        button('Reabrir', this.actions.again, 'secondary', RotateCcw),
+        button(t('Reabrir'), this.actions.again, 'secondary', RotateCcw),
       ),
     )
     this.actions.update()
@@ -667,16 +670,18 @@ export class Pane {
   async paste(text: string) {
     if (!text || this.ended || this.disposed || this.reviewingPaste) return
     if (text.length > 512000) {
-      note('Divide el texto en partes de menos de 512.000 caracteres.')
+      note(t('Divide el texto en partes de menos de 512.000 caracteres.'))
       return
     }
     if (hasBreaks(text)) {
       this.reviewingPaste = true
       try {
         const ok = await confirmDialog(
-          'Revisar antes de pegar',
-          'Este texto contiene saltos de línea o caracteres de control que podrían ejecutar comandos en la sesión.',
-          'Pegar texto',
+          t('Revisar antes de pegar'),
+          t(
+            'Este texto contiene saltos de línea o caracteres de control que podrían ejecutar comandos en la sesión.',
+          ),
+          t('Pegar texto'),
           text,
           true,
           'action',
@@ -695,8 +700,8 @@ export class Pane {
     if (!key) {
       note(
         this.client?.provider
-          ? providers[this.client.provider] + ' no admite pegar imágenes en la terminal.'
-          : 'El portapapeles tiene una imagen. Abre un agente en esta sesión para pegarla.',
+          ? t('{0} no admite pegar imágenes en la terminal.', providers[this.client.provider])
+          : t('El portapapeles tiene una imagen. Abre un agente en esta sesión para pegarla.'),
       )
       return
     }
@@ -706,7 +711,7 @@ export class Pane {
   insert(text: string) {
     const line = safeCommand(text)
     if (!line || !this.ready || this.ended)
-      return note('Solo se puede insertar una línea en una sesión abierta.')
+      return note(t('Solo se puede insertar una línea en una sesión abierta.'))
     this.term.focus()
     this.term.paste(line)
   }

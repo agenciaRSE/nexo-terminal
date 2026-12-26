@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { ArrowUp, Check, Folder, FolderPlus, HardDrive, Search } from 'lucide'
 import { button, el, ib, icon, modal, note, waiting } from './dom.ts'
@@ -27,18 +28,18 @@ export function browseFolders(
     input.autocomplete = 'off'
     return input
   }
-  const path = field('Ruta de la carpeta')
-  const query = field('Filtrar carpetas')
-  query.placeholder = 'Filtrar…'
-  const name = field('Nombre de la carpeta nueva')
-  name.placeholder = 'Nombre de la carpeta nueva'
+  const path = field(t('Ruta de la carpeta'))
+  const query = field(t('Filtrar carpetas'))
+  query.placeholder = t('Filtrar…')
+  const name = field(t('Nombre de la carpeta nueva'))
+  name.placeholder = t('Nombre de la carpeta nueva')
   const list = el('div', 'results')
   const problem = el('p', 'project-problem')
   problem.setAttribute('role', 'alert')
-  const up = ib(ArrowUp, 'Subir un nivel', () => go(shown.parent ?? ''))
+  const up = ib(ArrowUp, t('Subir un nivel'), () => go(shown.parent ?? ''))
   const accept = button(action, () => finish(), 'primary', Check)
-  const make = button('Nueva carpeta', () => naming(!!creator.hidden), 'secondary', FolderPlus)
-  const creator = el('form', 'browser-new', name, el('button', 'secondary', 'Crear'))
+  const make = button(t('Nueva carpeta'), () => naming(!!creator.hidden), 'secondary', FolderPlus)
+  const creator = el('form', 'browser-new', name, el('button', 'secondary', t('Crear')))
   creator.hidden = true
   const naming = (on: boolean) => {
     creator.hidden = !on
@@ -65,7 +66,11 @@ export function browseFolders(
     list.replaceChildren(...rows)
     if (!rows.length)
       list.append(
-        el('p', 'muted', query.value.trim() ? 'Ninguna carpeta coincide.' : 'No hay carpetas dentro.'),
+        el(
+          'p',
+          'muted',
+          query.value.trim() ? t('Ninguna carpeta coincide.') : t('No hay carpetas dentro.'),
+        ),
       )
     highlight()
   }
@@ -90,7 +95,7 @@ export function browseFolders(
       query.focus()
       return true
     } catch (e) {
-      if (mine === turn && dialog.open) problem.textContent = String(e)
+      if (mine === turn && dialog.open) problem.textContent = tr(e)
       return false
     }
   }
@@ -138,9 +143,9 @@ export function browseFolders(
         (message) => shown.path === parent && (problem.textContent = message),
       )
       if (dialog.open && shown.path === parent) await go(created)
-      else note('Se ha creado ' + created)
+      else note(t('Se ha creado {0}', created))
     } catch (error) {
-      if (dialog.open) problem.textContent = String(error)
+      if (dialog.open) problem.textContent = tr(error)
       else note(error)
     }
   }
@@ -158,7 +163,7 @@ export function browseFolders(
       'div',
       'dialog-actions browser-actions',
       make,
-      button('Cancelar', () => dialog.close(), 'secondary'),
+      button(t('Cancelar'), () => dialog.close(), 'secondary'),
       accept,
     ),
   )

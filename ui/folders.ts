@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { CornerDownLeft, Folder, FolderOpen, FolderPlus, History, Plus, X } from 'lucide'
 import { button, el, ib, icon, keycap, modal, note } from './dom.ts'
@@ -19,7 +20,7 @@ export class Folders {
     try {
       localStorage.setItem(STORE, JSON.stringify(list))
     } catch {
-      note('No se pudieron guardar las carpetas recientes.')
+      note(t('No se pudieron guardar las carpetas recientes.'))
     }
   }
   // Sessions start in the home folder, so it would always be there.
@@ -38,10 +39,10 @@ export class Folders {
     pick: () => void,
     create: () => void,
   ) {
-    const { dialog, body } = modal('Carpetas recientes', 'palette folders')
+    const { dialog, body } = modal(t('Carpetas recientes'), 'palette folders')
     const query = el('input')
-    query.setAttribute('aria-label', 'Buscar en las carpetas recientes')
-    query.placeholder = 'Buscar una carpeta reciente…'
+    query.setAttribute('aria-label', t('Buscar en las carpetas recientes'))
+    query.placeholder = t('Buscar una carpeta reciente…')
     query.spellcheck = false
     const list = el('div', 'results')
     const problem = el('p', 'folder-problem')
@@ -66,7 +67,7 @@ export class Folders {
           return
         }
         // It may be on a drive that is not connected now, so it stays listed.
-        problem.textContent = 'No se encuentra ' + path
+        problem.textContent = t('No se encuentra {0}', path)
         problem.hidden = false
       } finally {
         checking = false
@@ -95,8 +96,8 @@ export class Folders {
         dialog.close()
         create()
       }
-      const fresh = button('Nuevo proyecto…', project, 'palette-row folder-browse', FolderPlus)
-      const browse = button('Elegir otra carpeta…', other, 'palette-row folder-browse', FolderOpen)
+      const fresh = button(t('Nuevo proyecto…'), project, 'palette-row folder-browse', FolderPlus)
+      const browse = button(t('Elegir otra carpeta…'), other, 'palette-row folder-browse', FolderOpen)
       // Above the list, which can be long.
       const actions = [track(fresh, project), track(browse, other)]
       if (restart) selected = found.length ? actions.length : 0
@@ -108,8 +109,8 @@ export class Folders {
           'div',
           'palette-row folder-row',
           main,
-          here && ib(Plus, 'Abrir ' + leaf + ' en una pestaña nueva', () => choose(path, true)),
-          ib(X, 'Quitar ' + leaf + ' de la lista', () => {
+          here && ib(Plus, t('Abrir {0} en una pestaña nueva', leaf), () => choose(path, true)),
+          ib(X, t('Quitar {0} de la lista', leaf), () => {
             this.forget(path)
             draw()
             query.focus()
@@ -123,8 +124,8 @@ export class Folders {
             'p',
             'muted',
             query.value.trim()
-              ? 'Ninguna carpeta reciente coincide con la búsqueda.'
-              : 'No hay más carpetas recientes.',
+              ? t('Ninguna carpeta reciente coincide con la búsqueda.')
+              : t('No hay más carpetas recientes.'),
           ),
         )
       list.replaceChildren(...actions, ...items)
@@ -147,10 +148,10 @@ export class Folders {
     }
     const hint = here
       ? [
-          el('span', '', icon(CornerDownLeft, 13), 'Cambiar en esta pestaña'),
-          el('span', '', keycap('Ctrl ↵'), 'Pestaña nueva'),
+          el('span', '', icon(CornerDownLeft, 13), t('Cambiar en esta pestaña')),
+          el('span', '', keycap('Ctrl ↵'), t('Pestaña nueva')),
         ]
-      : [el('span', '', icon(CornerDownLeft, 13), 'Abrir en una pestaña nueva')]
+      : [el('span', '', icon(CornerDownLeft, 13), t('Abrir en una pestaña nueva'))]
     body.append(
       el('div', 'palette-field', icon(History, 18), query),
       list,

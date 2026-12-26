@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import {
   ArrowUp,
@@ -39,11 +40,11 @@ export class Assistant {
   private transcript: Exchange[] = []
   private attachment = ''
   private attachRow = el('div', 'attachment')
-  private attach = ib(Paperclip, 'Adjuntar contexto', () => this.editAttachment())
-  private send = ib(ArrowUp, 'Enviar · Intro', () => this.submit(), 'send')
+  private attach = ib(Paperclip, t('Adjuntar contexto'), () => this.editAttachment())
+  private send = ib(ArrowUp, t('Enviar · Intro'), () => this.submit(), 'send')
   private routeLine = el('div', 'route-line')
   private picker = button('', () => this.options(), 'picker')
-  private start = ib(Plus, 'Nueva conversación', () => this.clear())
+  private start = ib(Plus, t('Nueva conversación'), () => this.clear())
   private choice: Choice = { agent: null, model: null, review: false }
   private current?: Plan
   private previousDestinations: string[] = []
@@ -66,18 +67,18 @@ export class Assistant {
       'div',
       'assistant-head',
       icon(Sparkles, 17),
-      el('strong', '', 'Asistente'),
+      el('strong', '', t('Asistente')),
       el('span', 'spacer'),
       this.start,
-      ib(PanelRightClose, 'Cerrar asistente', () => this.show(false)),
+      ib(PanelRightClose, t('Cerrar asistente'), () => this.show(false)),
     )
     this.prompt.rows = 2
     this.prompt.maxLength = 16384
-    this.prompt.placeholder = 'Escribe una tarea o pregunta…'
-    this.prompt.setAttribute('aria-label', 'Tarea para el asistente')
+    this.prompt.placeholder = t('Escribe una tarea o pregunta…')
+    this.prompt.setAttribute('aria-label', t('Tarea para el asistente'))
     this.prompt.setAttribute(
       'aria-description',
-      'Usa las flechas arriba y abajo para recuperar mensajes enviados y volver al borrador.',
+      t('Usa las flechas arriba y abajo para recuperar mensajes enviados y volver al borrador.'),
     )
     this.prompt.oninput = () => {
       this.resize()
@@ -103,7 +104,7 @@ export class Assistant {
       }
     }
     this.thread.setAttribute('role', 'region')
-    this.thread.setAttribute('aria-label', 'Conversación actual')
+    this.thread.setAttribute('aria-label', t('Conversación actual'))
     this.thread.tabIndex = 0
     this.thread.onscroll = () => {
       this.autoScroll = this.thread.scrollHeight - this.thread.scrollTop - this.thread.clientHeight < 80
@@ -139,16 +140,20 @@ export class Assistant {
   }
   private empty() {
     const items: [typeof Terminal, string, string][] = [
-      [FolderSearch, 'Encontrar archivos grandes', roles.shell.example],
+      [FolderSearch, t('Encontrar archivos grandes'), roles.shell.example],
       [
         GitBranch,
-        'Preparar un commit',
-        '¿Cómo reviso los cambios de Git y preparo un commit sin incluir archivos nuevos por accidente?',
+        t('Preparar un commit'),
+        t(
+          '¿Cómo reviso los cambios de Git y preparo un commit sin incluir archivos nuevos por accidente?',
+        ),
       ],
       [
         FileCode2,
-        'Crear un script de PowerShell',
-        'Escribe un script de PowerShell que resuma los tipos de archivo y su tamaño en la carpeta actual.',
+        t('Crear un script de PowerShell'),
+        t(
+          'Escribe un script de PowerShell que resuma los tipos de archivo y su tamaño en la carpeta actual.',
+        ),
       ],
     ]
     const examples = el('div', 'examples')
@@ -161,15 +166,15 @@ export class Assistant {
       'div',
       'ask-empty',
       el('div', 'assistant-glyph', icon(Route, 23)),
-      el('h2', '', '¿En qué trabajamos?'),
+      el('h2', '', t('¿En qué trabajamos?')),
       el(
         'p',
         '',
-        'Describe la tarea y Nexo elegirá el agente y el modelo. Puedes cambiarlos antes de enviar.',
+        t('Describe la tarea y Nexo elegirá el agente y el modelo. Puedes cambiarlos antes de enviar.'),
       ),
       examples,
     )
-    const directory = button('Ver los 5 agentes', () => this.state.show('agents'), 'agent-link')
+    const directory = button(t('Ver los 5 agentes'), () => this.state.show('agents'), 'agent-link')
     directory.prepend(
       el(
         'span',
@@ -200,7 +205,7 @@ export class Assistant {
     else this.workspace.focus()
   }
   fill(text: string, agent: Agent | null = null) {
-    if (this.busy) return note('Espera a que termine el agente.')
+    if (this.busy) return note(t('Espera a que termine el agente.'))
     this.choice.agent = agent
     this.state.show('terminal')
     this.show()
@@ -211,7 +216,7 @@ export class Assistant {
     this.prompt.focus()
   }
   editAttachment(value = this.attachment, diagnose = false) {
-    if (this.busy) return note('Espera a que termine el agente.')
+    if (this.busy) return note(t('Espera a que termine el agente.'))
     this.state.show('terminal')
     this.show()
     attachDialog(
@@ -223,8 +228,9 @@ export class Assistant {
           this.choice.agent = 'debug'
           if (!this.prompt.value.trim()) {
             this.prompts.reset()
-            this.prompt.value =
-              'Diagnostica el fallo del comando adjunto y propón una forma de comprobar la solución.'
+            this.prompt.value = t(
+              'Diagnostica el fallo del comando adjunto y propón una forma de comprobar la solución.',
+            )
           }
         }
         this.resize()
@@ -259,32 +265,32 @@ export class Assistant {
     const chosen = this.state.data.models.find((m) => m.key === this.choice.model && !m.unavailable)
     const missing = this.choice.model && !chosen
     const mode = missing
-      ? 'Modelo no disponible'
+      ? t('Modelo no disponible')
       : agent
         ? roles[agent].name
         : chosen
           ? modelLabel(chosen)
-          : 'Automático'
+          : t('Automático')
     this.picker.replaceChildren(
       agent ? roleIcon(agent) : icon(Route, 15),
       el('span', 'ellipsis', mode),
       icon(ChevronDown, 14),
     )
     this.picker.title = missing
-      ? 'No disponible · ' + this.choice.model
-      : 'Agente y modelo · ' + strategies[this.state.prefs.strategy].label
-    this.picker.setAttribute('aria-label', 'Elegir agente, modelo y revisión')
+      ? t('No disponible · {0}', this.choice.model)
+      : t('Agente y modelo · {0}', strategies[this.state.prefs.strategy].label)
+    this.picker.setAttribute('aria-label', t('Elegir agente, modelo y revisión'))
     if (review) this.picker.append(icon(CheckCheck, 15))
     this.attachRow.hidden = !this.attachment
     if (this.attachment)
       this.attachRow.replaceChildren(
         button(
-          'Contexto · ' + this.attachment.length + ' caracteres',
+          t('Contexto · {0} caracteres', this.attachment.length),
           () => this.editAttachment(),
           'mini',
           Paperclip,
         ),
-        ib(X, 'Quitar adjunto', () => {
+        ib(X, t('Quitar adjunto'), () => {
           this.attachment = ''
           this.changed()
         }),
@@ -302,7 +308,7 @@ export class Assistant {
       )
     this.send.disabled = (!this.busy && (!this.prompt.value.trim() || !!missing)) || this.checking
     this.send.classList.toggle('stopping', this.running !== undefined)
-    const label = this.running !== undefined ? 'Detener respuesta' : 'Enviar · Intro'
+    const label = this.running !== undefined ? t('Detener respuesta') : t('Enviar · Intro')
     this.send.title = label
     this.send.setAttribute('aria-label', label)
     this.send.replaceChildren(icon(this.running !== undefined ? Square : ArrowUp, 18))
@@ -313,7 +319,7 @@ export class Assistant {
     const allowed = this.state.prefs.provider
     if (pinned && allowed && !pinned.startsWith(allowed + ':')) {
       this.choice.model = null
-      note('Se ha restablecido el modelo automático para el proveedor elegido.')
+      note(t('Se ha restablecido el modelo automático para el proveedor elegido.'))
     }
     this.redraw()
     const seq = ++this.sequence
@@ -331,14 +337,14 @@ export class Assistant {
               'privacy',
               icon(Paperclip, 13),
               this.transcript.length
-                ? 'Se incluyen los turnos recientes del chat.'
-                : 'La salida de la terminal solo se envía si la adjuntas.',
+                ? t('Se incluyen los turnos recientes del chat.')
+                : t('La salida de la terminal solo se envía si la adjuntas.'),
             )
-          : button('Configurar proveedores', () => this.state.show('settings'), 'mini', ArrowUpRight),
+          : button(t('Configurar proveedores'), () => this.state.show('settings'), 'mini', ArrowUpRight),
       )
       return
     }
-    this.routeLine.replaceChildren(el('span', 'muted', 'Seleccionando agente…'))
+    this.routeLine.replaceChildren(el('span', 'muted', t('Seleccionando agente…')))
     this.pending = window.setTimeout(async () => {
       try {
         const plan = await invoke<Plan>('preview', { request: req })
@@ -346,7 +352,7 @@ export class Assistant {
         this.current = plan
         this.drawPlan(plan)
       } catch (e) {
-        if (seq === this.sequence) this.routeLine.replaceChildren(el('span', 'warn', String(e)))
+        if (seq === this.sequence) this.routeLine.replaceChildren(el('span', 'warn', tr(e)))
       }
     }, 125)
   }
@@ -361,7 +367,7 @@ export class Assistant {
           icon(ChevronRight, 13),
           el('span', 'ellipsis', modelLabel(s.model)),
         )
-        row.title = plan.reason + '. ' + s.reason + '.'
+        row.title = tr(plan.reason) + '. ' + tr(s.reason) + '.'
         return row
       }),
     )
@@ -394,12 +400,12 @@ export class Assistant {
           .join(' → ')
         const detail = [
           prompt,
-          transferring ? 'Se incluirán turnos recientes de esta conversación en otro proveedor.' : '',
-          request.review ? 'La segunda llamada incluye el borrador del primer agente.' : '',
+          transferring ? t('Se incluirán turnos recientes de esta conversación en otro proveedor.') : '',
+          request.review ? t('La segunda llamada incluye el borrador del primer agente.') : '',
         ]
           .filter(Boolean)
           .join('\n')
-        if (!(await confirmDialog('Confirmar el envío', detail, 'Enviar tarea'))) return
+        if (!(await confirmDialog(t('Confirmar el envío'), detail, t('Enviar tarea')))) return
       }
       this.previousDestinations = providers
       this.checking = false
@@ -420,7 +426,7 @@ export class Assistant {
     this.prompts.remember(request.prompt)
     this.thread.querySelector('.ask-empty')?.remove()
     const question = el('div', 'question', limitUtf8(request.prompt, 16384))
-    if (request.context) question.append(el('small', '', icon(Paperclip, 13), 'Contexto adjunto'))
+    if (request.context) question.append(el('small', '', icon(Paperclip, 13), t('Contexto adjunto')))
     this.thread.append(question)
     this.autoScroll = true
     const reload = () => {
@@ -442,14 +448,14 @@ export class Assistant {
           () => this.bottom(),
           (s) => {
             if (small.matches) this.show(false)
-            if (!this.workspace.active) return note('Abre una sesión de terminal.')
+            if (!this.workspace.active) return note(t('Abre una sesión de terminal.'))
             this.workspace.active.insert(s)
           },
           event.index > 0,
         )
         this.thread.append(message.root)
       } else if (event.kind === 'text') message?.append(event.delta)
-      else if (event.kind === 'progress') message?.progress(event.message)
+      else if (event.kind === 'progress') message?.progress(tr(event.message))
       else if (event.kind === 'notice') note(event.message)
       else if (event.kind === 'finish') {
         message?.finish(event, () => {
@@ -476,9 +482,9 @@ export class Assistant {
           ...this.transcript,
           { question: request.prompt, answer: message.text },
         ])
-      } else this.thread.append(button('Recuperar tarea', reload, 'retry'))
+      } else this.thread.append(button(t('Recuperar tarea'), reload, 'retry'))
     } catch (e) {
-      this.thread.append(el('p', 'inline-error', String(e)), button('Recuperar tarea', reload, 'retry'))
+      this.thread.append(el('p', 'inline-error', tr(e)), button(t('Recuperar tarea'), reload, 'retry'))
     }
     while (this.thread.childElementCount > 55) this.thread.firstElementChild?.remove()
     this.bottom()
@@ -486,9 +492,11 @@ export class Assistant {
   private async clear() {
     if (
       !(await confirmDialog(
-        'Nueva conversación',
-        'Se descartarán los mensajes y volverás a la asignación automática. Se conservarán el proveedor permitido y las métricas.',
-        'Empezar de nuevo',
+        t('Nueva conversación'),
+        t(
+          'Se descartarán los mensajes y volverás a la asignación automática. Se conservarán el proveedor permitido y las métricas.',
+        ),
+        t('Empezar de nuevo'),
       ))
     )
       return

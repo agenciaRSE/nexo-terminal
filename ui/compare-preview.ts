@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { Globe, Monitor, RotateCw, Smartphone } from 'lucide'
 import { button, el, ib, modal, note } from './dom.ts'
@@ -6,8 +7,8 @@ import type { ProjectFile } from './types.ts'
 
 export type Device = 'desktop' | 'mobile'
 export const devices = [
-  ['desktop', 'Escritorio', Monitor],
-  ['mobile', 'Móvil', Smartphone],
+  ['desktop', t('Escritorio'), Monitor],
+  ['mobile', t('Móvil'), Smartphone],
 ] as const
 
 // Each load gets a new address, because the host only identifies the session.
@@ -88,12 +89,12 @@ export function segmented<T extends string>(
 /** Shows one version at full size and switches between them in the same place. */
 export function zoom(cards: ResultCard[], first: ResultCard, path: string, size: Device) {
   const shown = cards.filter((card) => card.pages.length)
-  const { dialog, body } = modal('Vista previa', 'compare-zoom')
+  const { dialog, body } = modal(t('Vista previa'), 'compare-zoom')
   let card = first
   let stage: Stage
   const holder = el('div', 'zoom-stage')
   const name = el('span', 'ellipsis muted')
-  const open = ib(Globe, 'Abrir en el navegador', () => card.browse(path))
+  const open = ib(Globe, t('Abrir en el navegador'), () => card.browse(path))
   const draw = () => {
     stage = card.stage(path, size)
     name.textContent = card.name
@@ -106,7 +107,7 @@ export function zoom(cards: ResultCard[], first: ResultCard, path: string, size:
       'compare-view',
       shown.length > 1 &&
         segmented(
-          'Versión',
+          t('Versión'),
           shown.map((c) => [c.letter, c.letter] as const),
           first.letter,
           (letter) => {
@@ -114,12 +115,12 @@ export function zoom(cards: ResultCard[], first: ResultCard, path: string, size:
             draw()
           },
         ),
-      segmented('Pantalla', devices, size, (value) => {
+      segmented(t('Pantalla'), devices, size, (value) => {
         size = value
         stage.resize(value)
       }),
       name,
-      ib(RotateCw, 'Recargar', () => stage.load()),
+      ib(RotateCw, t('Recargar'), () => stage.load()),
       open,
     ),
     holder,

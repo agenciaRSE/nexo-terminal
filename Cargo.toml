@@ -3,7 +3,7 @@ members = ["puente"]
 
 [package]
 name = "nexo-terminal"
-version = "0.25.2"
+version = "0.26.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Terminal de Windows con agentes especializados y analíticas locales"

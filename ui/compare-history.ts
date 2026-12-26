@@ -1,10 +1,11 @@
+import { locale, t } from './i18n.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronDown, FolderOpen, Trash2 } from 'lucide'
 import { button, confirmDialog, el, ib, note } from './dom.ts'
 import { modelName } from './meta.ts'
 
 type Entry = { id: string; title: string; created: number; versions: string[] }
-const date = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** Comparisons saved on this computer, the most recent first. */
 export class CompareHistory {
@@ -33,24 +34,24 @@ export class CompareHistory {
         el('strong', 'ellipsis', title.split('\n')[0]),
         el('small', 'ellipsis', date.format(created) + (models && ' · ' + models)),
       )
-      item.title = 'Abrir comparación'
-      const remove = ib(Trash2, 'Borrar comparación', () => this.remove(id, title))
+      item.title = t('Abrir comparación')
+      const remove = ib(Trash2, t('Borrar comparación'), () => this.remove(id, title))
       remove.disabled = id === this.current()
       list.append(
         el(
           'div',
           'history-row',
           item,
-          ib(FolderOpen, 'Abrir carpeta', () => invoke('open_saved', { id })),
+          ib(FolderOpen, t('Abrir carpeta'), () => invoke('open_saved', { id })),
           remove,
         ),
       )
     }
-    this.root.replaceChildren(el('h2', '', 'Comparaciones guardadas'), list)
+    this.root.replaceChildren(el('h2', '', t('Comparaciones guardadas')), list)
     if (entries.length > this.limit)
       this.root.append(
         button(
-          'Ver más',
+          t('Ver más'),
           () => {
             this.limit += 20
             return this.refresh()
@@ -63,9 +64,11 @@ export class CompareHistory {
   private async remove(id: string, title: string) {
     if (
       !(await confirmDialog(
-        'Borrar comparación',
-        'Se borrará su carpeta con todas las versiones, incluidos los archivos que hayas añadido. Esta acción es irreversible.',
-        'Borrar',
+        t('Borrar comparación'),
+        t(
+          'Se borrará su carpeta con todas las versiones, incluidos los archivos que hayas añadido. Esta acción es irreversible.',
+        ),
+        t('Borrar'),
         title,
         true,
       ))
