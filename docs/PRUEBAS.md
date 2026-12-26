@@ -1,5 +1,12 @@
 # Pruebas de Nexo
 
+## Muse Glimmer 1.5 y carpeta IA en la versión 0.26.1 · 26 de diciembre de 2026
+
+1. Con `dflash-Muse-Glimmer-1.5-30B-….gguf` en la carpeta del modelo, el catálogo muestra solo Muse y el servidor temporal recibe `-md` y `--spec-type draft-dflash2`. Si no arranca así, se vuelve a cargar sin el acelerador.
+2. Los modelos de `~/IA/Modelos` aparecen en Locales. Sin `llama-server.exe` en el `PATH`, se usa el de `~/IA/llama.cpp` antes que el de DevIA.
+
+Inferencia real en ARM64 con Muse Glimmer 1.5, NemoChonk Nano y Qwen4 mediante `catalog --check-gguf`. Muse no atiende a `enable_thinking` y con su esfuerzo predeterminado gastó 3.652 tokens en una suma. Con `--reasoning-effort low` fueron 191. La carga sin acelerador tras un fallo no se probó con un motor antiguo.
+
 ## Interfaz en inglés en la versión 0.26.0 · 26 de diciembre de 2026
 
 1. Con Windows en español la interfaz sale en español. En inglés o en cualquier otro idioma, en inglés.

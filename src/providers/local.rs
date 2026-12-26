@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    process::Command,
+    process::{Child, Command},
     time::{sleep, timeout},
 };
 
@@ -47,6 +47,7 @@ fn roots() -> Vec<PathBuf> {
     for sub in [
         "Models",
         "Modelos",
+        "IA/Modelos",
         ".lmstudio/models",
         ".cache/lm-studio/models",
         "Documents/DevIA/Modelos",
@@ -90,6 +91,10 @@ fn children(root: &Path) -> impl Iterator<Item = PathBuf> {
 fn engine() -> Option<PathBuf> {
     if let Some(exe) = paths::program("llama-server.exe") {
         return Some(exe);
+    }
+    let own = paths::home().join("IA/llama.cpp/llama-server.exe");
+    if own.is_file() {
+        return Some(own);
     }
     // DevIA records the active llama.cpp build in b<build>/server.txt.
     // Only accept its own local server, never a command or a model-side exe.
@@ -170,7 +175,9 @@ fn weight_name(path: &Path) -> Option<String> {
     }
     let id = name.replace(' ', "-");
     let lower = id.to_ascii_lowercase();
+    // A DFlash file only drafts tokens for the model beside it.
     (id.len() <= 150
+        && !lower.starts_with("dflash-")
         && clients::text_model(&id)
         && !["lora", "adapter", "projector", "clip-", "-imatrix"]
             .iter()
@@ -230,6 +237,28 @@ fn size_tier(id: &str) -> Tier {
         }
     }
     clients::tier(id)
+}
+
+/// The DFlash companion of Muse Glimmer 1.5, in the same folder and with any
+/// quantization. It proposes tokens that the main model accepts or discards.
+pub(super) fn draft(file: &Path) -> Option<PathBuf> {
+    let model = file.file_stem()?.to_str()?.to_ascii_lowercase();
+    if !model.starts_with("muse-glimmer-1.5-") {
+        return None;
+    }
+    children(file.parent()?)
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case("gguf"))
+                && path.file_stem().and_then(|s| s.to_str()).is_some_and(|s| {
+                    s.to_ascii_lowercase()
+                        .strip_prefix("dflash-")
+                        .and_then(|s| s.rsplit_once('-'))
+                        .is_some_and(|(base, _)| model.starts_with(&format!("{base}-")))
+                })
+                && gguf(path)
+        })
+        .min()
 }
 
 type List = Vec<(Model, Option<Target>)>;
@@ -377,12 +406,33 @@ impl Target {
 
 // One private, temporary llama.cpp server per turn. No listening service or
 // model load during discovery. Dropping this future closes the Windows job.
+struct Engine {
+    child: Child,
+    #[cfg(windows)]
+    _job: std::os::windows::io::OwnedHandle,
+    port: u16,
+    key: String,
+    alias: String,
+}
+
 async fn generate(
     engine: &Path,
     file: &Path,
     prompt: &str,
     send: &mut impl FnMut(&str),
 ) -> Result<Answer> {
+    let draft = draft(file);
+    let mut server = match start(engine, file, draft.as_deref()).await {
+        // An older llama.cpp or a tight memory budget can reject the draft.
+        Err(_) if draft.is_some() => start(engine, file, None).await?,
+        started => started?,
+    };
+    let result = chat(server.port, &server.alias, Some(&server.key), prompt, send).await;
+    let _ = server.child.kill().await;
+    result
+}
+
+async fn start(engine: &Path, file: &Path, draft: Option<&Path>) -> Result<Engine> {
     let name = weight_name(file)
         .context("Falta el GGUF o una de sus partes. Vuelve a detectar los modelos.")?;
     let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
@@ -443,6 +493,17 @@ async fn generate(
             "per_layer_token_embd=CPU",
         ]);
     }
+    // This family ignores enable_thinking and defaults to its highest effort,
+    // which can use up the whole answer before writing it.
+    if name.to_ascii_lowercase().starts_with("muse-glimmer-1.5-") {
+        command.args(["--reasoning-effort", "low"]);
+    }
+    if let Some(draft) = draft {
+        command
+            .arg("-md")
+            .arg(draft)
+            .args(["--spec-type", "draft-dflash2"]);
+    }
     #[cfg(windows)]
     command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     let mut child = command
@@ -466,7 +527,12 @@ async fn generate(
     })
     .await
     .context("llama.cpp tardó más de cuatro minutos en cargar el modelo.")??;
-    let result = chat(port, &alias, Some(&key), prompt, send).await;
-    let _ = child.kill().await;
-    result
+    Ok(Engine {
+        child,
+        #[cfg(windows)]
+        _job,
+        port,
+        key,
+        alias,
+    })
 }

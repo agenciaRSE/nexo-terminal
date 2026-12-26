@@ -156,6 +156,39 @@ fn local_files_require_a_real_gguf_and_all_shards_in_one_directory() {
 }
 
 #[test]
+fn a_dflash_file_is_paired_with_its_model_and_never_listed() {
+    use std::fs;
+    let dir = tempfile::tempdir().unwrap();
+    let mut bytes = vec![0u8; 100];
+    bytes[..4].copy_from_slice(b"GGUF");
+    bytes[4] = 3;
+    bytes[8] = 1;
+    bytes[16] = 1;
+    let put = |name: &str| {
+        let path = dir.path().join(name);
+        fs::write(&path, &bytes).unwrap();
+        path
+    };
+    let muse = put("Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf");
+    let other = put("Qwen4-35B-Q4_K_M.gguf");
+    assert_eq!(local::draft(&muse), None);
+    put("dflash-Qwen4-35B-Q4_K_M.gguf");
+    put("dflash-Muse-Glimmer-1.5-7B-Q4_K_M.gguf");
+    assert_eq!(local::draft(&muse), None);
+    let draft = put("dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf");
+    assert_eq!(local::draft(&muse), Some(draft));
+    assert_eq!(local::draft(&other), None);
+    let names: Vec<_> = local::weights(&[dir.path().to_owned()])
+        .into_iter()
+        .map(|w| w.0)
+        .collect();
+    assert_eq!(
+        names,
+        ["Muse-Glimmer-1.5-30B-UD-Q4_K_XL", "Qwen4-35B-Q4_K_M"]
+    );
+}
+
+#[test]
 fn new_providers_round_trip_and_can_be_pinned_in_a_comparison() {
     use crate::router::{Request, route};
     for id in [

@@ -32,7 +32,7 @@ Nexo Terminal {{VERSION}} para Windows {{ARCH}}
 
 Modelos locales
 
-Nexo busca los archivos GGUF de DevIA, LM Studio y las carpetas Models y Modelos de tu usuario. Puedes añadir rutas absolutas separadas por punto y coma en NEXO_GGUF_DIR y volver a abrir Nexo. Para utilizarlos necesitas llama-server.exe de llama.cpp en el PATH o el motor de DevIA. Cada archivo se carga solo al enviar la tarea. Los GGUF se procesan uno a uno para ahorrar memoria y el cronómetro excluye la espera en cola.
+Nexo busca los archivos GGUF de DevIA, LM Studio y las carpetas Models, Modelos e IA\Modelos de tu usuario. Puedes añadir rutas absolutas separadas por punto y coma en NEXO_GGUF_DIR y volver a abrir Nexo. Para utilizarlos necesitas llama-server.exe de llama.cpp en el PATH, en IA\llama.cpp de tu usuario o el motor de DevIA. Cada archivo se carga solo al enviar la tarea. Los GGUF se procesan uno a uno para ahorrar memoria y el cronómetro excluye la espera en cola.
 
 Locales también incluye servidores compatibles con la API de chat de OpenAI en este equipo. El puerto se indica junto al modelo. Puedes añadir puertos separados por comas en NEXO_LOCAL_PORTS. Comprueba si el servidor reenvía consultas a otros servicios. Ollama tiene su propio selector y usa el puerto 11434.
 

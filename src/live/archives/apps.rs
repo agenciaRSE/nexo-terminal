@@ -251,7 +251,7 @@ pub(super) fn devia(path: &Path) -> Result<Vec<Measurement>> {
         && let Some(line) = raw.lines().nth(4)
         && let Some((style, rest)) = line.split_once(" · ")
         && matches!(style, "Noche" | "Papel" | "Bosque" | "Cobalto")
-        && let Some(alias @ ("Qwen4" | "Qwen38" | "DeepSeek" | "Codigo" | "Rapido")) =
+        && let Some(alias @ ("Qwen4" | "Qwen38" | "Muse" | "DeepSeek" | "Codigo" | "Rapido")) =
             rest.split_whitespace().next()
     {
         name = Some(alias)
