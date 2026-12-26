@@ -1,6 +1,6 @@
 # Manual de Nexo Terminal
 
-Referencia completa de uso. Para una visión general, requisitos e instalación, consulta el [README](../README.md).
+Referencia completa de uso. Para una visión general, requisitos e instalación, consulta el [README](../README.es.md).
 
 ## Empezar
 

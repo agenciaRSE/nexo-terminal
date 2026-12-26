@@ -314,7 +314,7 @@ Se realizaron además dos consultas aritméticas reales desde el asistente de es
 
 ## Pruebas automatizadas
 
-Usa una consola de desarrollo con los requisitos del [README](../README.md). Desde la raíz del proyecto, ejecuta cada paso y comprueba su código de salida.
+Usa una consola de desarrollo con los requisitos del [README](../README.es.md). Desde la raíz del proyecto, ejecuta cada paso y comprueba su código de salida.
 
 ```powershell
 npm.cmd ci

@@ -1,93 +1,97 @@
 # Nexo Terminal
 
-Terminal de escritorio para Windows pensada para trabajar con agentes de IA. Abre Claude Code, Codex, Antigravity y otros clientes en pestañas, te avisa cuando terminan o esperan respuesta, compara modelos con la misma tarea y mide el uso en tu propio equipo.
+**English** · [Español](README.es.md)
 
-El motor está escrito en Rust y la interfaz en TypeScript sobre Tauri 2. La terminal funciona sin conexión, sin cuenta y sin telemetría, y se actualiza sola cuando se publica una versión. La interfaz está en español.
+A Windows desktop terminal built for working with AI agents. It opens Claude Code, Codex, Antigravity and other clients in tabs, tells you when they finish or are waiting for an answer, compares models on the same task and measures usage on your own computer.
 
-En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) contamos por qué dejamos Warp y cómo la hicimos ([in English](https://agenciarse.com/en/custom-software/nexo-terminal/)).
+The engine is written in Rust and the interface in TypeScript on Tauri 2. The terminal works offline, with no account and no telemetry, and it updates itself when a new version is published.
 
-![Terminal de Nexo con el asistente a la derecha](docs/capturas/terminal.png)
+> **The interface is in Spanish only for now.** This page gives the Spanish label in bold and its meaning in brackets wherever you need to find something on screen.
 
-## Índice
+At [agenciarse.com](https://agenciarse.com/en/custom-software/nexo-terminal/) we explain why we left Warp and how we built it.
 
-- [Qué hace](#qué-hace)
-- [Requisitos](#requisitos)
-- [Instalación](#instalación)
-- [Primeros pasos](#primeros-pasos)
-- [Proveedores compatibles](#proveedores-compatibles)
-- [Privacidad y seguridad](#privacidad-y-seguridad)
-- [Configuración avanzada](#configuración-avanzada)
-- [Arquitectura](#arquitectura)
-- [Desarrollo](#desarrollo)
-- [Limitaciones conocidas](#limitaciones-conocidas)
-- [Documentación](#documentación)
-- [Licencia](#licencia)
+![Nexo terminal with the assistant on the right](docs/capturas/terminal.png)
 
-## Qué hace
+## Contents
+
+- [What it does](#what-it-does)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Getting started](#getting-started)
+- [Supported providers](#supported-providers)
+- [Privacy and security](#privacy-and-security)
+- [Advanced configuration](#advanced-configuration)
+- [Architecture](#architecture)
+- [Development](#development)
+- [Known limitations](#known-limitations)
+- [Documentation](#documentation)
+- [License](#license)
+
+## What it does
 
 ### Terminal
 
-- **PowerShell, PowerShell 7, CMD, Git Bash y WSL**, con hasta 16 sesiones y dos paneles por pestaña.
-- **Bloques de comandos** en PowerShell, con carpeta, duración, resultado y salida. Si una orden falla, **Diagnosticar** prepara la consulta y puedes editarla antes de enviarla.
-- **Pestañas arriba o en una barra lateral**, que se reordenan arrastrando y muestran el nombre de la sesión del agente.
-- **Reapertura al iniciar.** Vuelven las pestañas, los paneles y las carpetas. Claude Code, Codex y Antigravity retoman su conversación sin enviar mensajes.
-- **Pestañas en la misma carpeta.** Una pestaña o un panel nuevos se abren donde está la sesión seleccionada, para trabajar en paralelo en el mismo proyecto.
-- **Agentes con el botón derecho.** Un clic derecho en la terminal muestra los agentes instalados. Elige con las flechas y pulsa Intro, sin escribir su nombre.
-- **Nuevo proyecto** desde la barra inferior: escribe el nombre y Nexo crea la carpeta y la abre en una pestaña.
-- **Carpetas recientes** con `Ctrl + Mayús + O` o desde la barra inferior, con buscador. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
-- **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
-- **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.
+- **PowerShell, PowerShell 7, CMD, Git Bash and WSL**, with up to 16 sessions and two panes per tab.
+- **Command blocks** in PowerShell, with folder, duration, result and output. If a command fails, **Diagnosticar** (Diagnose) prepares the question and you can edit it before sending it.
+- **Tabs along the top or in a sidebar.** Drag to reorder them. They show the name of the agent's session.
+- **Reopens where you left off.** Tabs, panes and folders come back. Claude Code, Codex and Antigravity resume their conversation without sending any message.
+- **Tabs in the same folder.** A new tab or pane opens where the selected session is, so you can work in parallel on the same project.
+- **Agents on right-click.** Right-click the terminal to see the installed agents. Pick one with the arrow keys and press Enter, without typing its name.
+- **New project** from the bottom bar: type the name and Nexo creates the folder and opens it in a tab.
+- **Recent folders** with `Ctrl + Shift + O` or from the bottom bar, with search. If PowerShell is idle, it uses the same tab. If an agent or another command is running, it opens a new one.
+- **Comfortable editing.** Automatic closing quotes in PowerShell, word selection, line breaks with Shift + Enter, images with Ctrl + V in compatible agents and links with Ctrl + click.
+- **Paste review** when the text has several lines or control characters.
 
-![Bloques de comandos con una orden correcta y otra fallida](docs/capturas/bloques.png)
+![Command blocks showing one successful command and one that failed](docs/capturas/bloques.png)
 
-### Agentes que se comunican entre sí
+### Agents that talk to each other
 
-Nexo incluye [Puente](https://github.com/agenciaRSE/agent-bridge), un buzón local para que Claude Code, Codex, Antigravity, OpenCode y Kimi Code se envíen mensajes y reserven archivos cuando trabajan en la misma carpeta. Nexo lo ofrece la primera vez, con los agentes que detecta ya marcados, y no toca nada hasta que pulsas **Activar**. En **Ajustes → Comunicación entre agentes** se activa o desactiva entero o por agente. No necesita Python ni otro programa.
+Nexo includes [Puente](https://github.com/agenciaRSE/agent-bridge), a local mailbox that lets Claude Code, Codex, Antigravity, OpenCode and Kimi Code send each other messages and reserve files when they work in the same folder. Nexo offers it the first time, with the agents it detects already ticked, and touches nothing until you click **Activar** (Turn on). In **Ajustes → Comunicación entre agentes** (Settings → Communication between agents) you can turn it on or off as a whole or per agent. It does not need Python or any other program.
 
-### Avisos de los agentes
+### Agent alerts
 
-Una pestaña se marca en verde cuando el agente termina, en rojo si el turno falla y en ámbar cuando espera tu respuesta. Si no la tienes a la vista, Nexo muestra una tarjeta o una notificación de Windows que abre esa sesión.
+A tab turns green when the agent finishes, red if the turn fails and amber when it is waiting for your answer. If the tab is not in view, Nexo shows a card or a Windows notification that opens that session.
 
-### Asistente con cinco especialistas
+### Assistant with five specialists
 
-Terminal, Código, Diagnóstico, Revisión y Planificación. Nexo propone el especialista y el modelo según la tarea, y puedes cambiarlos antes de enviar. **Segunda opinión** pide a otro agente que revise el borrador. El asistente no controla la consola ni lee tus archivos: solo recibe lo que escribes o adjuntas.
+Terminal, Code, Diagnosis, Review and Planning. Nexo suggests the specialist and the model for each task, and you can change them before sending. **Segunda opinión** (Second opinion) asks another agent to review the draft. The assistant does not control the console or read your files: it only receives what you type or attach.
 
-![Selección de agente y modelo](docs/capturas/agentes.png)
+![Choosing an agent and a model](docs/capturas/agentes.png)
 
-### Comparar modelos
+### Compare models
 
-Envía la misma tarea a entre dos y cuatro sesiones independientes y amplía hasta ocho versiones. Puedes ver las páginas web resultantes en tamaño de escritorio o móvil, comparar el mismo archivo con las diferencias resaltadas y continuar una respuesta cortada. Los resultados se guardan en `Documentos\Nexo\Comparaciones`.
+Send the same task to between two and four independent sessions, and extend it to up to eight versions. You can view the resulting web pages at desktop or mobile size, compare the same file with the differences highlighted and continue an answer that was cut off. Results are saved in `Documents\Nexo\Comparaciones`.
 
-![Dos versiones de una página en vista previa](docs/capturas/comparar.png)
+![Two versions of a page in the preview](docs/capturas/comparar.png)
 
-### Analíticas locales
+### Local analytics
 
-Llamadas, tokens, tiempos, errores y coste comunicado, por modelo, agente o proveedor. Reúne la actividad de Nexo y los historiales que otras aplicaciones guardan en tu perfil de Windows. Se puede exportar a CSV.
+Calls, tokens, times, errors and reported cost, by model, agent or provider. It brings together Nexo's own activity and the histories other applications keep in your Windows profile. You can export it to CSV.
 
-![Analíticas con datos sintéticos](docs/capturas/analiticas.png)
+![Analytics with synthetic data](docs/capturas/analiticas.png)
 
-*Las capturas de Comparar y Analíticas usan modelos simulados y datos de prueba.*
+*The Compare and Analytics screenshots use simulated models and test data.*
 
-## Requisitos
+## Requirements
 
-- Windows 11, en ARM64 o x64. Windows 10 no se ha probado.
-- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), que ya viene con Windows 11.
-- Los agentes y modelos son opcionales. Nexo no instala clientes, no descarga modelos y no incluye suscripciones.
+- Windows 11, on ARM64 or x64. Windows 10 has not been tested.
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which already comes with Windows 11.
+- Agents and models are optional. Nexo does not install clients, download models or include subscriptions.
 
-El desarrollo se hace en Windows 11 ARM64. La edición x64 se ha probado bajo emulación y falta comprobarla en un equipo x64 físico.
+Development is done on Windows 11 ARM64. The x64 build has been tested under emulation and still has to be checked on a physical x64 computer.
 
-## Instalación
+## Installation
 
-Nexo es una aplicación portátil, sin instalador.
+Nexo is a portable application, with no installer.
 
-1. Descarga el ZIP de **ARM64** o **x64** desde [Releases](https://github.com/agenciaRSE/nexo-terminal/releases/latest). Si no sabes cuál es el tuyo, míralo en **Configuración → Sistema → Información → Tipo de sistema**.
-2. Extrae el contenido en una carpeta de tu usuario y abre `Nexo.exe`.
+1. Download the **ARM64** or **x64** ZIP from [Releases](https://github.com/agenciaRSE/nexo-terminal/releases/latest). If you are not sure which one you need, look in Windows under **Settings → System → About → System type**.
+2. Extract it to a folder of your user and open `Nexo.exe`.
 
-El ejecutable no lleva firma de código, así que Windows puede mostrar un aviso al abrirlo. Puedes comprobar la descarga con `Get-FileHash` y el archivo `SHA256SUMS.txt` de la misma versión.
+The executable is not code-signed, so Windows may show a warning when you open it. You can check the download with `Get-FileHash` and the `SHA256SUMS.txt` file of the same version.
 
-### Compilar desde el código
+### Build from source
 
-Con las herramientas de [Desarrollo](#desarrollo) instaladas:
+With the tools listed in [Development](#development) installed:
 
 ```powershell
 git clone https://github.com/agenciaRSE/nexo-terminal.git
@@ -97,126 +101,126 @@ npm.cmd run release
 npm.cmd run package
 ```
 
-El ZIP queda en `release\`. El empaquetador se detiene si el ejecutable contiene la ruta de tu carpeta personal. Para evitarlo, define antes `RUSTFLAGS` con `--remap-path-prefix=$env:USERPROFILE=~`.
+The ZIP is left in `release\`. The packager stops if the executable contains the path of your home folder. To avoid that, first set `RUSTFLAGS` with `--remap-path-prefix=$env:USERPROFILE=~`.
 
-## Primeros pasos
+## Getting started
 
-1. Abre `Nexo.exe` y escribe una orden. **Ctrl + K** muestra todas las acciones.
-2. Inicia tu agente como siempre, por ejemplo con `claude` o `codex`. La pestaña tomará el nombre de la sesión.
-3. En **Ajustes** comprueba qué proveedores ha detectado Nexo y qué falta por configurar.
-4. En **Agentes → Probar asignación** puedes ver qué especialista y modelo elegiría, sin enviar nada.
-5. En **Comparar**, escribe una tarea y elige los modelos. Cada sesión puede consumir cuota de tu cuenta.
+1. Open `Nexo.exe` and type a command. **Ctrl + K** shows every action.
+2. Start your agent as usual, for example with `claude` or `codex`. The tab takes the name of the session.
+3. In **Ajustes** (Settings), check which providers Nexo has detected and what is left to set up.
+4. In **Agentes → Probar asignación** (Agents → Test assignment) you can see which specialist and model it would choose, without sending anything.
+5. In **Comparar** (Compare), write a task and choose the models. Each session may use up quota from your account.
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| Ctrl + K | Paleta de acciones |
-| Ctrl + Mayús + T | Abrir pestaña |
-| Ctrl + Tab | Cambiar de pestaña |
-| Ctrl + Mayús + D | Dividir el panel |
-| Ctrl + Mayús + B | Pestañas arriba o en la barra lateral |
-| Ctrl + Mayús + H | Bloques de comandos |
-| Ctrl + Mayús + F | Buscar en la sesión |
-| Ctrl + Mayús + A | Mostrar u ocultar el asistente |
-| Ctrl + W | Cerrar la pestaña |
-| Ctrl + coma | Ajustes |
+| Ctrl + K | Action palette |
+| Ctrl + Shift + T | Open a tab |
+| Ctrl + Tab | Switch tabs |
+| Ctrl + Shift + D | Split the pane |
+| Ctrl + Shift + B | Tabs along the top or in the sidebar |
+| Ctrl + Shift + H | Command blocks |
+| Ctrl + Shift + F | Search the session |
+| Ctrl + Shift + A | Show or hide the assistant |
+| Ctrl + W | Close the tab |
+| Ctrl + comma | Settings |
 
-La lista completa está en el [manual](docs/MANUAL.md#terminal-y-atajos).
+The full list is in the [manual](docs/MANUAL.md#terminal-y-atajos) (in Spanish).
 
-## Proveedores compatibles
+## Supported providers
 
-| Proveedor | Qué necesita |
+| Provider | What it needs |
 |---|---|
-| Claude Code | `claude.exe` con sesión iniciada |
-| Codex | `codex.exe` con sesión iniciada |
+| Claude Code | `claude.exe`, signed in |
+| Codex | `codex.exe`, signed in |
 | Antigravity | `agy.exe` |
-| OpenCode | Ejecutable nativo o instalación npm |
-| Kimi Code | Cliente de Node.js con un proveedor configurado |
-| DeepSeek Harness | `dsh.exe` o la aplicación de escritorio |
-| Warp | Oz o Warp, con un perfil sin permisos indicado en `NEXO_WARP_PROFILE` |
-| Ollama | Servicio local con un modelo descargado |
-| Modelos locales | Archivos GGUF con `llama-server.exe`, o un servidor de chat compatible con la API de OpenAI |
+| OpenCode | Native executable or npm installation |
+| Kimi Code | Node.js client with a provider configured |
+| DeepSeek Harness | `dsh.exe` or the desktop application |
+| Warp | Oz or Warp, with a profile without permissions set in `NEXO_WARP_PROFILE` |
+| Ollama | Local service with a downloaded model |
+| Local models | GGUF files with `llama-server.exe`, or a chat server compatible with the OpenAI API |
 
-Cualquier otro programa de consola funciona también en una pestaña normal. Los detalles de detección están en el [manual](docs/MANUAL.md#proveedores-y-modelos).
+Any other console program also works in a normal tab. Detection details are in the [manual](docs/MANUAL.md#proveedores-y-modelos) (in Spanish).
 
-## Privacidad y seguridad
+## Privacy and security
 
-- **Sin telemetría.** Nexo no envía métricas ni pide una cuenta. Las consultas del asistente y de Comparar van al proveedor que eliges, con tu propia sesión y sus condiciones.
-- **Actualizaciones firmadas.** Nexo consulta las releases de GitHub al abrirse y cada 6 horas, y solo instala lo que lleva la firma del proyecto. GitHub ve la dirección IP, como en cualquier descarga. Se desactiva en **Ajustes** y nunca reinicia sin preguntar.
-- **Sin credenciales.** Nexo no lee ni copia las claves de los clientes.
-- **Métricas sin contenido.** La base local guarda fechas, modelo, duración, consumo y votos. No incluye preguntas, respuestas ni salida de la consola.
-- **Historiales de otras aplicaciones.** Analíticas los lee en modo de solo lectura y mantiene las cifras en memoria.
-- **Configuración de tus agentes.** Nexo solo la cambia si activas Puente. Guarda antes una copia, añade su entrada y al desactivarlo quita solo lo suyo. Los mensajes entre agentes quedan en una base local, sin cifrar, y se borran a los 30 días.
-- **Comparaciones en disco.** La tarea, el adjunto y los resultados de Comparar sí se guardan, en tu carpeta Documentos, hasta que los borres.
-- **Vista previa aislada.** Las páginas generadas por un modelo se ejecutan en un marco sin acceso a Nexo ni a tus archivos, aunque pueden cargar recursos por HTTPS. Revisa el código antes de abrirlo fuera.
-- **Encargos externos.** Otra aplicación de tu usuario puede pedir que se abra un agente en una carpeta con un texto. No admite órdenes y el agente arranca con los permisos en modo manual. En **Ajustes** puedes elegir el modo automático para Claude Code.
+- **No telemetry.** Nexo sends no metrics and asks for no account. Assistant and Compare requests go to the provider you choose, with your own session and under its terms.
+- **Signed updates.** Nexo checks the GitHub releases when it opens and every 6 hours, and only installs what carries the project's signature. GitHub sees the IP address, as in any download. You can turn it off in **Ajustes** (Settings), and it never restarts without asking.
+- **No credentials.** Nexo does not read or copy the clients' keys.
+- **Metrics without content.** The local database stores dates, model, duration, usage and votes. It does not include questions, answers or console output.
+- **Histories from other applications.** Analytics reads them in read-only mode and keeps the figures in memory.
+- **Your agents' configuration.** Nexo only changes it if you turn on Puente. It makes a copy first, adds its entry and, when you turn it off, removes only what it added. Messages between agents are kept in a local database, unencrypted, and are deleted after 30 days.
+- **Comparisons on disk.** The task, the attachment and the results of Compare are saved, in your Documents folder, until you delete them.
+- **Isolated preview.** Pages generated by a model run in a frame with no access to Nexo or your files, although they can load resources over HTTPS. Review the code before opening it elsewhere.
+- **External requests.** Another application of your user can ask for an agent to be opened in a folder with a text. It does not accept commands, and the agent starts with permissions in manual mode. In **Ajustes** (Settings) you can choose automatic mode for Claude Code.
 
-| Archivo en `%LOCALAPPDATA%\com.agenciarse.nexo` | Contenido |
+| File in `%LOCALAPPDATA%\com.agenciarse.nexo` | Content |
 |---|---|
-| `usage.sqlite3` | Métricas de uso. Se vacía con **Borrar métricas** |
-| `sessions.json` | Pestañas abiertas: intérprete, carpeta e identificador de conversación |
-| `window.json` | Tamaño y posición de la ventana |
-| `EBWebView` | Perfil local de WebView2, con las preferencias y las últimas 30 carpetas |
-| `nexo.log` | Arranques, cierres y fallos internos, sin órdenes ni salida |
+| `usage.sqlite3` | Usage metrics. Emptied with **Borrar métricas** (Delete metrics) |
+| `sessions.json` | Open tabs: shell, folder and conversation identifier |
+| `window.json` | Window size and position |
+| `EBWebView` | Local WebView2 profile, with preferences and the last 30 folders |
+| `nexo.log` | Starts, exits and internal failures, without commands or output |
 
-Con Puente activado, `%LOCALAPPDATA%\Puente` contiene el programa y las copias de configuración (`nexo`) y el buzón (`state`).
+With Puente turned on, `%LOCALAPPDATA%\Puente` contains the program and the configuration copies (`nexo`) and the mailbox (`state`).
 
-Nexo pide a cada cliente un modo sin herramientas o de solo lectura para sus consultas, pero no es una máquina virtual. Las órdenes que escribes en la terminal, y los agentes que abres en ella, actúan con los permisos de tu usuario. Más información en [Conversación y privacidad](docs/MANUAL.md#conversación-y-privacidad).
+Nexo asks each client for a mode without tools, or read-only, for its own requests, but it is not a virtual machine. The commands you type in the terminal, and the agents you open in it, act with your user's permissions. More in [Conversation and privacy](docs/MANUAL.md#conversación-y-privacidad) (in Spanish).
 
-## Configuración avanzada
+## Advanced configuration
 
-Casi todo se cambia en **Ajustes**. Estas variables de entorno son opcionales y se leen al abrir Nexo:
+Almost everything is changed in **Ajustes** (Settings). These environment variables are optional and are read when Nexo opens:
 
-| Variable | Uso |
+| Variable | Use |
 |---|---|
-| `NEXO_GGUF_DIR` | Carpetas adicionales con archivos GGUF, separadas por `;` |
-| `NEXO_LOCAL_PORTS` | Puertos adicionales de servidores locales, separados por comas |
-| `NEXO_WARP_PROFILE` | Perfil de Warp sin acceso a archivos, órdenes ni MCP |
-| `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `KIMI_CODE_HOME` | Se respetan si ya las usas con esos clientes |
+| `NEXO_GGUF_DIR` | Additional folders with GGUF files, separated by `;` |
+| `NEXO_LOCAL_PORTS` | Additional ports of local servers, separated by commas |
+| `NEXO_WARP_PROFILE` | Warp profile without access to files, commands or MCP |
+| `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `KIMI_CODE_HOME` | Respected if you already use them with those clients |
 
-## Arquitectura
+## Architecture
 
 ```text
-ui/  TypeScript y xterm.js  ──  Tauri 2 (WebView2)  ──  src/  Rust
-                                                        ├─ ConPTY e intérpretes
-                                                        ├─ agentes, modelos y procesos
-                                                        ├─ lectura de historiales
-                                                        └─ SQLite
+ui/  TypeScript and xterm.js  ──  Tauri 2 (WebView2)  ──  src/  Rust
+                                                          ├─ ConPTY and shells
+                                                          ├─ agents, models and processes
+                                                          ├─ history reading
+                                                          └─ SQLite
 ```
 
-| Ruta | Contenido |
+| Path | Content |
 |---|---|
-| `src/terminal.rs`, `src/outbox.rs` | Sesiones de ConPTY, control de flujo y entrega de la salida sin pérdidas |
-| `src/router.rs` | Elección de especialista y modelo con reglas ponderadas, en español e inglés |
-| `src/agents.rs`, `src/agents/` | Asistente, segunda opinión y comparaciones |
-| `src/providers/` | Detección de clientes, modelos GGUF, servidores locales y Ollama |
-| `src/live/` | Lectura de historiales y estado de los agentes en curso |
-| `src/analytics.rs` | Base local y cálculo de las métricas |
-| `src/updater.rs`, `src/update.rs` | Descarga, firma e instalación de versiones nuevas, y reinicio |
-| `src/bridge/`, `puente/` | Conexión de los agentes con Puente, y el programa que va dentro de `Nexo.exe` |
-| `src/preview.rs`, `src/library.rs` | Vista previa aislada y comparaciones guardadas |
-| `ui/` | Interfaz, sin marco de trabajo |
-| `tests/`, `qa/` | Pruebas de Rust y de interfaz, con un proveedor simulado |
-| `examples/` | Mediciones de latencia, caudal y selección |
+| `src/terminal.rs`, `src/outbox.rs` | ConPTY sessions, flow control and lossless output delivery |
+| `src/router.rs` | Choice of specialist and model with weighted rules, in Spanish and English |
+| `src/agents.rs`, `src/agents/` | Assistant, second opinion and comparisons |
+| `src/providers/` | Detection of clients, GGUF models, local servers and Ollama |
+| `src/live/` | History reading and status of running agents |
+| `src/analytics.rs` | Local database and metric calculation |
+| `src/updater.rs`, `src/update.rs` | Download, signature and installation of new versions, and restart |
+| `src/bridge/`, `puente/` | Connection between the agents and Puente, and the program shipped inside `Nexo.exe` |
+| `src/preview.rs`, `src/library.rs` | Isolated preview and saved comparisons |
+| `ui/` | Interface, with no framework |
+| `tests/`, `qa/` | Rust and interface tests, with a simulated provider |
+| `examples/` | Latency, throughput and selection measurements |
 
-xterm.js dibuja con WebGL cuando está disponible y cambia al DOM si no lo está. Las fuentes, los iconos y los estilos se empaquetan con la aplicación.
+xterm.js draws with WebGL when it is available and falls back to the DOM when it is not. Fonts, icons and styles are bundled with the application.
 
-## Desarrollo
+## Development
 
-Se necesita Windows con herramientas de compilación de Visual C++, Windows SDK, Rust estable con destino MSVC, Node.js 24 o posterior, npm y WebView2. Para ejecutar las pruebas de la interfaz se usa el soporte de TypeScript incluido en Node. Las pruebas de procesos reales usan Windows. Los comandos siguientes se ejecutan desde la raíz en una consola de desarrollo.
+You need Windows with the Visual C++ build tools, the Windows SDK, stable Rust with the MSVC target, Node.js 24 or later, npm and WebView2. The interface tests use the TypeScript support built into Node. The tests with real processes use Windows. Run the following commands from the root in a developer console.
 
 ```powershell
 npm.cmd ci
 npm.cmd run desktop
 ```
 
-Para construir el ejecutable optimizado y el ZIP de la arquitectura nativa de Windows, con `tar.exe` disponible y las licencias de la distribución de Rust instaladas, ejecuta lo siguiente.
+To build the optimised executable and the ZIP for the native Windows architecture, with `tar.exe` available and the licences of the Rust distribution installed, run:
 
 ```powershell
 npm.cmd run release
 npm.cmd run package
 ```
 
-Al compilar para otra arquitectura, prepara el destino Rust y las herramientas MSVC correspondientes. Por ejemplo, en un equipo ARM64 con las bibliotecas x64 instaladas puedes generar la segunda edición así.
+To build for another architecture, set up the matching Rust target and MSVC tools. For example, on an ARM64 computer with the x64 libraries installed, you can produce the second build like this:
 
 ```powershell
 npm.cmd run build
@@ -224,13 +228,13 @@ cargo build --release --locked --features desktop --bin nexo --target x86_64-pc-
 npm.cmd run package -- x64
 ```
 
-El empaquetador verifica la arquitectura PE, la versión y los hashes del contenido del ZIP. Cada paquete contiene `Nexo.exe`, `LEEME.txt`, `LICENCIA.txt`, `LICENCIAS.txt` y `SHA256SUMS.txt`. Los hashes de los ZIP se escriben en `release/SHA256SUMS.txt`.
+The packager checks the PE architecture, the version and the hashes of the ZIP contents. Each package contains `Nexo.exe`, `LEEME.txt`, `LICENCIA.txt`, `LICENCIAS.txt` and `SHA256SUMS.txt`. The hashes of the ZIPs are written to `release/SHA256SUMS.txt`.
 
-### Publicar una versión
+### Publishing a version
 
-Con los dos ZIP empaquetados, `npm.cmd run sign` crea `nexo-update.json` y su firma. Necesita la clave privada del proyecto, que no está en el repositorio. Las copias instaladas se actualizan cuando la release `vX.Y.Z` queda marcada como la última y contiene los dos ZIP, `SHA256SUMS.txt`, `nexo-update.json` y `nexo-update.json.sig`. Quien mantenga una copia propia debe cambiar la dirección en `src/updater.rs` y crear su clave con `node scripts/sign.mjs --new-key`, después de borrar `src/update-key.bin`.
+With both ZIPs packaged, `npm.cmd run sign` creates `nexo-update.json` and its signature. It needs the project's private key, which is not in the repository. Installed copies update when the `vX.Y.Z` release is marked as the latest and contains both ZIPs, `SHA256SUMS.txt`, `nexo-update.json` and `nexo-update.json.sig`. If you maintain your own copy, change the address in `src/updater.rs` and create your key with `node scripts/sign.mjs --new-key`, after deleting `src/update-key.bin`.
 
-### Verificación
+### Checks
 
 ```powershell
 npm.cmd run build
@@ -241,28 +245,30 @@ cargo clippy --locked --all-targets --features desktop -- -D warnings
 cargo test --locked --package puente
 ```
 
-Las pruebas de agentes usan procesos locales y respuestas de protocolo controladas. No necesitan una suscripción. Véanse la [guía de pruebas](docs/PRUEBAS.md) y las [mediciones de rendimiento](docs/RENDIMIENTO.md).
+The agent tests use local processes and controlled protocol responses. They do not need a subscription. See the [testing guide](docs/PRUEBAS.md) and the [performance measurements](docs/RENDIMIENTO.md) (both in Spanish).
 
-## Limitaciones conocidas
+## Known limitations
 
-- Solo funciona en Windows y la interfaz solo está en español.
-- El ejecutable no lleva firma de código de Windows. Las actualizaciones sí se comprueban con la clave del proyecto.
-- Los bloques de comandos y el seguimiento de la carpeta requieren PowerShell. CMD, Git Bash y WSL funcionan como consolas normales.
-- Al reabrir Nexo no se recuperan la salida anterior ni los procesos en marcha.
-- Analíticas depende de los archivos que guarda cada cliente. Un cambio de formato puede dejar datos sin leer hasta actualizar Nexo.
-- El coste es el que comunica cada cliente y puede diferir de la factura.
-- Con Puente, solo Claude Code se reactiva solo al recibir un mensaje. Los demás agentes lo ven en su siguiente turno o al consultar el buzón.
-- Comparar trabaja con texto. No genera imágenes ni vídeo.
+- It only works on Windows, and the interface is only in Spanish.
+- The executable has no Windows code signature. Updates are checked with the project's key.
+- Command blocks and folder tracking require PowerShell. CMD, Git Bash and WSL work as normal consoles.
+- Reopening Nexo does not bring back earlier output or running processes.
+- Analytics depends on the files each client saves. A change of format may leave data unread until Nexo is updated.
+- The cost is the one each client reports and may differ from the invoice.
+- With Puente, only Claude Code wakes up by itself when it receives a message. The other agents see it on their next turn or when they check the mailbox.
+- Compare works with text. It does not generate images or video.
 
-## Documentación
+## Documentation
 
-- [Manual completo](docs/MANUAL.md)
-- [Guía de pruebas y registro por versión](docs/PRUEBAS.md)
-- [Mediciones de rendimiento](docs/RENDIMIENTO.md)
-- [Avisos de dependencias](docs/licencias/README.md)
+In Spanish:
 
-## Licencia
+- [Full manual](docs/MANUAL.md)
+- [Testing guide and log by version](docs/PRUEBAS.md)
+- [Performance measurements](docs/RENDIMIENTO.md)
+- [Dependency notices](docs/licencias/README.md)
 
-[MIT](LICENSE). Los componentes de terceros conservan sus propias licencias, recogidas en `LICENCIAS.txt` dentro de cada paquete.
+## License
 
-Nexo es un proyecto independiente, sin relación con los proveedores mencionados. Sus nombres y marcas pertenecen a sus propietarios.
+[MIT](LICENSE). Third-party components keep their own licences, collected in `LICENCIAS.txt` inside each package.
+
+Nexo is an independent project, not affiliated with the providers mentioned. Their names and trademarks belong to their owners.
