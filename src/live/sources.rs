@@ -1,4 +1,4 @@
-use super::{Activity, AgentProcess, Provider, win};
+use super::{Activity, AgentProcess, Provider, owners::Owners, win};
 use crate::paths;
 use serde::Deserialize;
 use std::{
@@ -105,7 +105,7 @@ fn names(home: &Path, ids: &mut HashMap<String, Source>) {
         }
     }
 }
-fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
+fn codex(home: &Path, processes: &[AgentProcess], owners: &mut Owners) -> Vec<Source> {
     let mut ids = HashMap::new();
     if let Ok(locks) = fs::read_dir(home.join("thread-writer-locks")) {
         for entry in locks.flatten() {
@@ -121,11 +121,8 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
             if !regular(&path) {
                 continue;
             }
-            let Ok(lock) = File::open(&path) else {
-                continue;
-            };
-            let owners = win::writers(&lock);
-            if let Some(&process) = processes.iter().find(|p| owners.contains(&p.pid))
+            let pids = owners.of(&path);
+            if let Some(&process) = processes.iter().find(|p| pids.contains(&p.pid))
                 && let Some(path) = rollout(home, id)
             {
                 ids.insert(
@@ -166,9 +163,7 @@ fn codex(home: &Path, processes: &[AgentProcess]) -> Vec<Source> {
                 if !regular(&entry.path()) {
                     continue;
                 }
-                if let Ok(f) = File::open(entry.path())
-                    && win::writers(&f).contains(&process.pid)
-                {
+                if owners.of(&entry.path()).contains(&process.pid) {
                     ids.insert(
                         id.to_owned(),
                         Source {
@@ -243,7 +238,7 @@ fn claude(home: &Path, process: AgentProcess) -> Option<Source> {
     })
 }
 
-pub(super) fn find(agents: &[AgentProcess]) -> Vec<Source> {
+pub(super) fn find(agents: &[AgentProcess], owners: &mut Owners) -> Vec<Source> {
     if agents.is_empty() {
         return vec![];
     }
@@ -255,7 +250,7 @@ pub(super) fn find(agents: &[AgentProcess]) -> Vec<Source> {
     let mut sources = if processes.is_empty() {
         vec![]
     } else {
-        codex(&profile("CODEX_HOME", ".codex"), &processes)
+        codex(&profile("CODEX_HOME", ".codex"), &processes, owners)
     };
     let home = profile("CLAUDE_CONFIG_DIR", ".claude");
     sources.extend(

@@ -2,7 +2,11 @@
 //! to a process in a Nexo pane. A shared database, executable name, timestamp
 //! or matching working directory alone cannot prove this.
 use super::*;
-use crate::live::{Activity, AgentProcess, Client, Ended, Snapshot as LiveSnapshot, win};
+#[cfg(test)]
+use crate::live::win;
+use crate::live::{
+    Activity, AgentProcess, Client, Ended, Snapshot as LiveSnapshot, owners::Owners,
+};
 use crate::session::Conversation;
 use serde::Deserialize;
 
@@ -24,13 +28,11 @@ struct Session {
     active: Option<Measurement>,
     saved: HashSet<String>,
 }
-fn uses(path: &Path) -> Vec<u32> {
+fn uses(path: &Path, owners: &mut Owners) -> Vec<u32> {
     if !regular(path) {
         return vec![];
     }
-    File::open(path)
-        .map(|file| win::writers(&file))
-        .unwrap_or_default()
+    owners.of(path).to_vec()
 }
 
 #[derive(Deserialize)]
@@ -39,7 +41,7 @@ struct Holder {
     hostname: Option<String>,
 }
 
-fn bindings(processes: &[AgentProcess]) -> Vec<Binding> {
+fn bindings(processes: &[AgentProcess], known: &mut Owners) -> Vec<Binding> {
     let mut list = Vec::new();
     let has = |provider| processes.iter().any(|p| p.provider == provider);
     let mut bind = |provider, kind, path: PathBuf, owners: &[u32]| {
@@ -70,7 +72,7 @@ fn bindings(processes: &[AgentProcess]) -> Vec<Binding> {
             else {
                 continue;
             };
-            let owners = uses(&lock);
+            let owners = uses(&lock, known);
             if owners
                 .iter()
                 .any(|pid| processes.iter().any(|p| p.pid == *pid))
@@ -141,7 +143,7 @@ fn bindings(processes: &[AgentProcess]) -> Vec<Binding> {
             ] {
                 let path = session.join(name);
                 if regular(&path) {
-                    let owners = uses(&path);
+                    let owners = uses(&path, known);
                     bind(Provider::DeepSeek, Kind::DeepSeek, path, &owners);
                     break;
                 }
@@ -195,10 +197,11 @@ impl Observed {
     pub(in crate::live) fn poll(
         &mut self,
         processes: &[AgentProcess],
+        owners: &mut Owners,
         db: &Store,
         snapshot: &mut LiveSnapshot,
     ) -> (bool, bool) {
-        let sources = bindings(processes);
+        let sources = bindings(processes, owners);
         labels(&sources, snapshot);
         let result = self.update(sources, processes, db);
         snapshot.ended.append(&mut self.ended);
@@ -325,7 +328,7 @@ fn local_agy_titles() -> Result<()> {
         roots.insert(pid.trim().parse::<u32>()?, pane);
     }
     let found = win::agents(&roots).expect("process snapshot");
-    let sources = bindings(&found.agents);
+    let sources = bindings(&found.agents, &mut Owners::default());
     let mut snapshot = LiveSnapshot {
         clients: found.clients,
         ..Default::default()

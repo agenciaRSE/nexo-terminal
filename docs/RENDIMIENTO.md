@@ -91,3 +91,17 @@ cargo run --release --locked --example router_bench
 ```
 
 Conviene registrar arquitectura, carga del equipo, versión del compilador, shell y dimensiones. La rama principal contiene la implementación final. Los datos de las iteraciones intermedias se incluyen arriba como referencia.
+
+## Seguimiento de agentes sin preguntar cada segundo · 29 de diciembre de 2026
+
+Para saber qué conversación hay en cada panel, Nexo pregunta a Windows qué procesos tienen abierto cada bloqueo o diario. Esa consulta (`FileProcessIdsUsingFileInformation`) costaba unos 65 ms por archivo en este equipo y se repetía en cada pasada. Con 9 paneles y varios Codex abiertos, un hilo de la versión 0.26.1 ocupaba entre el 77 y el 90 % de un núcleo.
+
+Ahora `src/live/owners.rs` recuerda la respuesta. Vuelve a preguntar si cambia el bloqueo, si alguien escribe en un archivo sin dueño conocido o si se abre o se cierra un agente. Además repasa una respuesta de más de 60 segundos por pasada, como máximo.
+
+| 9 paneles, 7 conversaciones, 51 archivos | Tiempo por pasada |
+|---|---:|
+| Preguntando siempre | 3.620 ms |
+| Recordando la respuesta, mediana de 15 pasadas | 37 ms |
+| Recordando la respuesta, máximo | 42 ms |
+
+Las dos formas encontraron las mismas conversaciones. Se repite con `NEXO_TEST_ROOTS` y `cargo test --features desktop --lib local_polls -- --ignored --nocapture`. Es una compilación de depuración y las 15 pasadas no incluyen repasos por antigüedad. No se ha medido todavía en la aplicación distribuida.

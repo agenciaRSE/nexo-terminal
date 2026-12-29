@@ -4,6 +4,7 @@ mod archives;
 mod events;
 mod history;
 pub(crate) use history::History;
+mod owners;
 mod sources;
 #[cfg(test)]
 mod tests;
@@ -27,7 +28,7 @@ use std::{
         mpsc::{self, RecvTimeoutError},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -180,6 +181,7 @@ impl Snapshot {
 struct Monitor {
     journals: HashMap<(u32, PathBuf), Journal>,
     observed: archives::observed::Observed,
+    owners: owners::Owners,
     last: Snapshot,
 }
 
@@ -190,11 +192,14 @@ impl Monitor {
             clients: found.clients,
             ..Default::default()
         };
-        let (mut changed, failed) = self.observed.poll(processes, db, &mut snapshot);
+        self.owners.begin(processes, Instant::now());
+        let (mut changed, failed) =
+            self.observed
+                .poll(processes, &mut self.owners, db, &mut snapshot);
         snapshot.failed = failed;
         let mut present = HashMap::new();
         let mut seen = std::collections::HashSet::new();
-        for src in sources::find(processes) {
+        for src in sources::find(processes, &mut self.owners) {
             let p = src.process;
             let key = (p.pid, src.path);
             let mut j = self.journals.remove(&key).unwrap_or_else(|| Journal {
