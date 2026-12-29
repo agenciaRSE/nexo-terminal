@@ -1,5 +1,12 @@
 # Pruebas de Nexo
 
+## Consumo con varios agentes abiertos en la versión 0.26.2 · 29 de diciembre de 2026
+
+1. Con varios Codex abiertos, el proceso de Nexo no debe ocupar un núcleo. En la 0.26.1 llegaba al 90 %.
+2. Al abrir, retomar o cerrar una sesión de Codex, el nombre y el estado de la pestaña cambian en unos segundos.
+
+`src/live/owners.rs` tiene pruebas de los bloqueos, los diarios y los repasos. Con 9 paneles reales en ARM64 se encontraron las mismas conversaciones que preguntando siempre. No se probó con una sesión real de Antigravity.
+
 ## Muse Glimmer 1.5 y carpeta IA en la versión 0.26.1 · 26 de diciembre de 2026
 
 1. Con `dflash-Muse-Glimmer-1.5-30B-….gguf` en la carpeta del modelo, el catálogo muestra solo Muse y el servidor temporal recibe `-md` y `--spec-type draft-dflash2`. Si no arranca así, se vuelve a cargar sin el acelerador.
