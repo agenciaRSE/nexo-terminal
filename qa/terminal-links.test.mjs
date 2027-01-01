@@ -24,7 +24,7 @@ function setup(t) {
 test('Ctrl+click opens the actual OSC 8 target once and keeps login parameters out of the hint', (t) => {
   const { host, opened, osc } = setup(t)
   osc.hover({}, target)
-  assert.match(host.title, /Ctrl \+ clic.*example\.test/)
+  assert.match(host.title, /Ctrl \+ clic o botón central.*example\.test/)
   assert.doesNotMatch(host.title, /authorize|state|return/)
   assert.deepEqual(opened, [])
   osc.activate(ctrlClick, target)
@@ -33,12 +33,24 @@ test('Ctrl+click opens the actual OSC 8 target once and keeps login parameters o
   assert.equal(host.title, '')
 })
 
-test('plain clicks, other buttons, synthetic events and selecting text never launch a browser', (t) => {
+test('the middle button opens the link without Ctrl, even with text selected elsewhere', (t) => {
+  const { term, opened, osc } = setup(t)
+  const middle = { isTrusted: true, ctrlKey: false, button: 1 }
+  osc.activate(middle, target)
+  assert.deepEqual(opened, [target])
+  term.hasSelection = () => true
+  osc.activate(middle, target)
+  assert.deepEqual(opened, [target, target])
+  for (const change of [{ isTrusted: false }, { altKey: true }, { shiftKey: true }, { metaKey: true }])
+    osc.activate({ ...middle, ...change }, target)
+  assert.equal(opened.length, 2)
+})
+
+test('plain clicks, the right button, synthetic events and selecting text never launch a browser', (t) => {
   const { term, opened, osc } = setup(t)
   for (const change of [
     { ctrlKey: false },
     { isTrusted: false },
-    { button: 1 },
     { button: 2 },
     { altKey: true },
     { shiftKey: true },

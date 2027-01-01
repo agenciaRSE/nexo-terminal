@@ -37,7 +37,7 @@ En [agenciarse.com](https://agenciarse.com/software-a-medida/nexo-terminal/) con
 - **Agentes con el botón derecho.** Un clic derecho en la terminal muestra los agentes instalados. Elige con las flechas y pulsa Intro, sin escribir su nombre.
 - **Nuevo proyecto** desde la barra inferior: escribe el nombre y Nexo crea la carpeta y la abre en una pestaña.
 - **Carpetas recientes** con `Ctrl + Mayús + O` o desde la barra inferior, con buscador. Si PowerShell está libre actúa en la misma pestaña. Si hay un agente u otra orden en marcha, abre una nueva.
-- **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic.
+- **Edición cómoda.** Cierre automático de comillas en PowerShell, selección por palabras, saltos de línea con Mayús + Intro, imágenes con Ctrl + V en los agentes compatibles y enlaces con Ctrl + clic o el botón central.
 - **Revisión del pegado** cuando el texto lleva varias líneas o caracteres de control.
 
 ![Bloques de comandos con una orden correcta y otra fallida](docs/capturas/bloques.png)

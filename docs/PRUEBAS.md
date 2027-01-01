@@ -1,5 +1,10 @@
 # Pruebas de Nexo
 
+## Botón central en los enlaces en la versión 0.26.3 · 1 de enero de 2027
+
+1. Pasa el ratón por un enlace y pulsa la rueda, sin Ctrl. Se abre una vez en el navegador, también con texto seleccionado en otra parte. Sirve para los ratones cuyo programa puede enviar el botón central, pero no Ctrl + clic.
+2. Ctrl + clic sigue igual. El clic normal, el derecho, el arrastre y el botón central fuera de un enlace no abren nada.
+
 ## Consumo con varios agentes abiertos en la versión 0.26.2 · 29 de diciembre de 2026
 
 1. Con varios Codex abiertos, el proceso de Nexo no debe ocupar un núcleo. En la 0.26.1 llegaba al 90 %.

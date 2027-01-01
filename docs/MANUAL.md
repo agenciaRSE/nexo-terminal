@@ -254,7 +254,7 @@ Nexo vuelve a abrirse con el tamaño y la posición que tenía, también maximiz
 | Ctrl + Mayús + H | Bloques de comandos |
 | Ctrl + Mayús + F | Buscar en la sesión |
 | Clic derecho | Elegir un agente instalado, copiar o pegar |
-| Ctrl + clic izquierdo | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
+| Ctrl + clic izquierdo o botón central (rueda) | Abrir un enlace HTTP o HTTPS de la terminal en el navegador predeterminado |
 | Ctrl + C | Copiar la selección o enviar la interrupción si no hay selección |
 | Ctrl + V | Pegar texto o, en los agentes compatibles, una imagen |
 | Ctrl + ← o → | Mover el cursor por palabras |
@@ -280,7 +280,7 @@ El Asistente y Comparar conservan cada uno hasta 100 textos enviados en memoria,
 
 En la terminal, **Intro** conserva su función normal. Para los agentes que admiten **Alt + Intro** como salto de línea, Nexo también reconoce **Mayús + Intro**. En Git Bash y WSL, la inserción de un salto literal requiere un prompt reconocible de Readline. En CMD y en otros programas la acción depende del editor en uso.
 
-Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** abre la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
+Pasa el ratón por un enlace para comprobar el dominio de destino. **Ctrl + clic** o el **botón central** (pulsar la rueda) abren la dirección completa, incluso cuando el programa muestra una etiqueta abreviada (OSC 8). También funciona con URL escritas como texto. Puedes seleccionar el enlace con el ratón sin abrirlo.
 
 En **PowerShell**, al escribir `"` o `'` Nexo añade la comilla de cierre después del cursor. Si escribes la de cierre, el cursor pasa por encima, y Retroceso dentro de unas comillas vacías borra las dos. Con texto seleccionado, lo pone entre comillas. No actúa junto a una palabra, dentro de otras comillas, en las líneas de continuación (`>>`) ni al pegar. Puedes desactivarlo en **Ajustes → Cerrar las comillas**. CMD, Git Bash, WSL y los agentes conservan su comportamiento.
 

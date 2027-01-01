@@ -638,7 +638,7 @@ export const en = {
   Especialistas: 'Specialists',
   'Nexo compara la tarea con la capacidad estimada de los modelos. A partir de cinco llamadas por agente y modelo en 30 días tiene en cuenta los errores y la duración. Con tres valoraciones también usa tus votos.':
     'Nexo compares the task with the estimated capability of the models. From five calls per agent and model in 30 days, it takes errors and duration into account. With three ratings, it also uses your votes.',
-  'Ctrl + clic para abrir {0}': 'Ctrl + click to open {0}',
+  'Ctrl + clic o botón central para abrir {0}': 'Ctrl + click or middle-click to open {0}',
   'Nueva sesión': 'New session',
   'Abrir terminal': 'Open terminal',
   'Coincidencia anterior': 'Previous match',

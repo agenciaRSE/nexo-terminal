@@ -39,7 +39,7 @@ At [agenciarse.com](https://agenciarse.com/en/custom-software/nexo-terminal/) we
 - **Agents on right-click.** Right-click the terminal to see the installed agents. Pick one with the arrow keys and press Enter, without typing its name.
 - **New project** from the bottom bar: type the name and Nexo creates the folder and opens it in a tab.
 - **Recent folders** with `Ctrl + Shift + O` or from the bottom bar, with search. If PowerShell is idle, it uses the same tab. If an agent or another command is running, it opens a new one.
-- **Comfortable editing.** Automatic closing quotes in PowerShell, word selection, line breaks with Shift + Enter, images with Ctrl + V in compatible agents and links with Ctrl + click.
+- **Comfortable editing.** Automatic closing quotes in PowerShell, word selection, line breaks with Shift + Enter, images with Ctrl + V in compatible agents and links with Ctrl + click or middle-click.
 - **Paste review** when the text has several lines or control characters.
 
 ![Command blocks showing one successful command and one that failed](docs/capturas/bloques.png)
